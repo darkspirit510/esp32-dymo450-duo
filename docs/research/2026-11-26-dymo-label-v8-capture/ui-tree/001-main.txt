@@ -1,0 +1,267 @@
+﻿[Window] name='Unbenannt - DYMO Label' id='mainWindow' class='Window' rect=0,0,3096x1874 patterns=Window,Transform,SynchronizedInput
+  [Menu] name='' id='MainMenu' class='Menu' rect=12,52,3072x44 patterns=SynchronizedInput
+    [MenuItem] name='Datei' id='FileMenuItem' class='MenuItem' rect=12,52,78x35 patterns=ExpandCollapse,SynchronizedInput
+      [Text] name='_Datei' id='' class='TextBlock' rect=24,54,54x31 patterns=SynchronizedInput
+    [MenuItem] name='Bearbeiten' id='EditMenuItem' class='MenuItem' rect=90,52,135x35 patterns=ExpandCollapse,SynchronizedInput
+      [Text] name='_Bearbeiten' id='' class='TextBlock' rect=103,54,110x31 patterns=SynchronizedInput
+    [MenuItem] name='Ansicht' id='ViewMenuItem' class='MenuItem' rect=225,52,101x35 patterns=ExpandCollapse,SynchronizedInput
+      [Text] name='_Ansicht' id='' class='TextBlock' rect=238,54,75x31 patterns=SynchronizedInput
+    [MenuItem] name='Format' id='FormatMenuItem' class='MenuItem' rect=326,52,97x35 patterns=ExpandCollapse,SynchronizedInput
+      [Text] name='F_ormat' id='' class='TextBlock' rect=338,54,73x31 patterns=SynchronizedInput
+    [MenuItem] name='Einfügen' id='InsertMenuItem' class='MenuItem' rect=423,52,115x35 patterns=ExpandCollapse,SynchronizedInput
+      [Text] name='E_infügen' id='' class='TextBlock' rect=435,54,91x31 patterns=SynchronizedInput
+    [MenuItem] name='Layout' id='LayoutMenuItem' class='MenuItem' rect=538,52,93x35 patterns=ExpandCollapse,SynchronizedInput
+      [Text] name='_Layout' id='' class='TextBlock' rect=550,54,69x31 patterns=SynchronizedInput
+    [MenuItem] name='Adressbuch' id='AddressBookMenuItem' class='MenuItem' rect=631,52,145x35 patterns=ExpandCollapse,SynchronizedInput
+      [Text] name='_Adressbuch' id='' class='TextBlock' rect=644,54,120x31 patterns=SynchronizedInput
+    [MenuItem] name='Hilfe' id='HelpMenuItem' class='MenuItem' rect=776,52,72x35 patterns=ExpandCollapse,SynchronizedInput
+      [Text] name='_Hilfe' id='' class='TextBlock' rect=788,54,47x31 patterns=SynchronizedInput
+  [Image] name='' id='RssNewsAvalilableImage' class='Image' rect=offscreen patterns=SynchronizedInput
+  [Image] name='' id='SoftwareUpdateAvalilableImage' class='Image' rect=offscreen patterns=SynchronizedInput
+  [RadioButton] name='Etiketten entwerfen und drucken' id='bnDesign' class='RadioButton' help='Etiketten erstellen und drucken' rect=17,101,478x60 patterns=SelectionItem,SynchronizedInput
+    [Image] name='' id='' class='Image' rect=35,110,42x42 patterns=SynchronizedInput
+    [Text] name='Etiketten entwerfen und drucken' id='' class='TextBlock' rect=89,117,388x28 patterns=SynchronizedInput
+  [Button] name='DYMO _Online' id='DymoOnlineButton' class='Button' help='Neuigkeiten und Tipps von DYMO anzeigen' rect=509,101,229x60 patterns=Invoke,SynchronizedInput
+    [Image] name='' id='' class='Image' rect=517,110,42x42 patterns=SynchronizedInput
+    [Image] name='' id='' class='Image' rect=516,109,42x42 patterns=SynchronizedInput
+  [Button] name='' id='BuyLabelsButton' class='Button' help='Etiketten auf der DYMO-Website bestellen' rect=2804,101,271x60 patterns=Invoke,SynchronizedInput
+    [Image] name='' id='' class='Image' rect=2813,110,42x42 patterns=SynchronizedInput
+    [Image] name='' id='' class='Image' rect=2811,109,42x42 patterns=SynchronizedInput
+  [Button] name='' id='DymoStampsButton' class='Button' help='DYMO Stamps starten' rect=offscreen patterns=Invoke,SynchronizedInput
+  [Tab] name='' id='ContentTabControl' class='TabControl' rect=21,178,630x1675 patterns=Selection,SynchronizedInput,ItemContainer
+    [TabItem] name='Etiketten' id='LabelsTab' class='TabItem' rect=20,182,139x67 patterns=SelectionItem,SynchronizedInput
+      [Text] name='Etiketten' id='' class='TextBlock' rect=37,204,105x28 patterns=SynchronizedInput
+      [Text] name='Etikettenarten' id='LabelTemplatesAndTypesCaption' class='Text' rect=37,263,598x52 patterns=SynchronizedInput
+        [Text] name='Etikettenarten' id='' class='TextBlock' rect=37,263,203x34 patterns=SynchronizedInput
+      [Tab] name='' id='LabelsTabControl' class='TabControl' rect=37,315,598x1522 patterns=Selection,SynchronizedInput,ItemContainer
+        [TabItem] name='Etikettenarten' id='LabelTypesTab' class='TabItem' rect=37,1651,598x62 patterns=SelectionItem,SynchronizedInput
+          [Text] name='Etikettenarten' id='' class='TextBlock' rect=56,1669,560x25 patterns=SynchronizedInput
+          [Text] name='Anzeigen' id='LabelTypeShowLabel' class='Text' rect=37,332,83x43 patterns=SynchronizedInput
+            [Text] name='Anzeigen' id='' class='TextBlock' rect=37,341,83x25 patterns=SynchronizedInput
+          [ComboBox] name='' id='LabelTypeCategoryCmb' class='ComboBox' rect=126,332,509x43 patterns=Selection,Scroll,ExpandCollapse,SynchronizedInput,ItemContainer
+            [ListItem] name='Alle Etikettenarten' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+            [ListItem] name='Zuletzt verwendete Etikettenarten' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+            [ListItem] name='System.Windows.Controls.Separator' id='' class='ListBoxItem' DISABLED rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+            [ListItem] name='LabelWriter-Etiketten' id='' class='ListBoxItem' DISABLED rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+            [ListItem] name='Adressetiketten' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+            [ListItem] name='Versandetiketten' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+            [ListItem] name='Etiketten für Hängeregister' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+            [ListItem] name='Namensschilder für Besucher' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+            [ListItem] name='Mehrzwecketiketten' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+            [ListItem] name='Langlebige Etiketten' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+            [ListItem] name='Preisschilder' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+            [ListItem] name='Bandetiketten' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+          [Custom] name='' id='tapeWidthInfoBlock' class='TapeWidthInfoBlock' rect=offscreen patterns=SynchronizedInput
+          [Text] name='Klicken Sie auf das Etikett, um das Layout auszuwählen.' id='' class='Text' rect=37,392,598x43 patterns=SynchronizedInput
+            [Text] name='Klicken Sie auf das Etikett, um das Layout auszuwählen.' id='' class='TextBlock' rect=37,401,520x25 patterns=SynchronizedInput
+          [List] name='' id='LabelTypesListBox' class='ListBox' rect=37,435,598x1216 patterns=Selection,Scroll,SynchronizedInput,ItemContainer
+            [ListItem] name='DYMO.DLS.LabelType' id='' class='ListBoxItem' rect=40,439,408x194 patterns=SelectionItem,ScrollItem,SynchronizedInput
+              [ComboBox] name='' id='applyTemplatePopupCmb' class='ComboBox' help='Etikettenlayout auswählen' rect=offscreen patterns=Selection,ExpandCollapse,SynchronizedInput,ItemContainer
+              [Image] name='' id='previewImage' class='Image' rect=99,463,294x92 patterns=SynchronizedInput
+              [Text] name='Adresse
+28 mm × 89 mm' id='labelTypeLbl' class='TextBlock' rect=107,562,160x47 patterns=SynchronizedInput
+              [Button] name='' id='' class='Button' help='Details zum Etikett anzeigen' rect=274,562,35x47 patterns=Invoke,SynchronizedInput
+                [Image] name='' id='' class='Image' rect=276,570,32x31 patterns=SynchronizedInput
+              [Image] name='' id='' class='Image' help='Layout auswählen' rect=353,565,70x38 patterns=SynchronizedInput
+            [ListItem] name='DYMO.DLS.LabelType' id='' class='ListBoxItem' rect=40,633,408x187 patterns=SelectionItem,ScrollItem,SynchronizedInput
+              [ComboBox] name='' id='applyTemplatePopupCmb' class='ComboBox' help='Etikettenlayout auswählen' rect=offscreen patterns=Selection,ExpandCollapse,SynchronizedInput,ItemContainer
+              [Image] name='' id='previewImage' class='Image' rect=156,658,179x84 patterns=SynchronizedInput
+              [Text] name='Absender
+25 mm × 54 mm' id='labelTypeLbl' class='TextBlock' rect=107,749,160x46 patterns=SynchronizedInput
+              [Button] name='' id='' class='Button' help='Details zum Etikett anzeigen' rect=274,749,35x46 patterns=Invoke,SynchronizedInput
+                [Image] name='' id='' class='Image' rect=276,756,32x32 patterns=SynchronizedInput
+              [Image] name='' id='' class='Image' help='Layout auswählen' rect=353,751,70x39 patterns=SynchronizedInput
+            [ListItem] name='DYMO.DLS.LabelType' id='' class='ListBoxItem' rect=40,820,408x220 patterns=SelectionItem,ScrollItem,SynchronizedInput
+              [ComboBox] name='' id='applyTemplatePopupCmb' class='ComboBox' help='Etikettenlayout auswählen' rect=offscreen patterns=Selection,ExpandCollapse,SynchronizedInput,ItemContainer
+              [Image] name='' id='previewImage' class='Image' rect=99,844,293x118 patterns=SynchronizedInput
+              [Text] name='Adresse (gross)
+36 mm × 89 mm' id='labelTypeLbl' class='TextBlock' rect=107,969,160x47 patterns=SynchronizedInput
+              [Button] name='' id='' class='Button' help='Details zum Etikett anzeigen' rect=274,969,35x47 patterns=Invoke,SynchronizedInput
+                [Image] name='' id='' class='Image' rect=276,977,32x31 patterns=SynchronizedInput
+              [Image] name='' id='' class='Image' help='Layout auswählen' rect=353,972,70x38 patterns=SynchronizedInput
+        [TabItem] name='Gespeicherte Etiketten' id='SavedLabelsTabItem' class='TabItem' rect=37,1713,598x62 patterns=SelectionItem,SynchronizedInput
+          [Text] name='Gespeicherte Etiketten' id='' class='TextBlock' rect=56,1731,560x25 patterns=SynchronizedInput
+        [TabItem] name='Zuletzt gedruckte Etiketten' id='PrintedLabelsTab' class='TabItem' rect=37,1775,598x62 patterns=SelectionItem,SynchronizedInput
+          [Text] name='Zuletzt gedruckte Etiketten' id='' class='TextBlock' rect=56,1793,560x25 patterns=SynchronizedInput
+    [TabItem] name='Einfügen' id='InsertElementsTab' class='TabItem' rect=159,182,136x67 patterns=SelectionItem,SynchronizedInput
+      [Text] name='Einfügen' id='' class='TextBlock' rect=177,204,101x28 patterns=SynchronizedInput
+    [TabItem] name='Adressbuch' id='AddressBookTab' class='TabItem' rect=295,182,168x67 patterns=SelectionItem,SynchronizedInput
+      [Text] name='Adressbuch' id='' class='TextBlock' rect=313,204,132x28 patterns=SynchronizedInput
+  [ToolBar] name='' id='' class='ToolBar' rect=677,178,2381x56 patterns=SynchronizedInput
+    [Button] name='Zu_rücksetzen' id='NewLabelToolbarButton' class='Button' DISABLED rect=offscreen patterns=Invoke,SynchronizedInput
+      [Image] name='' id='' class='Image' DISABLED help='Neues Etikett' rect=684,185,42x42 patterns=SynchronizedInput
+    [ComboBox] name='' id='RecentTemplatesComboBox' class='ComboBox' help='Aus den zuletzt verwendeten Etikettenlayouts auswählen' rect=679,178,344x56 patterns=Selection,ExpandCollapse,SynchronizedInput,ItemContainer
+    [Button] name='Speichern' id='SaveToolbarButton' class='Button' rect=1027,180,52x52 patterns=Invoke,SynchronizedInput
+      [Image] name='' id='' class='Image' help='Aktuelles Etikett speichern' rect=1032,185,42x42 patterns=SynchronizedInput
+    [Button] name='Drucken' id='PrintToolbarButton' class='Button' rect=1083,180,52x52 patterns=Invoke,SynchronizedInput
+      [Image] name='' id='' class='Image' help='Drucken' rect=1088,185,42x42 patterns=SynchronizedInput
+    [Button] name='Einfügen und drucken' id='PasteToolbarButton' class='Button' DISABLED rect=1139,180,52x52 patterns=Invoke,SynchronizedInput
+      [Image] name='' id='' class='Image' DISABLED help='Text aus Zwischenablage einfügen' rect=1144,185,42x42 patterns=SynchronizedInput
+    [Button] name='Rückgängig' id='UndoToolbarButton' class='Button' DISABLED rect=1195,180,52x52 patterns=Invoke,SynchronizedInput
+      [Image] name='' id='' class='Image' DISABLED help='Rückgängig' rect=1200,185,42x42 patterns=SynchronizedInput
+    [Button] name='Bildschirmfoto: Bildschirmbereich fotografieren und auf Etikett platzieren ' id='ScreenGrabToolbarButton' class='Button' rect=1251,180,52x52 patterns=Invoke,SynchronizedInput
+      [Image] name='' id='' class='Image' help='Bildschirmgreifer
+Einen Bildschirmbereich erfassen, um ihn in das Etikett einzufügen.' rect=1256,185,42x42 patterns=SynchronizedInput
+    [Separator] name='' id='' class='Separator' DISABLED rect=1319,182,2x49 patterns=SynchronizedInput
+    [Button] name='Aktuelle Adresse auf dem Etikett korrigieren' id='FixAddressToolbarButton' class='Button' help='Adressen auf dem Etikett prüfen und korrigieren' rect=offscreen patterns=Invoke,SynchronizedInput
+    [Separator] name='' id='' class='Separator' DISABLED rect=offscreen patterns=SynchronizedInput
+    [Menu] name='' id='' class='Menu' rect=offscreen patterns=SynchronizedInput
+      [MenuItem] name='' id='BorderToolbarContextMenu' class='MenuItem' rect=offscreen patterns=Invoke,SynchronizedInput
+        [Image] name='' id='' class='Image' help='Rahmen' rect=1342,185,42x42 patterns=SynchronizedInput
+    [Separator] name='' id='' class='Separator' DISABLED rect=offscreen patterns=SynchronizedInput
+    [RadioButton] name='' id='PotraitModeBtn' class='RadioButton' help='Etikett in Hochformat drehen' rect=1337,180,52x52 patterns=SelectionItem,SynchronizedInput
+      [Image] name='' id='' class='Image' help='Etikett in Hochformat drehen' rect=1342,185,42x42 patterns=SynchronizedInput
+    [RadioButton] name='' id='LandscapeModeBtn' class='RadioButton' help='Etikett in Querformat drehen' rect=1393,180,52x52 patterns=SelectionItem,SynchronizedInput
+      [Image] name='' id='' class='Image' help='Etikett in Querformat drehen' rect=1398,185,42x42 patterns=SynchronizedInput
+    [Button] name='' id='OverflowButton' class='Button' toggle=Off rect=3037,178,21x56 patterns=Toggle,SynchronizedInput
+  [ToolBar] name='' id='EditToolbar' class='ToolBar' rect=677,234,2381x56 patterns=SynchronizedInput
+    [ComboBox] name='' id='FontFamilyComboBox' class='ComboBox' value='Arial' help='Schriftart' rect=682,244,210x36 patterns=Selection,Value,ExpandCollapse,SynchronizedInput,ItemContainer
+      [Edit] name='' id='PART_EditableTextBox' class='TextBox' value='Arial' rect=684,246,186x32 patterns=Value,Scroll,Text,SynchronizedInput
+        [ScrollBar] name='' id='VerticalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+        [ScrollBar] name='' id='HorizontalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+    [ComboBox] name='' id='FontSizeComboBox' class='ComboBox' value='12' help='Schriftgröße' rect=899,244,70x36 patterns=Selection,Value,Scroll,ExpandCollapse,SynchronizedInput,ItemContainer
+      [Edit] name='' id='PART_EditableTextBox' class='TextBox' value='12' rect=901,246,46x32 patterns=Value,Scroll,Text,SynchronizedInput
+        [ScrollBar] name='' id='VerticalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+        [ScrollBar] name='' id='HorizontalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+      [ListItem] name='8' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+        [Text] name='8' id='' class='TextBlock' rect=offscreen patterns=SynchronizedInput
+      [ListItem] name='9' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+        [Text] name='9' id='' class='TextBlock' rect=offscreen patterns=SynchronizedInput
+      [ListItem] name='10' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+        [Text] name='10' id='' class='TextBlock' rect=offscreen patterns=SynchronizedInput
+      [ListItem] name='11' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+        [Text] name='11' id='' class='TextBlock' rect=offscreen patterns=SynchronizedInput
+      [ListItem] name='12' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+        [Text] name='12' id='' class='TextBlock' rect=offscreen patterns=SynchronizedInput
+      [ListItem] name='14' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+        [Text] name='14' id='' class='TextBlock' rect=offscreen patterns=SynchronizedInput
+      [ListItem] name='16' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+        [Text] name='16' id='' class='TextBlock' rect=offscreen patterns=SynchronizedInput
+      [ListItem] name='18' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+        [Text] name='18' id='' class='TextBlock' rect=offscreen patterns=SynchronizedInput
+      [ListItem] name='20' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+        [Text] name='20' id='' class='TextBlock' rect=offscreen patterns=SynchronizedInput
+      [ListItem] name='22' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+        [Text] name='22' id='' class='TextBlock' rect=offscreen patterns=SynchronizedInput
+      [ListItem] name='24' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+        [Text] name='24' id='' class='TextBlock' rect=offscreen patterns=SynchronizedInput
+      [ListItem] name='26' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+        [Text] name='26' id='' class='TextBlock' rect=offscreen patterns=SynchronizedInput
+      [ListItem] name='28' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+        [Text] name='28' id='' class='TextBlock' rect=offscreen patterns=SynchronizedInput
+      [ListItem] name='36' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+        [Text] name='36' id='' class='TextBlock' rect=offscreen patterns=SynchronizedInput
+      [ListItem] name='48' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+        [Text] name='48' id='' class='TextBlock' rect=offscreen patterns=SynchronizedInput
+      [ListItem] name='72' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+        [Text] name='72' id='' class='TextBlock' rect=offscreen patterns=SynchronizedInput
+    [Button] name='' id='DecreaseFontSizeToolbarButton' class='Button' rect=973,236,52x52 patterns=Invoke,SynchronizedInput
+      [Image] name='' id='' class='Image' help='Schrift verkleinern' rect=978,241,42x42 patterns=SynchronizedInput
+    [Button] name='' id='IncreaseFontSizeToolbarButton' class='Button' rect=1029,236,52x52 patterns=Invoke,SynchronizedInput
+      [Image] name='' id='' class='Image' help='Schrift vergrößern' rect=1034,241,42x42 patterns=SynchronizedInput
+    [Separator] name='' id='' class='Separator' DISABLED rect=1097,238,2x49 patterns=SynchronizedInput
+    [ComboBox] name='' id='TextFitComboBox' class='ComboBox' value='Einpassen' help='Textskalierung' rect=1115,244,168x36 patterns=Selection,Value,Scroll,ExpandCollapse,SynchronizedInput,ItemContainer
+      [Edit] name='' id='PART_EditableTextBox' class='TextBox' value='Einpassen' rect=1116,246,144x32 patterns=Value,Scroll,Text,SynchronizedInput
+        [ScrollBar] name='' id='VerticalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+        [ScrollBar] name='' id='HorizontalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+      [ListItem] name='Ohne' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+        [Text] name='Ohne' id='' class='TextBlock' rect=offscreen patterns=SynchronizedInput
+      [ListItem] name='Einpassen' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+        [Text] name='Einpassen' id='' class='TextBlock' rect=offscreen patterns=SynchronizedInput
+      [ListItem] name='Autom. anpassen' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+        [Text] name='Autom. anpassen' id='' class='TextBlock' rect=offscreen patterns=SynchronizedInput
+    [Separator] name='' id='' class='Separator' DISABLED rect=1298,238,2x49 patterns=SynchronizedInput
+    [Button] name='F' id='BoldButton' class='Button' toggle=Off help='Fett' rect=1316,242,42x40 patterns=Toggle,SynchronizedInput
+      [Text] name='F' id='' class='TextBlock' rect=1330,247,14x30 patterns=SynchronizedInput
+    [Button] name='K' id='ItalicButton' class='Button' toggle=Off help='Kursiv' rect=1361,242,42x40 patterns=Toggle,SynchronizedInput
+      [Text] name='K' id='' class='TextBlock' rect=1375,247,14x30 patterns=SynchronizedInput
+    [Button] name='System.Windows.Documents.Underline' id='UnderlineButton' class='Button' toggle=Off help='Unterstrichen' rect=1407,242,42x40 patterns=Toggle,SynchronizedInput
+      [Text] name=' ' id='' class='TextBlock' rect=1420,247,16x30 patterns=SynchronizedInput
+        [Text] name='U' id='' class='TextBlock' rect=1420,247,16x30 patterns=SynchronizedInput
+    [Button] name='S' id='StrikeoutButton' class='Button' toggle=Off DISABLED help='Strikeout' rect=offscreen patterns=Toggle,SynchronizedInput
+    [Separator] name='' id='' class='Separator' DISABLED rect=1465,238,1x49 patterns=SynchronizedInput
+    [Menu] name='' id='' class='Menu' rect=1480,234,56x56 patterns=SynchronizedInput
+      [MenuItem] name='' id='HorizAlignToolbarMenuItem' class='MenuItem' help='Horizontale Ausrichtung' rect=1482,236,53x52 patterns=ExpandCollapse,SynchronizedInput
+        [Image] name='' id='' class='Image' rect=1487,241,42x42 patterns=SynchronizedInput
+    [Menu] name='' id='' class='Menu' rect=1536,234,56x56 patterns=SynchronizedInput
+      [MenuItem] name='' id='VertAlignToolbarMenuItem' class='MenuItem' help='Vertikale Ausrichtung' rect=1538,236,53x52 patterns=ExpandCollapse,SynchronizedInput
+        [Image] name='' id='' class='Image' rect=1543,241,42x42 patterns=SynchronizedInput
+    [Separator] name='' id='' class='Separator' DISABLED rect=1606,238,2x49 patterns=SynchronizedInput
+    [Button] name='Eigenschaften...' id='MoreOptionsBtn' class='Button' help='Objekteigenschaften anzeigen' rect=1624,244,179x36 patterns=Invoke,SynchronizedInput
+      [Text] name='Eigenschaften...' id='' class='TextBlock' rect=1629,249,169x26 patterns=SynchronizedInput
+    [Button] name='' id='OverflowButton' class='Button' toggle=Off rect=3037,234,21x56 patterns=Toggle,SynchronizedInput
+  [ComboBox] name='' id='SelectPrinterComboBox' class='ComboBox' help='Drucker auswählen' rect=719,1628,296x210 patterns=Selection,ExpandCollapse,SynchronizedInput,ItemContainer
+  [RadioButton] name='Nur das Etikett im Arbeitsbereich drucken' id='PrintCurrentLabelRBtn' class='RadioButton' help='Nur das Etikett im Arbeitsbereich drucken' rect=offscreen patterns=SelectionItem,SynchronizedInput
+  [RadioButton] name='Alle im Adressbuch ausgewählten Adressen drucken' id='PrintAllAddressesRBtn' class='RadioButton' DISABLED help='Alle im Adressbuch ausgewählten Adressen drucken' rect=offscreen patterns=SelectionItem,SynchronizedInput
+  [Button] name='' id='_btnTSWizard' class='Button' DISABLED rect=offscreen patterns=Invoke,SynchronizedInput
+  [CheckBox] name='System.Windows.Documents.Hyperlink' id='UseAutoRollCheckBox' class='CheckBox' toggle=Off rect=1032,1811,258x27 patterns=Toggle,SynchronizedInput
+    [Text] name=' ' id='' class='TextBlock' rect=1067,1809,223x26 patterns=SynchronizedInput
+      [Hyperlink] name=' ' id='UseBothRollsHyperlink' class='Hyperlink' rect=1067,1809,223x26 patterns=Invoke,SynchronizedInput
+        [Text] name='Beide Rollen verwenden' id='' class='TextBlock' rect=1067,1809,223x26 patterns=SynchronizedInput
+  [RadioButton] name='Standardetikett' id='mediaTypeDefault' class='RadioButton' help='Auf Standardetikett drucken' rect=2606,1628,208x24 patterns=SelectionItem,SynchronizedInput
+    [Text] name='Standardetikett' id='' class='TextBlock' rect=2639,1626,142x25 patterns=SynchronizedInput
+  [RadioButton] name='Langlebiges Etikett' id='mediaTypeDurable' class='RadioButton' help='Auf langlebiges Etikett drucken' rect=2606,1661,208x24 patterns=SelectionItem,SynchronizedInput
+    [Text] name='Langlebiges Etikett' id='' class='TextBlock' rect=2639,1659,175x25 patterns=SynchronizedInput
+  [Text] name='Anzahl der Exemplare' id='' class='Text' rect=2606,1726,202x37 patterns=SynchronizedInput
+    [Text] name='Anzahl der Exemplare' id='' class='TextBlock' rect=2606,1726,202x25 patterns=SynchronizedInput
+  [Edit] name='' id='PrintCopiesTextBox' class='TextBox' value='1' help='Anzahl der zu druckenden Exemplare' rect=2734,1763,74x36 patterns=Value,Scroll,Text,SynchronizedInput
+    [ScrollBar] name='' id='VerticalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+    [ScrollBar] name='' id='HorizontalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+    [Button] name='' id='Up' class='Button' rect=2785,1765,21x14 patterns=Invoke,SynchronizedInput
+    [Button] name='' id='Down' class='Button' DISABLED rect=2785,1783,21x14 patterns=Invoke,SynchronizedInput
+  [Button] name='Drucken' id='PrintButton' class='Button' help='Offline' rect=2822,1628,220x171 patterns=Invoke,SynchronizedInput
+    [Image] name='' id='Background' class='Image' rect=2822,1628,220x171 patterns=SynchronizedInput
+    [Text] name='Drucken' id='' class='TextBlock' rect=2830,1684,203x58 patterns=SynchronizedInput
+    [Image] name='' id='' class='Image' rect=2995,1752,31x31 patterns=SynchronizedInput
+  [Text] name='1 Etikett wird gedruckt.' id='PrintTotalTextBlock' class='TextBlock' rect=2823,1808,217x25 patterns=SynchronizedInput
+  [Text] name='Adresse' id='' class='TextBlock' rect=730,1575,60x21 patterns=SynchronizedInput
+  [Button] name='' id='' class='Button' help='Details zum Etikett anzeigen' rect=795,1568,35x35 patterns=Invoke,SynchronizedInput
+    [Image] name='' id='' class='Image' rect=797,1570,32x31 patterns=SynchronizedInput
+  [Text] name='89 mm × 28 mm' id='' class='TextBlock' rect=857,1575,131x21 patterns=SynchronizedInput
+  [Text] name='Breite' id='TapeWidthLabel' class='Text' rect=917,1566,62x39 patterns=SynchronizedInput
+    [Text] name='Breite' id='' class='TextBlock' rect=926,1575,45x21 patterns=SynchronizedInput
+  [ComboBox] name='' id='TapeWidthComboBox' class='ComboBox' rect=981,1570,88x31 patterns=Selection,ExpandCollapse,SynchronizedInput,ItemContainer
+    [Edit] name='' id='PART_EditableTextBox' class='TextBox' rect=offscreen patterns=Value,Text,SynchronizedInput
+  [Text] name='Länge' id='SizeModeLbl' class='Text' rect=1070,1566,64x39 patterns=SynchronizedInput
+    [Text] name='Länge' id='' class='TextBlock' rect=1079,1575,47x21 patterns=SynchronizedInput
+  [ComboBox] name='' id='ContinuousLabelLengthModeComboBox' class='ComboBox' rect=1136,1570,131x31 patterns=Selection,Scroll,ExpandCollapse,SynchronizedInput,ItemContainer
+    [Edit] name='' id='PART_EditableTextBox' class='TextBox' rect=offscreen patterns=Value,Text,SynchronizedInput
+    [ListItem] name='Automatisch' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+      [Text] name='Automatisch' id='' class='TextBlock' rect=offscreen patterns=SynchronizedInput
+    [ListItem] name='Fest' id='' class='ListBoxItem' rect=offscreen patterns=SelectionItem,ScrollItem,SynchronizedInput
+      [Text] name='Fest' id='' class='TextBlock' rect=offscreen patterns=SynchronizedInput
+  [Edit] name='' id='LabelLengthTB' class='TextBox' value='4,00 cm' help='Etikettlänge eingeben' rect=1276,1570,101x31 patterns=Value,Scroll,Text,SynchronizedInput
+    [ScrollBar] name='' id='VerticalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+    [ScrollBar] name='' id='HorizontalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+    [Button] name='' id='Up' class='Button' rect=1354,1571,21x14 patterns=Invoke,SynchronizedInput
+    [Button] name='' id='Down' class='Button' rect=1354,1586,21x14 patterns=Invoke,SynchronizedInput
+  [Text] name='100%' id='DesignZoomText' class='TextBlock' rect=2821,1575,46x21 patterns=SynchronizedInput
+  [Slider] name='' id='DesignZoomSlider' class='Slider' help='Größe des Etiketts mit Schieberegler ändern' rect=2878,1570,131x31 patterns=RangeValue,SynchronizedInput
+    [Button] name='' id='DecreaseLarge' class='RepeatButton' rect=2878,1570,56x31 patterns=Invoke,SynchronizedInput
+    [Button] name='' id='IncreaseLarge' class='RepeatButton' rect=2953,1570,56x31 patterns=Invoke,SynchronizedInput
+    [Thumb] name='' id='Thumb' class='Thumb' rect=2934,1570,19x32 patterns=SynchronizedInput
+  [Button] name='' id='ZoomToFitButton' class='Button' toggle=Off help='Größe des Etiketts an Arbeitsbereich anpassen' rect=3019,1569,34x33 patterns=Toggle,SynchronizedInput
+    [Image] name='' id='' class='Image' rect=3021,1571,30x29 patterns=SynchronizedInput
+  [Pane] name='' id='DesignScrollViewer' class='ScrollViewer' rect=719,358,2341x1205 patterns=Scroll,SynchronizedInput
+    [Custom] name='' id='' class='ObjectEditFrame' help='Klicken Sie hier, um Änderungen vorzunehmen. - Adresse' rect=793,411,519x147 patterns=SynchronizedInput
+      [Thumb] name='' id='PART_TopMover' class='Thumb' help='Wechseln Sie zur Registerkarte ""Einfügen"", um dieses Etikettenlayout zu bearbeiten.' rect=793,400,519x11 patterns=SynchronizedInput
+      [Thumb] name='' id='PART_BottomMover' class='Thumb' help='Wechseln Sie zur Registerkarte ""Einfügen"", um dieses Etikettenlayout zu bearbeiten.' rect=793,558,519x10 patterns=SynchronizedInput
+      [Thumb] name='' id='PART_LeftMover' class='Thumb' help='Wechseln Sie zur Registerkarte ""Einfügen"", um dieses Etikettenlayout zu bearbeiten.' rect=782,411,11x147 patterns=SynchronizedInput
+      [Thumb] name='' id='PART_RightMover' class='Thumb' help='Wechseln Sie zur Registerkarte ""Einfügen"", um dieses Etikettenlayout zu bearbeiten.' rect=1312,411,11x147 patterns=SynchronizedInput
+      [Thumb] name='' id='PART_ContentMover' class='Thumb' help='Klicken Sie hier, um Änderungen vorzunehmen. - Adresse' rect=793,411,519x147 patterns=SynchronizedInput
+      [Thumb] name='' id='PART_TopResizer' class='Thumb' rect=offscreen patterns=SynchronizedInput
+      [Thumb] name='' id='PART_BottomResizer' class='Thumb' rect=offscreen patterns=SynchronizedInput
+      [Thumb] name='' id='PART_LeftResizer' class='Thumb' rect=offscreen patterns=SynchronizedInput
+      [Thumb] name='' id='PART_RightResizer' class='Thumb' rect=offscreen patterns=SynchronizedInput
+      [Thumb] name='' id='PART_TopLeftResizer' class='Thumb' rect=offscreen patterns=SynchronizedInput
+      [Thumb] name='' id='PART_TopRightResizer' class='Thumb' rect=offscreen patterns=SynchronizedInput
+      [Thumb] name='' id='PART_BottomLeftResizer' class='Thumb' rect=offscreen patterns=SynchronizedInput
+      [Thumb] name='' id='PART_BottomRightResizer' class='Thumb' rect=offscreen patterns=SynchronizedInput
+    [Document] name='' id='' class='RichTextBox' rect=793,411,519x147 patterns=Scroll,Text,SynchronizedInput
+    [ScrollBar] name='' id='VerticalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+    [ScrollBar] name='' id='HorizontalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+      [Button] name='' id='PART_LineLeftButton' class='RepeatButton' DISABLED rect=719,1533,30x30 patterns=Invoke,SynchronizedInput
+      [Button] name='' id='PageLeft' class='RepeatButton' DISABLED rect=749,1533,898x30 patterns=Invoke,SynchronizedInput
+      [Button] name='' id='PageRight' class='RepeatButton' DISABLED rect=1895,1533,1135x30 patterns=Invoke,SynchronizedInput
+      [Thumb] name='' id='' class='Thumb' DISABLED rect=1647,1533,248x30 patterns=SynchronizedInput
+      [Button] name='' id='PART_LineRightButton' class='RepeatButton' DISABLED rect=3030,1533,30x30 patterns=Invoke,SynchronizedInput

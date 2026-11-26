@@ -1,0 +1,77 @@
+﻿[Window] name='ObjectPropertiesDialog' id='ObjectPropertiesDialog' class='Window' rect=1117,498,1181x807 patterns=Window,Transform,SynchronizedInput
+  [Button] name='OKBtn' id='OKBtn' class='Button' rect=2002,1245,131x35 patterns=Invoke,SynchronizedInput
+    [Text] name='_OK' id='' class='TextBlock' rect=2053,1248,28x28 patterns=SynchronizedInput
+  [Button] name='CancelBtn' id='CancelBtn' class='Button' rect=2147,1245,131x35 patterns=Invoke,SynchronizedInput
+    [Text] name='_Abbrechen' id='' class='TextBlock' rect=2162,1248,101x28 patterns=SynchronizedInput
+  [Tab] name='PropertiesTC' id='PropertiesTC' class='TabControl' rect=1138,559,1138x664 patterns=Selection,SynchronizedInput,ItemContainer
+    [TabItem] name='GeneralPropsTab' id='GeneralPropsTab' class='TabItem' rect=1141,562,114x35 patterns=SelectionItem,SynchronizedInput
+      [Text] name='Allgemein' id='' class='TextBlock' rect=1152,566,93x28 patterns=SynchronizedInput
+    [TabItem] name='AdvancedPropsTab' id='AdvancedPropsTab' class='TabItem' rect=1252,559,110x38 patterns=SelectionItem,SynchronizedInput
+      [Text] name='Erweitert' id='' class='TextBlock' rect=1266,564,82x28 patterns=SynchronizedInput
+      [Group] name='CellPaddingGroupBox' id='CellPaddingGroupBox' class='GroupBox' rect=1150,613,434x236 patterns=SynchronizedInput
+        [Text] name='Objektränder' id='' class='TextBlock' rect=1166,615,122x28 patterns=SynchronizedInput
+        [Text] name='LeftPaddingLabel' id='LeftPaddingLabel' class='Text' rect=1175,657,182x45 patterns=SynchronizedInput
+          [Text] name='Links' id='' class='TextBlock' rect=1183,665,46x28 patterns=SynchronizedInput
+        [Edit] name='' id='LeftPaddingTB' class='TextBox' value='0,26 cm' rect=1182,702,175x31 patterns=Value,Scroll,Text,SynchronizedInput
+          [ScrollBar] name='' id='VerticalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+          [ScrollBar] name='' id='HorizontalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+        [Text] name='RightPaddingLabel' id='RightPaddingLabel' class='Text' rect=1378,657,182x45 patterns=SynchronizedInput
+          [Text] name='Rechts' id='' class='TextBlock' rect=1386,665,61x28 patterns=SynchronizedInput
+        [Edit] name='RightPaddingTB' id='RightPaddingTB' class='TextBox' value='0,26 cm' rect=1385,702,175x31 patterns=Value,Scroll,Text,SynchronizedInput
+          [ScrollBar] name='' id='VerticalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+          [ScrollBar] name='' id='HorizontalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+        [Text] name='TopPaddingLabel' id='TopPaddingLabel' class='Text' rect=1175,733,182x46 patterns=SynchronizedInput
+          [Text] name='Oben' id='' class='TextBlock' rect=1183,742,51x28 patterns=SynchronizedInput
+        [Edit] name='TopPaddingTB' id='TopPaddingTB' class='TextBox' value='0,00 cm' rect=1182,779,175x31 patterns=Value,Scroll,Text,SynchronizedInput
+          [ScrollBar] name='' id='VerticalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+          [ScrollBar] name='' id='HorizontalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+        [Text] name='BottomPaddingLabel' id='BottomPaddingLabel' class='Text' rect=1378,733,182x46 patterns=SynchronizedInput
+          [Text] name='Unten' id='' class='TextBlock' rect=1386,742,57x28 patterns=SynchronizedInput
+        [Edit] name='BottomPaddingTB' id='BottomPaddingTB' class='TextBox' value='0,00 cm' rect=1385,779,175x31 patterns=Value,Scroll,Text,SynchronizedInput
+          [ScrollBar] name='' id='VerticalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+          [ScrollBar] name='' id='HorizontalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+      [Group] name='CellSizingMode' id='CellSizingMode' class='GroupBox' rect=1605,613,659x229 patterns=SynchronizedInput
+        [Text] name='Objektskalierung' id='' class='TextBlock' rect=1621,615,156x28 patterns=SynchronizedInput
+        [RadioButton] name='AutoCellModeRB' id='AutoCellModeRB' class='RadioButton' rect=1644,671,582x28 patterns=SelectionItem,SynchronizedInput
+          [Text] name='Auto (nur Etiketten mit automatischer Längenanpassung)' id='' class='TextBlock' rect=1684,671,528x28 patterns=SynchronizedInput
+        [RadioButton] name='FixedCellModeRB' id='FixedCellModeRB' class='RadioButton' rect=1644,720,582x27 patterns=SelectionItem,SynchronizedInput
+          [Text] name='Fest' id='' class='TextBlock' rect=1684,720,37x27 patterns=SynchronizedInput
+        [RadioButton] name='StarCellModeRB' id='StarCellModeRB' class='RadioButton' DISABLED rect=1644,768,582x28 patterns=SelectionItem,SynchronizedInput
+          [Text] name='Füllen (nur Etiketten mit fester Länge)' id='' class='TextBlock' DISABLED rect=1684,768,347x28 patterns=SynchronizedInput
+      [Text] name='ReferenceNameLabel' id='ReferenceNameLabel' class='Text' rect=1171,870,756x42 patterns=SynchronizedInput
+        [Text] name='Objektname' id='' class='TextBlock' rect=1171,877,113x28 patterns=SynchronizedInput
+      [Edit] name='ReferenceNameTB' id='ReferenceNameTB' class='TextBox' value='ZÄHLER_1' rect=1171,912,438x31 patterns=Value,Scroll,Text,SynchronizedInput
+        [ScrollBar] name='' id='VerticalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+        [ScrollBar] name='' id='HorizontalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+      [Group] name='SizePositionGroupBox' id='SizePositionGroupBox' class='GroupBox' rect=1150,968,434x236 patterns=SynchronizedInput
+        [Text] name='Position und Größe' id='' class='TextBlock' rect=1166,969,177x28 patterns=SynchronizedInput
+        [Text] name='LeftPosLabel' id='LeftPosLabel' class='Text' rect=1175,1011,182x46 patterns=SynchronizedInput
+          [Text] name='Links' id='' class='TextBlock' rect=1183,1020,46x28 patterns=SynchronizedInput
+        [Edit] name='LeftPosTB' id='LeftPosTB' class='TextBox' value='22,84 cm' DISABLED rect=1182,1057,175x31 patterns=Value,Scroll,Text,SynchronizedInput
+          [ScrollBar] name='' id='VerticalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+          [ScrollBar] name='' id='HorizontalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+        [Text] name='TopPosLabel' id='TopPosLabel' class='Text' rect=1378,1011,182x46 patterns=SynchronizedInput
+          [Text] name='Oben' id='' class='TextBlock' rect=1386,1020,51x28 patterns=SynchronizedInput
+        [Edit] name='TopPosTB' id='TopPosTB' class='TextBox' value='0,30 cm' DISABLED rect=1385,1057,175x31 patterns=Value,Scroll,Text,SynchronizedInput
+          [ScrollBar] name='' id='VerticalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+          [ScrollBar] name='' id='HorizontalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+        [Text] name='WidthLabel' id='WidthLabel' class='Text' rect=1175,1088,182x46 patterns=SynchronizedInput
+          [Text] name='Breite' id='' class='TextBlock' rect=1183,1097,54x28 patterns=SynchronizedInput
+        [Edit] name='WidthTB' id='WidthTB' class='TextBox' value='1,24 cm' DISABLED rect=1182,1134,175x31 patterns=Value,Scroll,Text,SynchronizedInput
+          [ScrollBar] name='' id='VerticalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+          [ScrollBar] name='' id='HorizontalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+        [Text] name='HeightLabel' id='HeightLabel' class='Text' rect=1378,1088,182x46 patterns=SynchronizedInput
+          [Text] name='Höhe' id='' class='TextBlock' rect=1386,1097,50x28 patterns=SynchronizedInput
+        [Edit] name='HeightTB' id='HeightTB' class='TextBox' value='1,81 cm' DISABLED rect=1385,1134,175x31 patterns=Value,Scroll,Text,SynchronizedInput
+          [ScrollBar] name='' id='VerticalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+          [ScrollBar] name='' id='HorizontalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+      [Group] name='ObjectRotationGroup' id='ObjectRotationGroup' class='GroupBox' rect=1605,968,315x183 patterns=SynchronizedInput
+        [Text] name='Drehung' id='' class='TextBlock' rect=1621,969,81x28 patterns=SynchronizedInput
+        [RadioButton] name='RotationNoneRB' id='RotationNoneRB' class='RadioButton' rect=1651,1026,90x28 patterns=SelectionItem,SynchronizedInput
+          [Text] name='Ohne' id='' class='TextBlock' rect=1691,1026,50x28 patterns=SynchronizedInput
+        [RadioButton] name='Rotation90RB' id='Rotation90RB' class='RadioButton' rect=1769,1026,105x28 patterns=SelectionItem,SynchronizedInput
+          [Text] name='90 °' id='' class='TextBlock' rect=1810,1026,36x28 patterns=SynchronizedInput
+        [RadioButton] name='Rotation180RB' id='Rotation180RB' class='RadioButton' rect=1651,1084,90x28 patterns=SelectionItem,SynchronizedInput
+          [Text] name='180 °' id='' class='TextBlock' rect=1691,1084,47x28 patterns=SynchronizedInput
+        [RadioButton] name='Rotation270RB' id='Rotation270RB' class='RadioButton' rect=1769,1084,105x28 patterns=SelectionItem,SynchronizedInput
+          [Text] name='270 °' id='' class='TextBlock' rect=1810,1084,47x28 patterns=SynchronizedInput

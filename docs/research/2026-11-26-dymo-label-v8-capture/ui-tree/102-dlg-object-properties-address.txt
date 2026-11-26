@@ -1,0 +1,57 @@
+﻿[Window] name='ObjectPropertiesDialog' id='ObjectPropertiesDialog' class='Window' rect=1117,594,862x687 patterns=Window,Transform,SynchronizedInput
+  [Button] name='OKBtn' id='OKBtn' class='Button' rect=1683,1220,131x35 patterns=Invoke,SynchronizedInput
+    [Text] name='_OK' id='' class='TextBlock' rect=1735,1224,28x28 patterns=SynchronizedInput
+  [Button] name='CancelBtn' id='CancelBtn' class='Button' rect=1828,1220,132x35 patterns=Invoke,SynchronizedInput
+    [Text] name='_Abbrechen' id='' class='TextBlock' rect=1844,1224,101x28 patterns=SynchronizedInput
+  [Tab] name='PropertiesTC' id='PropertiesTC' class='TabControl' rect=1138,655,820x543 patterns=Selection,SynchronizedInput,ItemContainer
+    [TabItem] name='GeneralPropsTab' id='GeneralPropsTab' class='TabItem' rect=1138,655,121x38 patterns=SelectionItem,SynchronizedInput
+      [Text] name='Allgemein' id='' class='TextBlock' rect=1152,660,93x28 patterns=SynchronizedInput
+      [Custom] name='' id='' class='AddressObjectPropertyEditor' rect=1143,698,756x257 patterns=SynchronizedInput
+        [Group] name='Intelligent Mail barcode' id='BarcodePositionGroupBox' class='GroupBox' rect=1157,705,252x187 patterns=SynchronizedInput
+          [Text] name='Intelligent Mail barcode' id='' class='TextBlock' rect=1173,707,220x28 patterns=SynchronizedInput
+          [RadioButton] name='Oben' id='PostnetAboveRB' class='RadioButton' rect=1185,756,213x28 patterns=SelectionItem,SynchronizedInput
+            [Text] name='Oben' id='' class='TextBlock' rect=1225,756,51x28 patterns=SynchronizedInput
+          [RadioButton] name='Unten' id='PostnetBelowRB' class='RadioButton' rect=1185,795,213x27 patterns=SelectionItem,SynchronizedInput
+            [Text] name='Unten' id='' class='TextBlock' rect=1225,795,57x27 patterns=SynchronizedInput
+          [RadioButton] name='Ohne' id='PostnetNoneRB' class='RadioButton' rect=1185,833,213x28 patterns=SelectionItem,SynchronizedInput
+            [Text] name='Ohne' id='' class='TextBlock' rect=1225,833,51x28 patterns=SynchronizedInput
+        [Group] name='Farbeinstellungen' id='' class='GroupBox' rect=1430,705,455x243 patterns=SynchronizedInput
+          [Text] name='Farbeinstellungen' id='' class='TextBlock' rect=1445,707,164x28 patterns=SynchronizedInput
+          [Text] name='Textfarbe' id='' class='Text' rect=1458,749,84x42 patterns=SynchronizedInput
+            [Text] name='Textfarbe' id='' class='TextBlock' rect=1458,756,84x28 patterns=SynchronizedInput
+          [Custom] name='' id='TextColorCmb' class='ColorComboBox' rect=1458,795,192x41 patterns=SynchronizedInput
+            [ComboBox] name='' id='colorComboCtrl' class='ComboBox' rect=1458,795,192x41 patterns=Selection,ExpandCollapse,SynchronizedInput,ItemContainer
+          [Text] name='Hintergrundfarbe' id='' class='Text' rect=1664,749,161x42 patterns=SynchronizedInput
+            [Text] name='Hintergrundfarbe' id='' class='TextBlock' rect=1664,756,161x28 patterns=SynchronizedInput
+          [Custom] name='' id='BgColorCmb' class='ColorComboBox' rect=1664,795,193x41 patterns=SynchronizedInput
+            [ComboBox] name='' id='colorComboCtrl' class='ComboBox' rect=1664,795,193x41 patterns=Selection,ExpandCollapse,SynchronizedInput,ItemContainer
+        [CheckBox] name='Feste Adresse' id='IsFixedAddressChk' class='CheckBox' toggle=Off rect=1185,913,169x28 patterns=Toggle,SynchronizedInput
+          [Text] name='Feste Adresse' id='' class='TextBlock' rect=1227,913,127x28 patterns=SynchronizedInput
+      [Group] name='TextEffectsGroupBox' id='TextEffectsGroupBox' class='GroupBox' rect=1150,969,284x189 patterns=SynchronizedInput
+        [Text] name='Texteffekte' id='' class='TextBlock' rect=1166,971,100x28 patterns=SynchronizedInput
+        [CheckBox] name='VerticalizedChk' id='VerticalizedChk' class='CheckBox' toggle=Off rect=offscreen patterns=Toggle,SynchronizedInput
+        [CheckBox] name='MirrorChk' id='MirrorChk' class='CheckBox' toggle=Off rect=1178,1025,122x28 patterns=Toggle,SynchronizedInput
+          [Text] name='Spiegeln' id='' class='TextBlock' rect=1220,1025,80x28 patterns=SynchronizedInput
+        [Text] name='SizingModeLabel' id='SizingModeLabel' class='Text' rect=1178,1067,131x35 patterns=SynchronizedInput
+          [Text] name='Textskalierung' id='' class='TextBlock' rect=1178,1067,131x28 patterns=SynchronizedInput
+        [ComboBox] name='TextFitModeCmb' id='TextFitModeCmb' class='ComboBox' rect=1178,1102,228x39 patterns=Selection,ExpandCollapse,SynchronizedInput,ItemContainer
+      [Group] name='HorizAlignroupBox' id='HorizAlignroupBox' class='GroupBox' rect=1448,969,255x210 patterns=SynchronizedInput
+        [Text] name='Horizontale Ausrichtung' id='' class='TextBlock' rect=1463,971,225x28 patterns=SynchronizedInput
+        [RadioButton] name='HorzAlignLeftRB' id='HorzAlignLeftRB' class='RadioButton' rect=1476,1013,199x28 patterns=SelectionItem,SynchronizedInput
+          [Text] name='Links' id='' class='TextBlock' rect=1516,1013,46x28 patterns=SynchronizedInput
+        [RadioButton] name='HorzAlignCenterRB' id='HorzAlignCenterRB' class='RadioButton' rect=1476,1053,199x28 patterns=SelectionItem,SynchronizedInput
+          [Text] name='Zentriert' id='' class='TextBlock' rect=1516,1053,80x28 patterns=SynchronizedInput
+        [RadioButton] name='HorzAlignRightRB' id='HorzAlignRightRB' class='RadioButton' rect=1476,1093,199x28 patterns=SelectionItem,SynchronizedInput
+          [Text] name='Rechts' id='' class='TextBlock' rect=1516,1093,60x28 patterns=SynchronizedInput
+        [RadioButton] name='HorzAlignCenterBlockRB' id='HorzAlignCenterBlockRB' class='RadioButton' rect=1476,1134,199x27 patterns=SelectionItem,SynchronizedInput
+          [Text] name='Block zentrieren' id='' class='TextBlock' rect=1516,1134,148x27 patterns=SynchronizedInput
+      [Group] name='VertAlignGroupBox' id='VertAlignGroupBox' class='GroupBox' rect=1717,969,229x189 patterns=SynchronizedInput
+        [Text] name='Vertikale Ausrichtung' id='' class='TextBlock' rect=1733,971,197x28 patterns=SynchronizedInput
+        [RadioButton] name='VertAlignTopRB' id='VertAlignTopRB' class='RadioButton' rect=1745,1013,173x28 patterns=SelectionItem,SynchronizedInput
+          [Text] name='Oben' id='' class='TextBlock' rect=1786,1013,51x28 patterns=SynchronizedInput
+        [RadioButton] name='VertAlignMiddleRB' id='VertAlignMiddleRB' class='RadioButton' rect=1745,1053,173x28 patterns=SelectionItem,SynchronizedInput
+          [Text] name='Mitte' id='' class='TextBlock' rect=1786,1053,49x28 patterns=SynchronizedInput
+        [RadioButton] name='VertAlignBottomRB' id='VertAlignBottomRB' class='RadioButton' rect=1745,1093,173x28 patterns=SelectionItem,SynchronizedInput
+          [Text] name='Unten' id='' class='TextBlock' rect=1786,1093,56x28 patterns=SynchronizedInput
+    [TabItem] name='AdvancedPropsTab' id='AdvancedPropsTab' class='TabItem' rect=1255,658,103x35 patterns=SelectionItem,SynchronizedInput
+      [Text] name='Erweitert' id='' class='TextBlock' rect=1266,662,82x28 patterns=SynchronizedInput

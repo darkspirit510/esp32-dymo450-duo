@@ -1,0 +1,18 @@
+﻿_Hilfe
+F  K  U     Eigenschaften...
+12 mm (1/2 Zoll)
+SKU  Farbe  Rollen pro Kiste  Etiketten pro Rolle  Material
+45010 (S0720500)  Schwarzer Aufdruck/transparentes Band  Klebend  5     Kaufen
+45011 (S0720510)  Blauer Aufdruck/transparentes Band  Klebend  5     Kaufen
+45012 (S0720520)  Roter Aufdruck/transparentes Band  5  Klebend  Kaufen   
+45013 (S0720530)  Schwarzer Aufdruck/weißes Band  Klebend  5  Kaufen   
+45014 (S0720540)  Blauer Aufdruck/weißes Band  Klebend  5     Kaufen
+45015 (S0720550)  Roter Aufdruck/weißes Band  5  Klebend     Kaufen
+45016 (S0720560)  Schwarzer Aufdruck/blaues Band  5  Klebend     Kaufen
+45017 (S0720570)  Schwarzer Aufdruck/rotes Band  5  Klebend  Kaufen   
+45018 (S0720580)  Schwarzer Aufdruck/gelbes Band  Klebend  5  Kaufen   
+45019 (S0720690)  Schwarzer Aufdruck/grünes Band  5  Klebend  Kaufen   
+45020 (S0720600)  Weißer Aufdruck/transparentes Band  Klebend  5  Kaufen   
+45021 (S0720610)  Weißer Aufdruck/schwarzes Band  5  Klebend  Kaufen   
+Breite  Länge
+12 mm (1/2 Zoll)  Breite  Länge

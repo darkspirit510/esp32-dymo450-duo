@@ -1,0 +1,3 @@
+﻿[Window] name='' id='' class='Window' rect=1236,695,625x485 patterns=Window,SynchronizedInput
+  [Image] name='' id='' class='Image' rect=1236,695,625x485 patterns=SynchronizedInput
+  [Text] name='.7.4.48936' id='BuildLabel' class='TextBlock' rect=1628,1052,116x28 patterns=SynchronizedInput

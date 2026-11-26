@@ -1,0 +1,31 @@
+﻿[Window] name='Voreinstellungen' id='' class='Window' rect=962,473,1173x928 patterns=Window,Transform,SynchronizedInput
+  [Tab] name='' id='TabControl' class='TabControl' rect=988,539,1121x790 patterns=Selection,SynchronizedInput,ItemContainer
+    [TabItem] name='Benutzerdaten' id='UserInfoTabItem' class='TabItem' rect=992,543,155x32 patterns=SelectionItem,SynchronizedInput
+      [Text] name='Benutzerdaten' id='' class='TextBlock' rect=1002,546,134x25 patterns=SynchronizedInput
+    [TabItem] name='Allgemein' id='GeneralTabItem' class='TabItem' rect=1147,543,111x32 patterns=SelectionItem,SynchronizedInput
+      [Text] name='Allgemein' id='' class='TextBlock' rect=1157,546,90x25 patterns=SynchronizedInput
+    [TabItem] name='Funktionsweise' id='FunctionalTabItem' class='TabItem' rect=1258,543,162x32 patterns=SelectionItem,SynchronizedInput
+      [Text] name='Funktionsweise' id='' class='TextBlock' rect=1268,546,141x25 patterns=SynchronizedInput
+    [TabItem] name='Ordner' id='FoldersTabItem' class='TabItem' rect=1416,539,93x36 patterns=SelectionItem,SynchronizedInput
+      [Text] name='Ordner' id='' class='TextBlock' rect=1430,544,65x26 patterns=SynchronizedInput
+      [Text] name='Standardordner für Etikettendateien:' id='' class='TextBlock' rect=1000,587,1097x25 patterns=SynchronizedInput
+      [Edit] name='' id='LabelFilesFolderTextBox' class='TextBox' value='C:\Users\user\Documents\DYMO Label\Labels' rect=1000,621,944x33 patterns=Value,Scroll,Text,SynchronizedInput
+        [ScrollBar] name='' id='VerticalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+        [ScrollBar] name='' id='HorizontalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+      [Button] name='Durchsuchen...' id='BrowseLabelFilesFolderButton' class='Button' rect=1951,621,146x33 patterns=Invoke,SynchronizedInput
+        [Text] name='Durchsuchen...' id='' class='TextBlock' rect=1954,625,139x25 patterns=SynchronizedInput
+      [Text] name='Standardordner für Adressbücher:' id='' class='TextBlock' rect=1000,666,1097x25 patterns=SynchronizedInput
+      [Edit] name='' id='AddressBookFilesFolderTextBox' class='TextBox' value='C:\Users\user\Documents\DYMO Label\Address Books' rect=1000,700,944x32 patterns=Value,Scroll,Text,SynchronizedInput
+        [ScrollBar] name='' id='VerticalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+        [ScrollBar] name='' id='HorizontalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+      [Button] name='Durchsuchen...' id='BrowseAddressBookFilesFolderButton' class='Button' rect=1951,700,146x32 patterns=Invoke,SynchronizedInput
+        [Text] name='Durchsuchen...' id='' class='TextBlock' rect=1954,703,139x26 patterns=SynchronizedInput
+    [TabItem] name='LabelWriter-Drucker' id='LabelWriterTabItem' class='TabItem' rect=1505,543,207x32 patterns=SelectionItem,SynchronizedInput
+      [Text] name='LabelWriter-Drucker' id='' class='TextBlock' rect=1516,546,185x25 patterns=SynchronizedInput
+    [TabItem] name='Banddrucker' id='TapeTabItem' class='TabItem' rect=1712,543,137x32 patterns=SelectionItem,SynchronizedInput
+      [Text] name='Banddrucker' id='' class='TextBlock' rect=1722,546,117x25 patterns=SynchronizedInput
+    [TabItem] name='Address Fixer' id='AddressFixerTabItem' class='TabItem' rect=offscreen patterns=SelectionItem,SynchronizedInput
+  [Button] name='OK' id='OKButton' class='Button' rect=1836,1343,131x32 patterns=Invoke,SynchronizedInput
+    [Text] name='OK' id='' class='TextBlock' rect=1888,1346,27x25 patterns=SynchronizedInput
+  [Button] name='Abbrechen' id='CancelButton' class='Button' rect=1978,1343,131x32 patterns=Invoke,SynchronizedInput
+    [Text] name='Abbrechen' id='' class='TextBlock' rect=1994,1346,99x25 patterns=SynchronizedInput
