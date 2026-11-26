@@ -21,3 +21,7 @@
 **Print orientation**: how the Design sits on the Media. Always landscape: text runs along the long side of a paper label and along the length of tape.
 
 **Auto length**: tape only; the tape length grows with the content, down to a minimum length.
+
+**Setup mode**: the state in which the designer offers its own open Wi-Fi network so the home Wi-Fi can be entered. It is entered only on first start or after a Wi-Fi reset, never because the home Wi-Fi dropped.
+
+**Wi-Fi reset**: forgetting the stored home Wi-Fi, which returns the designer to Setup mode.
