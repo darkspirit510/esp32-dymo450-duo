@@ -1,0 +1,50 @@
+﻿[Window] name='ObjectPropertiesDialog' id='ObjectPropertiesDialog' class='Window' rect=1117,617,862x640 patterns=Window,Transform,SynchronizedInput
+  [Button] name='OKBtn' id='OKBtn' class='Button' rect=1683,1196,131x35 patterns=Invoke,SynchronizedInput
+    [Text] name='_OK' id='' class='TextBlock' rect=1735,1199,28x28 patterns=SynchronizedInput
+  [Button] name='CancelBtn' id='CancelBtn' class='Button' rect=1828,1196,132x35 patterns=Invoke,SynchronizedInput
+    [Text] name='_Abbrechen' id='' class='TextBlock' rect=1844,1199,101x28 patterns=SynchronizedInput
+  [Tab] name='PropertiesTC' id='PropertiesTC' class='TabControl' rect=1138,678,820x496 patterns=Selection,SynchronizedInput,ItemContainer
+    [TabItem] name='GeneralPropsTab' id='GeneralPropsTab' class='TabItem' rect=1138,678,121x38 patterns=SelectionItem,SynchronizedInput
+      [Text] name='Allgemein' id='' class='TextBlock' rect=1152,683,93x28 patterns=SynchronizedInput
+      [Custom] name='' id='' class='TextObjectPropertyEditor' rect=1143,721,483x203 patterns=SynchronizedInput
+        [Group] name='ColorSettingsGroupBox' id='ColorSettingsGroupBox' class='GroupBox' rect=1150,735,462x133 patterns=SynchronizedInput
+          [Text] name='Farbeinstellungen' id='' class='TextBlock' rect=1166,737,164x28 patterns=SynchronizedInput
+          [Text] name='TextColorLabel' id='TextColorLabel' class='Text' rect=1178,772,85x33 patterns=SynchronizedInput
+            [Text] name='Textfarbe' id='' class='TextBlock' rect=1178,772,85x28 patterns=SynchronizedInput
+          [Custom] name='TextColorCmb' id='TextColorCmb' class='ColorComboBox' rect=1178,809,193x42 patterns=SynchronizedInput
+            [ComboBox] name='' id='colorComboCtrl' class='ComboBox' rect=1178,809,193x42 patterns=Selection,ExpandCollapse,SynchronizedInput,ItemContainer
+          [Text] name='BackgroundColorLabel' id='BackgroundColorLabel' class='Text' rect=1392,772,160x33 patterns=SynchronizedInput
+            [Text] name='Hintergrundfarbe' id='' class='TextBlock' rect=1392,772,160x28 patterns=SynchronizedInput
+          [Custom] name='BgColorCmb' id='BgColorCmb' class='ColorComboBox' rect=1392,809,192x42 patterns=SynchronizedInput
+            [ComboBox] name='' id='colorComboCtrl' class='ComboBox' rect=1392,809,192x42 patterns=Selection,ExpandCollapse,SynchronizedInput,ItemContainer
+        [CheckBox] name='IsVariableChk' id='IsVariableChk' class='CheckBox' toggle=Off rect=1182,889,307x28 patterns=Toggle,SynchronizedInput
+          [Text] name='Funktion als variables Objekt' id='' class='TextBlock' rect=1223,889,266x28 patterns=SynchronizedInput
+      [Group] name='TextEffectsGroupBox' id='TextEffectsGroupBox' class='GroupBox' rect=1150,938,284x217 patterns=SynchronizedInput
+        [Text] name='Texteffekte' id='' class='TextBlock' rect=1166,940,100x28 patterns=SynchronizedInput
+        [CheckBox] name='VerticalizedChk' id='VerticalizedChk' class='CheckBox' toggle=Off rect=1178,982,171x28 patterns=Toggle,SynchronizedInput
+          [Text] name='Vertikaler Text' id='' class='TextBlock' rect=1220,982,129x28 patterns=SynchronizedInput
+        [CheckBox] name='MirrorChk' id='MirrorChk' class='CheckBox' toggle=Off rect=1178,1022,122x28 patterns=Toggle,SynchronizedInput
+          [Text] name='Spiegeln' id='' class='TextBlock' rect=1220,1022,80x28 patterns=SynchronizedInput
+        [Text] name='SizingModeLabel' id='SizingModeLabel' class='Text' rect=1178,1064,131x35 patterns=SynchronizedInput
+          [Text] name='Textskalierung' id='' class='TextBlock' rect=1178,1064,131x28 patterns=SynchronizedInput
+        [ComboBox] name='TextFitModeCmb' id='TextFitModeCmb' class='ComboBox' rect=1178,1099,228x38 patterns=Selection,ExpandCollapse,SynchronizedInput,ItemContainer
+      [Group] name='HorizAlignroupBox' id='HorizAlignroupBox' class='GroupBox' rect=1448,938,255x217 patterns=SynchronizedInput
+        [Text] name='Horizontale Ausrichtung' id='' class='TextBlock' rect=1463,940,225x28 patterns=SynchronizedInput
+        [RadioButton] name='HorzAlignLeftRB' id='HorzAlignLeftRB' class='RadioButton' rect=1476,982,199x28 patterns=SelectionItem,SynchronizedInput
+          [Text] name='Links' id='' class='TextBlock' rect=1516,982,46x28 patterns=SynchronizedInput
+        [RadioButton] name='HorzAlignCenterRB' id='HorzAlignCenterRB' class='RadioButton' rect=1476,1022,199x28 patterns=SelectionItem,SynchronizedInput
+          [Text] name='Zentriert' id='' class='TextBlock' rect=1516,1022,80x28 patterns=SynchronizedInput
+        [RadioButton] name='HorzAlignRightRB' id='HorzAlignRightRB' class='RadioButton' rect=1476,1062,199x28 patterns=SelectionItem,SynchronizedInput
+          [Text] name='Rechts' id='' class='TextBlock' rect=1516,1062,60x28 patterns=SynchronizedInput
+        [RadioButton] name='HorzAlignCenterBlockRB' id='HorzAlignCenterBlockRB' class='RadioButton' rect=1476,1102,199x28 patterns=SelectionItem,SynchronizedInput
+          [Text] name='Block zentrieren' id='' class='TextBlock' rect=1516,1102,148x28 patterns=SynchronizedInput
+      [Group] name='VertAlignGroupBox' id='VertAlignGroupBox' class='GroupBox' rect=1717,938,229x217 patterns=SynchronizedInput
+        [Text] name='Vertikale Ausrichtung' id='' class='TextBlock' rect=1733,940,197x28 patterns=SynchronizedInput
+        [RadioButton] name='VertAlignTopRB' id='VertAlignTopRB' class='RadioButton' rect=1745,982,173x28 patterns=SelectionItem,SynchronizedInput
+          [Text] name='Oben' id='' class='TextBlock' rect=1786,982,51x28 patterns=SynchronizedInput
+        [RadioButton] name='VertAlignMiddleRB' id='VertAlignMiddleRB' class='RadioButton' rect=1745,1022,173x28 patterns=SelectionItem,SynchronizedInput
+          [Text] name='Mitte' id='' class='TextBlock' rect=1786,1022,49x28 patterns=SynchronizedInput
+        [RadioButton] name='VertAlignBottomRB' id='VertAlignBottomRB' class='RadioButton' rect=1745,1062,173x28 patterns=SelectionItem,SynchronizedInput
+          [Text] name='Unten' id='' class='TextBlock' rect=1786,1062,56x28 patterns=SynchronizedInput
+    [TabItem] name='AdvancedPropsTab' id='AdvancedPropsTab' class='TabItem' rect=1255,681,103x35 patterns=SelectionItem,SynchronizedInput
+      [Text] name='Erweitert' id='' class='TextBlock' rect=1266,685,82x28 patterns=SynchronizedInput

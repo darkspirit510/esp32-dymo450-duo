@@ -1,0 +1,4 @@
+﻿[Window] name='DYMO Label' id='' class='#32770' rect=1221,823,657x309 patterns=Window,Transform
+  [Pane] name='OK' id='2' class='Button' rect=1695,1047,138x49 patterns=
+  [Pane] name='' id='20' class='Static' rect=1272,924,56x56 patterns=
+  [Pane] name='Der Vorgang wurde durch den Benutzer abgebrochen' id='65535' class='Static' rect=1340,938,468x32 patterns=

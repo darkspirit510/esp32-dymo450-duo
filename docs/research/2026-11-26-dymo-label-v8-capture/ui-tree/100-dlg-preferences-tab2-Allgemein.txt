@@ -1,0 +1,49 @@
+﻿[Window] name='Voreinstellungen' id='' class='Window' rect=962,473,1173x928 patterns=Window,Transform,SynchronizedInput
+  [Tab] name='' id='TabControl' class='TabControl' rect=988,539,1121x790 patterns=Selection,SynchronizedInput,ItemContainer
+    [TabItem] name='Benutzerdaten' id='UserInfoTabItem' class='TabItem' rect=992,543,155x32 patterns=SelectionItem,SynchronizedInput
+      [Text] name='Benutzerdaten' id='' class='TextBlock' rect=1002,546,134x25 patterns=SynchronizedInput
+    [TabItem] name='Allgemein' id='GeneralTabItem' class='TabItem' rect=1143,539,118x36 patterns=SelectionItem,SynchronizedInput
+      [Text] name='Allgemein' id='' class='TextBlock' rect=1157,544,90x26 patterns=SynchronizedInput
+      [Pane] name='' id='' class='ScrollViewer' rect=993,580,1111x743 patterns=Scroll,SynchronizedInput
+        [Group] name='Sprache' id='InterfaceLangugeGroupBox' class='GroupBox' rect=1000,587,1097x102 patterns=SynchronizedInput
+          [Text] name='Sprache' id='' class='TextBlock' rect=1016,589,74x25 patterns=SynchronizedInput
+          [ComboBox] name='' id='InterfaceLanguagesComboBox' class='ComboBox' rect=1025,628,1047x36 patterns=Selection,ExpandCollapse,SynchronizedInput,ItemContainer
+        [Group] name='Standort' id='LocationGroupBox' class='GroupBox' rect=1000,701,1097x101 patterns=SynchronizedInput
+          [Text] name='Standort' id='' class='TextBlock' rect=1016,703,79x25 patterns=SynchronizedInput
+          [ComboBox] name='' id='LocationComboBox' class='ComboBox' rect=1025,742,1047x36 patterns=Selection,ExpandCollapse,SynchronizedInput,ItemContainer
+        [Group] name='Maßeinheiten' id='MeasumentUnitsGroupBox' class='GroupBox' rect=1000,814,1097x127 patterns=SynchronizedInput
+          [Text] name='Maßeinheiten' id='' class='TextBlock' rect=1016,816,124x26 patterns=SynchronizedInput
+          [RadioButton] name='Englisch (Zoll)' id='MeasurementUnitsInches' class='RadioButton' rect=1025,856,1047x24 patterns=SelectionItem,SynchronizedInput
+            [Text] name='Englisch (Zoll)' id='' class='TextBlock' rect=1058,854,131x25 patterns=SynchronizedInput
+          [RadioButton] name='Metrisch' id='MeasurementUnitsMM' class='RadioButton' rect=1025,892,1047x25 patterns=SelectionItem,SynchronizedInput
+            [Text] name='Metrisch' id='' class='TextBlock' rect=1058,891,77x25 patterns=SynchronizedInput
+        [Group] name='Anzeige' id='DisplayGroupBox' class='GroupBox' rect=1000,954,1097x92 patterns=SynchronizedInput
+          [Text] name='Anzeige' id='' class='TextBlock' rect=1016,955,72x26 patterns=SynchronizedInput
+          [CheckBox] name='Lineale einblenden' id='ShowRulersCheckBox' class='CheckBox' toggle=On rect=1025,995,1047x26 patterns=Toggle,SynchronizedInput
+            [Text] name='Lineale einblenden' id='' class='TextBlock' rect=1060,993,172x25 patterns=SynchronizedInput
+        [Group] name='Standardschriftart' id='DefaultFontGroupBox' class='GroupBox' rect=1000,1058,1097x98 patterns=SynchronizedInput
+          [Text] name='Standardschriftart' id='' class='TextBlock' rect=1016,1060,166x25 patterns=SynchronizedInput
+          [Text] name='Arial, 12 pt' id='DefaultObjectFontLabel' class='TextBlock' rect=1025,1099,134x32 patterns=SynchronizedInput
+          [Button] name='Ändern' id='SelectDefaultFontButton' class='Button' rect=1173,1099,131x32 patterns=Invoke,SynchronizedInput
+            [Text] name='Ändern' id='' class='TextBlock' rect=1205,1102,66x26 patterns=SynchronizedInput
+        [Group] name='UI flow direction' id='FlowDirectionGroupBox' class='GroupBox' rect=offscreen patterns=SynchronizedInput
+        [CheckBox] name='Verbesserung der DYMO-Produkte unterstützen' id='DataTrackingEnabledCheckBox' class='CheckBox' toggle=On rect=1000,1182,1097x26 patterns=Toggle,SynchronizedInput
+          [Text] name='Verbesserung der DYMO-Produkte unterstützen' id='' class='TextBlock' rect=1035,1180,440x26 patterns=SynchronizedInput
+        [Text] name=' ' id='' class='TextBlock' rect=1000,1221,1097x76 patterns=SynchronizedInput
+          [Text] name='Indem Sie DYMO gestatten, Informationen darüber zu sammeln, wie Sie die DYMO Label-Software verwenden, helfen Sie uns bei der Verbesserung des Produkts. Diese Daten werden nicht verwendet, um Sie persönlich zu identifizieren. Darüber hinaus können Sie jederzeit Ihre Mitwirkung beenden. Weitere Informationen' id='' class='TextBlock' rect=1000,1221,1092x76 patterns=SynchronizedInput
+            [Hyperlink] name='Weitere Informationen' id='ProductImprovementHyperlink' class='Hyperlink' rect=1589,1271,209x26 patterns=Invoke,SynchronizedInput
+        [ScrollBar] name='' id='VerticalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+        [ScrollBar] name='' id='HorizontalScrollBar' class='ScrollBar' DISABLED rect=offscreen patterns=RangeValue,SynchronizedInput
+    [TabItem] name='Funktionsweise' id='FunctionalTabItem' class='TabItem' rect=1258,543,162x32 patterns=SelectionItem,SynchronizedInput
+      [Text] name='Funktionsweise' id='' class='TextBlock' rect=1268,546,141x25 patterns=SynchronizedInput
+    [TabItem] name='Ordner' id='FoldersTabItem' class='TabItem' rect=1420,543,85x32 patterns=SelectionItem,SynchronizedInput
+      [Text] name='Ordner' id='' class='TextBlock' rect=1430,546,65x25 patterns=SynchronizedInput
+    [TabItem] name='LabelWriter-Drucker' id='LabelWriterTabItem' class='TabItem' rect=1505,543,207x32 patterns=SelectionItem,SynchronizedInput
+      [Text] name='LabelWriter-Drucker' id='' class='TextBlock' rect=1516,546,185x25 patterns=SynchronizedInput
+    [TabItem] name='Banddrucker' id='TapeTabItem' class='TabItem' rect=1712,543,137x32 patterns=SelectionItem,SynchronizedInput
+      [Text] name='Banddrucker' id='' class='TextBlock' rect=1722,546,117x25 patterns=SynchronizedInput
+    [TabItem] name='Address Fixer' id='AddressFixerTabItem' class='TabItem' rect=offscreen patterns=SelectionItem,SynchronizedInput
+  [Button] name='OK' id='OKButton' class='Button' rect=1836,1343,131x32 patterns=Invoke,SynchronizedInput
+    [Text] name='OK' id='' class='TextBlock' rect=1888,1346,27x25 patterns=SynchronizedInput
+  [Button] name='Abbrechen' id='CancelButton' class='Button' rect=1978,1343,131x32 patterns=Invoke,SynchronizedInput
+    [Text] name='Abbrechen' id='' class='TextBlock' rect=1994,1346,99x25 patterns=SynchronizedInput
