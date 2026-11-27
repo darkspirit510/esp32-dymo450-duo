@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Builds, then flashes over the board's UART-bridge port. Keeps NVS unless --erase.
+# Usage: scripts/flash [--erase] [--port P] [--monitor] [--no-build]
+set -euo pipefail
+source "$(cd "${BASH_SOURCE[0]%/*}" && pwd)/lib/common.sh"
+
+usage="usage: scripts/flash [--erase] [--port P] [--monitor] [--no-build]"
+erase=false
+monitor=false
+build=true
+port=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --erase) erase=true ;;
+    --monitor) monitor=true ;;
+    --no-build) build=false ;;
+    --port)
+      if [[ $# -lt 2 ]]; then
+        die "--port needs a value; ${usage}"
+      fi
+      port="$2"
+      shift
+      ;;
+    *) die "unknown option '$1'; ${usage}" ;;
+  esac
+  shift
+done
+
+if [[ "${build}" == true ]]; then
+  "${REPO_ROOT}/scripts/build"
+fi
+require_idf
+port="$(pick_port "${port}")"
+
+actions=()
+if [[ "${erase}" == true ]]; then
+  actions+=(erase-flash)
+fi
+actions+=(flash)
+if [[ "${monitor}" == true ]]; then
+  actions+=(monitor)
+fi
+
+cd "${REPO_ROOT}/firmware"
+idf.py -p "${port}" "${actions[@]}"

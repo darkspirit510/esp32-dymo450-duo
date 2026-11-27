@@ -43,3 +43,5 @@
 **Device log**: the recent technical messages the designer has written since it last started. They are lost when it restarts.
 
 **Job history**: the last few Print jobs since the designer last started and how each one ended (done, failed and why). Outcomes only: the Designs themselves are not kept for reprinting.
+
+**Version**: the one build identifier shared by the firmware and the web app it embeds, `<count>-g<shorthash>[-dirty]` (e.g. 142-gabc1234). They always match and roll back together.

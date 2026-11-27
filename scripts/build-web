@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# npm run build: hashed files in web/dist/ plus the firmware asset table (assets.cpp).
+set -euo pipefail
+source "$(cd "${BASH_SOURCE[0]%/*}" && pwd)/lib/common.sh"
+
+require_node
+version="$("${REPO_ROOT}/scripts/version")"
+ensure_node_modules
+
+cd "${REPO_ROOT}/web"
+DYMO_VERSION="${version}" npm run build

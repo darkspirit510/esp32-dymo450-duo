@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# idf.py build for esp32s3, consuming the asset table from scripts/build-web. Never runs npm.
+set -euo pipefail
+source "$(cd "${BASH_SOURCE[0]%/*}" && pwd)/lib/common.sh"
+
+require_idf
+require_web_build
+
+version="$("${REPO_ROOT}/scripts/version")"
+table="${REPO_ROOT}/firmware/components/web_assets/generated/assets.cpp"
+if ! grep -qF "kWebVersion = \"${version}\";" "${table}"; then
+  die "the web build is not Version ${version}; run scripts/build-web (or scripts/build) again"
+fi
+
+cd "${REPO_ROOT}/firmware"
+if [[ ! -f sdkconfig ]] || ! grep -q '^CONFIG_IDF_TARGET="esp32s3"$' sdkconfig; then
+  idf.py set-target esp32s3
+fi
+idf.py "-DDYMO_VERSION=${version}" build

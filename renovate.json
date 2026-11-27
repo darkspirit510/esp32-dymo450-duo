@@ -1,0 +1,61 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "rangeStrategy": "pin",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "ESP-IDF version used by the scripts (container tag and prerequisite check)",
+      "managerFilePatterns": ["/^scripts/lib/versions\\.sh$/"],
+      "matchStrings": ["IDF_VERSION=\"(?<currentValue>v[0-9.]+)\""],
+      "depNameTemplate": "espressif/idf",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Documented local ESP-IDF version",
+      "managerFilePatterns": ["/^README\\.md$/"],
+      "matchStrings": ["<!-- renovate: espressif/idf -->ESP-IDF (?<currentValue>v[0-9.]+)"],
+      "depNameTemplate": "espressif/idf",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Playwright container for browser and e2e tests",
+      "managerFilePatterns": ["/^scripts/lib/versions\\.sh$/"],
+      "matchStrings": ["PLAYWRIGHT_IMAGE=\"mcr\\.microsoft\\.com/playwright:(?<currentValue>v[0-9.]+)-noble\""],
+      "depNameTemplate": "mcr.microsoft.com/playwright",
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "GitHub Actions (the IDF container in ci.yml is regrouped below)",
+      "matchManagers": ["github-actions"],
+      "groupName": "GitHub Actions"
+    },
+    {
+      "description": "npm minor and patch updates in one weekly PR",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "npm minor and patch",
+      "schedule": ["before 6am on monday"]
+    },
+    {
+      "description": "Playwright npm packages and container must move together",
+      "matchPackageNames": ["@playwright/test", "playwright", "mcr.microsoft.com/playwright"],
+      "groupName": "Playwright"
+    },
+    {
+      "description": "ESP-IDF: CI container, scripts and README in one PR, never auto-merged. Bump espressif/usb by hand with it (idf.py update-dependencies).",
+      "matchPackageNames": ["espressif/idf"],
+      "groupName": "ESP-IDF",
+      "automerge": false
+    },
+    {
+      "description": "Node LTS from web/.nvmrc",
+      "matchManagers": ["nvm"],
+      "groupName": "Node"
+    }
+  ]
+}
