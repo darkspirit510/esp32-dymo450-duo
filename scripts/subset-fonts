@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Regenerates the bundled fonts: Arimo and Archivo Narrow, 4 static styles each, subset to
+# Latin-1 + ẞ, €, German quotes and dashes, as WOFF2 in web/src/fonts/, with each family's OFL.txt
+# in web/public/licences/. A one-off maintenance step: the build uses the committed files and never runs this.
+# Usage: scripts/subset-fonts
+set -euo pipefail
+source "$(cd "${BASH_SOURCE[0]%/*}" && pwd)/lib/common.sh"
+
+if [[ $# -gt 0 ]]; then
+  die "usage: scripts/subset-fonts"
+fi
+if ! command -v uvx >/dev/null 2>&1; then
+  die "uvx not found; install uv (https://docs.astral.sh/uv/) to run fontTools"
+fi
+if ! command -v curl >/dev/null 2>&1; then
+  die "curl not found; install curl"
+fi
+
+# The google/fonts commit the font research (#2) measured.
+FONTS_COMMIT="6ebe737e44fd64ee736bbc6feed6136a6dbfd222"
+FONTTOOLS="fonttools[woff]==4.69.1"
+UNICODES="U+0020-007E,U+00A0-00FF,U+1E9E,U+20AC,U+201A,U+201C-201E,U+2018-2019,U+2013-2014,U+2026,U+2022,U+2122"
+
+work="$(mktemp -d)"
+trap 'rm -rf "${work}"' EXIT
+
+fetch() {
+  local path="$1" out="$2"
+  curl --fail --silent --show-error --location --globoff -o "${out}" \
+    "https://raw.githubusercontent.com/google/fonts/${FONTS_COMMIT}/${path}"
+}
+
+# subset_style <variable ttf> <weight> <output woff2>
+subset_style() {
+  local source="$1" weight="$2" out="$3"
+  local static="${work}/static-${weight}.ttf"
+  uvx --from "${FONTTOOLS}" fonttools varLib.instancer --quiet "${source}" "wght=${weight}" -o "${static}"
+  uvx --from "${FONTTOOLS}" pyftsubset "${static}" --unicodes="${UNICODES}" --flavor=woff2 --output-file="${out}"
+}
+
+# Everything is built under ${staged} (a mirror of web/) and copied in only once both families succeeded,
+# so a failed download never leaves a mix of old and new files.
+staged="${work}/web"
+
+# subset_family <google/fonts dir> <file prefix> <slug>
+subset_family() {
+  local dir="$1" prefix="$2" slug="$3"
+  local fonts="${staged}/src/fonts/${slug}"
+  local licences="${staged}/public/licences/${slug}"
+  mkdir -p "${fonts}" "${licences}"
+  fetch "ofl/${dir}/${prefix}[wght].ttf" "${work}/upright.ttf"
+  fetch "ofl/${dir}/${prefix}-Italic[wght].ttf" "${work}/italic.ttf"
+  fetch "ofl/${dir}/OFL.txt" "${licences}/OFL.txt"
+  subset_style "${work}/upright.ttf" 400 "${fonts}/${slug}-regular.woff2"
+  subset_style "${work}/upright.ttf" 700 "${fonts}/${slug}-bold.woff2"
+  subset_style "${work}/italic.ttf" 400 "${fonts}/${slug}-italic.woff2"
+  subset_style "${work}/italic.ttf" 700 "${fonts}/${slug}-bold-italic.woff2"
+}
+
+subset_family arimo Arimo arimo
+subset_family archivonarrow ArchivoNarrow archivo-narrow
+cp -R "${staged}/." "${REPO_ROOT}/web/"
+ls -l "${REPO_ROOT}"/web/src/fonts/*/*.woff2

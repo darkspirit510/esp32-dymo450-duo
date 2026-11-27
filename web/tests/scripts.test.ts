@@ -138,6 +138,42 @@ describe('prerequisites', () => {
     expect(status).not.toBe(0);
     expect(stderr).toMatch(/web\|browser\|e2e\|firmware\|all/);
   });
+
+  it('subset-fonts rejects arguments', () => {
+    const { status, stderr } = run(join(repoRoot, 'scripts/subset-fonts'), ['--all']);
+
+    expect(status).not.toBe(0);
+    expect(stderr).toContain('usage: scripts/subset-fonts');
+  });
+
+  it('subset-fonts fails in one line when uv is missing', () => {
+    const { status, stderr } = run(join(repoRoot, 'scripts/subset-fonts'), [], { env: bareEnv });
+
+    expect(status).not.toBe(0);
+    expect(stderr.split('\n')).toHaveLength(1);
+    expect(stderr).toMatch(/uvx not found/);
+  });
+
+  it('subset-fonts leaves the committed fonts and licences alone when a later download fails', () => {
+    const fakeBin = mkdtempSync(join(tmpdir(), 'dymo-bin-'));
+    writeFileSync(join(fakeBin, 'uvx'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    // Arimo downloads (as junk), then Archivo Narrow fails.
+    const fakeCurl = [
+      '#!/bin/bash',
+      'while [[ $# -gt 1 ]]; do if [[ "$1" == "-o" ]]; then out="$2"; fi; shift; done',
+      'if [[ "$1" == *archivonarrow* ]]; then echo "curl: (6) offline" >&2; exit 6; fi',
+      'echo junk > "${out}"',
+      '',
+    ].join('\n');
+    writeFileSync(join(fakeBin, 'curl'), fakeCurl, { mode: 0o755 });
+    const licence = join(repoRoot, 'web/public/licences/arimo/OFL.txt');
+    const before = readFileSync(licence, 'utf8');
+
+    const { status } = run(join(repoRoot, 'scripts/subset-fonts'), [], { env: { ...bareEnv, PATH: `${fakeBin}:/usr/bin:/bin` } });
+
+    expect(status).not.toBe(0);
+    expect(readFileSync(licence, 'utf8')).toBe(before);
+  });
 });
 
 describe('pinned versions', () => {

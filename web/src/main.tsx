@@ -1,5 +1,6 @@
 import { render } from 'preact';
 import { App } from './App.tsx';
+import './fonts/fonts.css';
 
 const root = document.getElementById('app');
 if (root === null) {
