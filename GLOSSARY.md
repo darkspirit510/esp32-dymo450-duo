@@ -25,3 +25,7 @@
 **Setup mode**: the state in which the designer offers its own open Wi-Fi network so the home Wi-Fi can be entered. It is entered only on first start or after a Wi-Fi reset, never because the home Wi-Fi dropped.
 
 **Wi-Fi reset**: forgetting the stored home Wi-Fi, which returns the designer to Setup mode.
+
+**Browser setting**: a preference kept in one browser (e.g. UI language, rulers shown). Each iPad, laptop or phone keeps its own.
+
+**Device setting**: a setting kept on the designer itself (e.g. hostname, home Wi-Fi) and shared by every browser that opens it.
