@@ -1,0 +1,65 @@
+/* The two bundled families, subset by scripts/subset-fonts. Licences: /licences/<family>/OFL.txt */
+
+@font-face {
+  font-family: 'Arimo';
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+  src: url('./arimo/arimo-regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Arimo';
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+  src: url('./arimo/arimo-bold.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Arimo';
+  font-weight: 400;
+  font-style: italic;
+  font-display: block;
+  src: url('./arimo/arimo-italic.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Arimo';
+  font-weight: 700;
+  font-style: italic;
+  font-display: block;
+  src: url('./arimo/arimo-bold-italic.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Archivo Narrow';
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+  src: url('./archivo-narrow/archivo-narrow-regular.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Archivo Narrow';
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+  src: url('./archivo-narrow/archivo-narrow-bold.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Archivo Narrow';
+  font-weight: 400;
+  font-style: italic;
+  font-display: block;
+  src: url('./archivo-narrow/archivo-narrow-italic.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Archivo Narrow';
+  font-weight: 700;
+  font-style: italic;
+  font-display: block;
+  src: url('./archivo-narrow/archivo-narrow-bold-italic.woff2') format('woff2');
+}

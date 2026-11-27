@@ -36,10 +36,37 @@ Scripts are plain bash and need nothing else on macOS or Linux (Windows via WSL)
 | `scripts/monitor [--port P]` | `idf.py monitor` with backtrace decoding |
 | `scripts/test [web\|browser\|e2e\|firmware\|all]` | test suites, default `all` |
 | `scripts/version` | prints the Version, `<count>-g<shorthash>[-dirty]` |
+| `scripts/subset-fonts` | maintenance only, needs [uv](https://docs.astral.sh/uv/): regenerates the bundled WOFF2 subsets and `OFL.txt` files from pinned google/fonts sources; the build never runs it |
 
 **Port:** `--port` wins; otherwise the script uses the only `/dev/cu.usbserial*`, `/dev/cu.wchusbserial*` or `/dev/ttyUSB*`, and fails listing the candidates if there are several.
 
 **Version:** `<count>` is `git rev-list --count HEAD`, so clones need full history. The same string is the firmware's `PROJECT_VER` and the web app's build constant; `build-firmware` refuses an asset table built for another Version.
+
+## Media
+
+The Media catalogue ([`web/src/media/catalogue.ts`](web/src/media/catalogue.ts)) in picker order. The app never shows product numbers; they are here and in code comments only.
+
+| ID | Name (en / de) | Size | Product numbers |
+|---|---|---|---|
+| `tape-6` | 6 mm tape / 6-mm-Band | 6 mm | D1 436xx, e.g. 43613 (black on white) |
+| `tape-9` | 9 mm tape / 9-mm-Band | 9 mm | D1 409xx, e.g. 40913 (black on white) |
+| `tape-12` | 12 mm tape / 12-mm-Band | 12 mm | D1 45010–45021 (one per colour) |
+| `tape-19` | 19 mm tape / 19-mm-Band | 19 mm | D1 458xx, e.g. 45803 (black on white) |
+| `tape-24` | 24 mm tape / 24-mm-Band | 24 mm | D1 537xx, e.g. 53713 (black on white) |
+| `paper-28x89` | Address / Adresse | 28 × 89 mm | 99010 |
+| `paper-36x89` | Large address / Adresse (groß) | 36 × 89 mm | 99012 |
+| `paper-25x54` | Return address / Absender | 25 × 54 mm | 11352 |
+| `paper-54x101` | Shipping / Versand | 54 × 101 mm | 99014 |
+| `paper-59x102` | Large shipping / Versand (groß) | 59 × 102 mm | 30256 |
+| `paper-59x190` | Lever arch / Bestätigung | 59 × 190 mm | 99019 |
+
+Every paper product number is checked against its `*PageSize` line in DYMO's `lw450dl.ppd`. Any colour of a tape width works; the Tape type picker sets the colours.
+
+To add a paper size, follow *Adding a paper size* in the [spec](docs/v1-spec.md#adding-a-paper-size).
+
+## Fonts
+
+Arimo (Arial-metric) and Archivo Narrow, 4 styles each, subset to Latin-1 + ẞ, €, German quotes and dashes: about 84 KB of WOFF2 in [`web/src/fonts/`](web/src/fonts/). Both are under the SIL Open Font License 1.1, and each family's `OFL.txt` ships with the app under `/licences/`.
 
 ## First install
 

@@ -170,7 +170,7 @@ Not in the catalogue: Calibration offsets, tape length limits (a global rule), t
 | `paper-59x102` | Large shipping / Versand (groß) | 30256 |
 | `paper-59x190` | Lever arch / Bestätigung | 99019 |
 
-Paper SKUs are inferred from the dimensions; the build confirms each against the PPD.
+Each paper SKU is confirmed against its `*PageSize` line in `lw450dl.ppd` (FileVersion 3.1); the catalogue module names the lines.
 
 **Tape types:** all 13 DYMO tape types (`*DymoTapeColor` 0–12 in `lw450dt.ppd`), with no per-width filtering. Default: 0, "Black on White or Clear".
 
@@ -782,6 +782,7 @@ Plain bash, `set -euo pipefail`, nothing extra to install on macOS or Linux (Win
 | `scripts/test [web\|browser\|e2e\|firmware\|all]` | test suites, default `all` |
 | `scripts/dev [--device H]` | Vite dev server with the fake ESP32 API, or proxying `/api/*` to a real device |
 | `scripts/version` | prints `<count>-g<shorthash>[-dirty]` |
+| `scripts/subset-fonts` | maintenance only (needs `uv`): regenerates the font subsets and `OFL.txt` files; the build never runs it |
 
 - **Native IDF** for build, flash and monitor; **containers only for tests** (`browser` and `e2e` in the pinned Playwright container, `firmware` in `espressif/idf:v6.1.1`; `web` runs natively).
 - **Port:** `--port` wins; otherwise the script picks the port if exactly one `/dev/cu.usbserial*`, `/dev/cu.wchusbserial*` or `/dev/ttyUSB*` exists, else fails and lists the candidates.
@@ -854,7 +855,6 @@ Values the spec uses now; the first hardware build slice measures them alongside
 | Label bit order and mirror direction | a constant per printer in the encoder | the F-marker on the first Test pattern |
 | Label settle window | **3 s** | record label `ESC A` during a print and how long paper-out takes to appear |
 | Tape end padding | **6.6 mm** each end | measure a printed "Test Test Test" on 12 mm tape (DYMO shows 6.87 cm); compare with the printer's leader (NormalLeader 75 / MinLeader 61 lines) |
-| Paper product numbers | as in the catalogue table | check each against the PPD |
 | Partition offsets | as in the table | `idf.py partition-table` |
 
 ## Defaults set by this spec
