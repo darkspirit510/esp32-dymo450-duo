@@ -15,6 +15,7 @@ firmware/components/web_assets/generated/
 firmware/**/host_test/build/
 firmware/**/host_test/sdkconfig
 firmware/**/host_test/sdkconfig.old
+firmware/**/host_test/managed_components/
 
 # Local tooling
 .claude/

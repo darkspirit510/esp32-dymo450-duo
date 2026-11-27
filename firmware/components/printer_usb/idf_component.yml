@@ -1,0 +1,3 @@
+## USB Host library; bumped by hand with each IDF bump (idf.py update-dependencies), never by Renovate.
+dependencies:
+  espressif/usb: "1.6.1"
