@@ -29,3 +29,7 @@
 **Browser setting**: a preference kept in one browser (e.g. UI language, rulers shown). Each iPad, laptop or phone keeps its own.
 
 **Device setting**: a setting kept on the designer itself (e.g. hostname, home Wi-Fi) and shared by every browser that opens it.
+
+**Calibration offset**: a small shift, kept for each Media on the designer, that corrects where the Printer actually places the print on that Media: across it, and for paper labels also along the feed.
+
+**Test pattern**: a print with a centre line and a mm scale, used to read off how far the print sits from the centre of the Media, which gives the correction for its Calibration offset.
