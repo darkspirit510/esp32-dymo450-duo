@@ -30,6 +30,10 @@
 
 **Device setting**: a setting kept on the designer itself (e.g. hostname, home Wi-Fi) and shared by every browser that opens it.
 
+**Last printed Media**: for each of the Label printer and the Tape printer, the Media (and for tape, the Tape type) of its most recent Print job that printed at least one copy. A Device setting, and the designer's best guess at what is loaded; picking a Media without printing doesn't change it.
+
+**Draft**: the text and formatting of the Design, without its Media, that a browser keeps between visits. A Browser setting; it survives printing.
+
 **Calibration offset**: a small shift, kept for each Media on the designer, that corrects where the Printer actually places the print on that Media: across it, and for paper labels also along the feed.
 
 **Test pattern**: a print with a centre line and a mm scale, used to read off how far the print sits from the centre of the Media, which gives the correction for its Calibration offset.
