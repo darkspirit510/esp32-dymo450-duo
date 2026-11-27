@@ -33,3 +33,9 @@
 **Calibration offset**: a small shift, kept for each Media on the designer, that corrects where the Printer actually places the print on that Media: across it, and for paper labels also along the feed.
 
 **Test pattern**: a print with a centre line and a mm scale, used to read off how far the print sits from the centre of the Media, which gives the correction for its Calibration offset.
+
+**Diagnostics**: the part of the settings that shows how the designer is doing since it last started: the Device log and the Job history.
+
+**Device log**: the recent technical messages the designer has written since it last started. They are lost when it restarts.
+
+**Job history**: the last few Print jobs since the designer last started and how each one ended (done, failed and why). Outcomes only: the Designs themselves are not kept for reprinting.
