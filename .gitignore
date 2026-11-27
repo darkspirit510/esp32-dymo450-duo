@@ -1,0 +1,21 @@
+# Web
+web/node_modules/
+web/dist/
+web/test-results/
+web/playwright-report/
+web/.vitest-attachments/
+web/src/**/__screenshots__/
+
+# Firmware
+firmware/build/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/managed_components/
+firmware/components/web_assets/generated/
+firmware/**/host_test/build/
+firmware/**/host_test/sdkconfig
+firmware/**/host_test/sdkconfig.old
+
+# Local tooling
+.claude/
+.DS_Store

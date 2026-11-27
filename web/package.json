@@ -1,0 +1,27 @@
+{
+  "name": "dymo-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --project node",
+    "test:browser": "vitest run --project browser",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@preact/signals": "2.11.4",
+    "preact": "11.2.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "26.6.11",
+    "@vitest/browser-playwright": "5.1.2",
+    "playwright": "1.65.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.0",
+    "vitest": "5.1.2",
+    "vitest-browser-preact": "2.0.0"
+  }
+}

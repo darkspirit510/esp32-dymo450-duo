@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# idf.py monitor on the board's UART-bridge port, with backtrace decoding from the last build.
+# Usage: scripts/monitor [--port P]
+set -euo pipefail
+source "$(cd "${BASH_SOURCE[0]%/*}" && pwd)/lib/common.sh"
+
+usage="usage: scripts/monitor [--port P]"
+port=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --port)
+      if [[ $# -lt 2 ]]; then
+        die "--port needs a value; ${usage}"
+      fi
+      port="$2"
+      shift
+      ;;
+    *) die "unknown option '$1'; ${usage}" ;;
+  esac
+  shift
+done
+
+require_idf
+port="$(pick_port "${port}")"
+
+cd "${REPO_ROOT}/firmware"
+idf.py -p "${port}" monitor

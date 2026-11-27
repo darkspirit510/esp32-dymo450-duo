@@ -1,0 +1,9 @@
+# Host test for the assets component: build for the linux target and run the .elf (scripts/test firmware).
+cmake_minimum_required(VERSION 3.22)
+
+set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/..")
+set(COMPONENTS main)
+
+include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+idf_build_set_property(CXX_COMPILE_OPTIONS "-std=gnu++2b" APPEND)
+project(assets_host_test)

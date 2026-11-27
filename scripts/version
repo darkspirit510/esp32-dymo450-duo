@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Prints the Version: <count>-g<shorthash>[-dirty], e.g. 142-gabc1234-dirty.
+set -euo pipefail
+source "$(cd "${BASH_SOURCE[0]%/*}" && pwd)/lib/common.sh"
+
+if ! command -v git >/dev/null 2>&1; then
+  die "git not found; install git"
+fi
+if ! git -C "${REPO_ROOT}" rev-parse --verify -q HEAD >/dev/null; then
+  die "no commits in ${REPO_ROOT}; the Version needs git history (CI: checkout with fetch-depth: 0)"
+fi
+
+count="$(git -C "${REPO_ROOT}" rev-list --count HEAD)"
+hash="$(git -C "${REPO_ROOT}" rev-parse --short=7 HEAD)"
+dirty=""
+git -C "${REPO_ROOT}" update-index -q --refresh >/dev/null 2>&1 || true
+if ! git -C "${REPO_ROOT}" diff-index --quiet HEAD --; then
+  dirty="-dirty"
+fi
+echo "${count}-g${hash}${dirty}"

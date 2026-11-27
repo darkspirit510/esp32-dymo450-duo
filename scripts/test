@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Runs the test suites: web (native), browser and e2e (Playwright container), firmware (ESP-IDF container).
+# Usage: scripts/test [web|browser|e2e|firmware|all]   (default: all)
+set -euo pipefail
+source "$(cd "${BASH_SOURCE[0]%/*}" && pwd)/lib/common.sh"
+
+usage="usage: scripts/test [web|browser|e2e|firmware|all]"
+suite="${1:-all}"
+if [[ $# -gt 1 ]]; then
+  die "${usage}"
+fi
+
+test_web() {
+  require_node
+  ensure_node_modules
+  cd "${REPO_ROOT}/web"
+  npm run typecheck
+  npm test
+}
+
+# browser and e2e: node_modules lives in a Docker volume, since a macOS node_modules can't run on Linux.
+test_in_playwright() {
+  local npm_script="$1"
+  require_docker
+  docker run --rm --init --ipc=host \
+    -v "${REPO_ROOT}:/repo" \
+    -v dymo-web-node-modules:/repo/web/node_modules \
+    -v dymo-npm-cache:/root/.npm \
+    -w /repo/web \
+    -e CI="${CI:-}" \
+    "${PLAYWRIGHT_IMAGE}" \
+    bash /repo/scripts/lib/in-playwright.sh "${npm_script}"
+}
+
+test_firmware() {
+  require_docker
+  docker run --rm --init \
+    -v "${REPO_ROOT}:/repo" \
+    -w /repo \
+    "${IDF_IMAGE}" \
+    bash /repo/scripts/lib/in-idf-host-tests.sh
+}
+
+case "${suite}" in
+  web) test_web ;;
+  browser) test_in_playwright test:browser ;;
+  e2e) test_in_playwright test:e2e ;;
+  firmware) test_firmware ;;
+  all)
+    (test_web)
+    test_in_playwright test:browser
+    test_in_playwright test:e2e
+    test_firmware
+    ;;
+  *) die "unknown suite '${suite}'; ${usage}" ;;
+esac

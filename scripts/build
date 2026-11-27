@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# scripts/build-web, then scripts/build-firmware.
+set -euo pipefail
+source "$(cd "${BASH_SOURCE[0]%/*}" && pwd)/lib/common.sh"
+
+"${REPO_ROOT}/scripts/build-web"
+"${REPO_ROOT}/scripts/build-firmware"
