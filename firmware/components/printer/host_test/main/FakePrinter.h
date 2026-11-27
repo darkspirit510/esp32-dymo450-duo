@@ -34,6 +34,8 @@ public:
     void removeCassette();
     void insertCassette();
     void setMaxOutTransfer(size_t bytes);
+    /// The IN endpoint stalls: its pending transfer completes Failed and it takes no new one.
+    void stallIn(uint8_t endpoint);
 
     /// Delivers every queued completion, including ones that callbacks queue meanwhile.
     void deliver();
@@ -80,6 +82,7 @@ private:
     int doubleInSubmits_ = 0;
     std::optional<uint8_t> controlPending_;
     std::map<uint8_t, bool> inPending_;
+    std::map<uint8_t, bool> inStalled_;
     std::map<uint8_t, std::deque<std::vector<uint8_t>>> outQueue_;
     std::map<uint8_t, std::deque<uint8_t>> replies_;
     std::map<uint8_t, std::vector<std::vector<uint8_t>>> taken_;

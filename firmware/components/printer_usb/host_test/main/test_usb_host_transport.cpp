@@ -35,6 +35,7 @@ usb_host_client_event_cb_t eventCallback = nullptr;
 void* eventArg = nullptr;
 std::vector<usb_transfer_t*> allocated;
 std::vector<usb_transfer_t*> submitted;
+int freed = 0;
 
 esp_err_t registerStub(const usb_host_client_config_t* config, usb_host_client_handle_t* client, int calls) {
     (void)calls;
@@ -59,6 +60,7 @@ esp_err_t allocStub(size_t size, int isocPackets, usb_transfer_t** transfer, int
 
 esp_err_t freeStub(usb_transfer_t* transfer, int calls) {
     (void)calls;
+    freed++;
     std::free(transfer->data_buffer);
     std::free(transfer);
     return ESP_OK;
@@ -337,6 +339,40 @@ void test_nothing_is_submitted_before_the_duo_is_attached() {
     TEST_ASSERT_FALSE(transport.submitClearHalt(0x82));
 }
 
+void test_an_in_longer_than_one_packet_gets_a_buffer_that_fits() {
+    UsbHostTransport transport;
+    RecordingTransportListener listener;
+    attachDuo(transport, listener);
+    expectTransfers();
+
+    TEST_ASSERT_TRUE(transport.submitIn(0x82, 128));
+
+    TEST_ASSERT_EQUAL_INT(128, submitted[0]->num_bytes);
+    TEST_ASSERT_GREATER_OR_EQUAL_size_t(128, submitted[0]->data_buffer_size);
+}
+
+void test_going_away_frees_the_endpoint_transfers_for_the_next_device() {
+    UsbHostTransport transport;
+    RecordingTransportListener listener;
+    attachDuo(transport, listener);
+    expectTransfers();
+    const uint8_t bytes[] = {0x1b, 0x41};
+    transport.submitIn(0x82, 64);
+    transport.submitIn(0x85, 64);
+    transport.submitOut(0x02, bytes);
+    transport.submitOut(0x05, bytes);
+    for (usb_transfer_t* transfer : submitted) {
+        complete(transfer, USB_TRANSFER_STATUS_NO_DEVICE, {});
+    }
+    usb_host_interface_release_ExpectAndReturn(kClient, kDevice, 0, ESP_OK);
+    usb_host_interface_release_ExpectAndReturn(kClient, kDevice, 1, ESP_OK);
+    usb_host_device_close_ExpectAndReturn(kClient, kDevice, ESP_OK);
+
+    sendClientEvent(USB_HOST_CLIENT_EVENT_DEV_GONE, 0, kDevice);
+
+    TEST_ASSERT_EQUAL_INT(4, freed);
+}
+
 }  // namespace
 
 void setUp() {
@@ -344,6 +380,7 @@ void setUp() {
     eventArg = nullptr;
     allocated.clear();
     submitted.clear();
+    freed = 0;
     Mockusb_host_Init();
 }
 
@@ -365,4 +402,6 @@ void runUsbHostTransportTests() {
     RUN_TEST(test_transfer_failures_map_to_failed_and_no_device);
     RUN_TEST(test_the_duo_going_away_releases_both_interfaces_and_closes_it);
     RUN_TEST(test_nothing_is_submitted_before_the_duo_is_attached);
+    RUN_TEST(test_an_in_longer_than_one_packet_gets_a_buffer_that_fits);
+    RUN_TEST(test_going_away_frees_the_endpoint_transfers_for_the_next_device);
 }

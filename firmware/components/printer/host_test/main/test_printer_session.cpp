@@ -226,6 +226,22 @@ void test_endpoints_come_from_the_descriptor() {
     TEST_ASSERT_TRUE(listener.statusBytes[0].first == Printer::Tape);
 }
 
+void test_a_stalled_in_endpoint_ends_the_session_instead_of_going_deaf() {
+    FakePrinter fake(FakePrinter::duo450Descriptor());
+    PrinterSession session(fake);
+    RecordingListener listener;
+    session.setSessionListener(&listener);
+    fake.plugIn();
+    fake.deliver();
+
+    fake.stallIn(kTapeIn);
+    fake.deliver();
+
+    TEST_ASSERT_FALSE(session.connected());
+    TEST_ASSERT_EQUAL_size_t(2, listener.connectionChanges.size());
+    TEST_ASSERT_FALSE(listener.connectionChanges[1]);
+}
+
 }  // namespace
 
 void runPrinterSessionTests() {
@@ -240,4 +256,5 @@ void runPrinterSessionTests() {
     RUN_TEST(test_unplugging_disconnects_and_tells_the_listener);
     RUN_TEST(test_replugging_attaches_again);
     RUN_TEST(test_endpoints_come_from_the_descriptor);
+    RUN_TEST(test_a_stalled_in_endpoint_ends_the_session_instead_of_going_deaf);
 }

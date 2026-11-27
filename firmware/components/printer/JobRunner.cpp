@@ -7,6 +7,15 @@ namespace printer {
 namespace {
 
 constexpr const char* kTag = "job";
+constexpr uint8_t kMaxCopies = 99;
+
+bool wellFormed(const PrintRequest& request) {
+    const uint8_t headBytes =
+        request.printer == Printer::Tape ? DymoEncoder::kTapeHeadBytes : DymoEncoder::kLabelHeadBytes;
+    return request.copies >= 1 && request.copies <= kMaxCopies && request.bytesPerRow >= 1 &&
+           request.bytesPerRow <= headBytes && request.rows >= 1 &&
+           request.raster.size() == static_cast<size_t>(request.bytesPerRow) * request.rows;
+}
 
 }  // namespace
 
@@ -25,6 +34,10 @@ void JobRunner::setObserver(JobObserver* observer) {
 }
 
 std::expected<std::string, StartRefusal> JobRunner::start(PrintRequest request) {
+    // HTTP validation comes first in a later slice; the encoder must never see rows that overrun the raster.
+    if (!wellFormed(request)) {
+        return std::unexpected(StartRefusal::BadRequest);
+    }
     if (busy()) {
         return std::unexpected(StartRefusal::Busy);
     }

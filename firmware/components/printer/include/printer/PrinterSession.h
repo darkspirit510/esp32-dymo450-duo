@@ -63,6 +63,9 @@ private:
     bool submitNextHalt();
     bool submitNextJobPiece(Printer printer);
     void finishJob(Printer printer, bool ok);
+    /// The status channel is gone while still attached: report the printer as disconnected rather than
+    /// stay connected with no IN pending. Only a re-plug attaches it again.
+    void lose();
 
     UsbTransport& transport_;
     StatusListener* statusListener_ = nullptr;

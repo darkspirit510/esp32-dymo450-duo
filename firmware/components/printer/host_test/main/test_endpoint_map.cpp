@@ -89,6 +89,16 @@ void test_a_zero_length_descriptor_entry_does_not_loop_forever() {
     TEST_ASSERT_FALSE(EndpointMap::parse(broken).has_value());
 }
 
+void test_the_packet_size_drops_the_high_bandwidth_bits() {
+    uint8_t descriptor[sizeof(kDuo450)];
+    for (size_t i = 0; i < sizeof(kDuo450); i++) {
+        descriptor[i] = kDuo450[i];
+    }
+    descriptor[23] = 0x08;  // label IN wMaxPacketSize 0x0840
+
+    TEST_ASSERT_EQUAL_UINT16(64, EndpointMap::parse(descriptor)->inPacketSize(Printer::Label));
+}
+
 }  // namespace
 
 void runEndpointMapTests() {
@@ -98,4 +108,5 @@ void runEndpointMapTests() {
     RUN_TEST(test_a_descriptor_without_the_tape_interface_is_rejected);
     RUN_TEST(test_a_truncated_descriptor_is_rejected);
     RUN_TEST(test_a_zero_length_descriptor_entry_does_not_loop_forever);
+    RUN_TEST(test_the_packet_size_drops_the_high_bandwidth_bits);
 }

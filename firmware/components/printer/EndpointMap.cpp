@@ -11,6 +11,8 @@ constexpr uint8_t kBulk = 0x02;
 constexpr uint8_t kDirectionIn = 0x80;
 constexpr uint8_t kLabelInterface = 0;
 constexpr uint8_t kTapeInterface = 1;
+// Bits 11-12 of wMaxPacketSize count extra high-bandwidth transactions, not bytes.
+constexpr uint16_t kPacketSizeMask = 0x07ff;
 
 }  // namespace
 
@@ -38,7 +40,7 @@ std::optional<EndpointMap> EndpointMap::parse(std::span<const uint8_t> configDes
         } else if (type == kEndpointDescriptor && length >= 7 && current != nullptr) {
             const uint8_t address = entry[2];
             const uint8_t attributes = entry[3];
-            const uint16_t packetSize = static_cast<uint16_t>(entry[4] | (entry[5] << 8));
+            const uint16_t packetSize = static_cast<uint16_t>((entry[4] | (entry[5] << 8)) & kPacketSizeMask);
             if ((attributes & kTransferTypeMask) == kBulk) {
                 if ((address & kDirectionIn) != 0) {
                     current->in = address;

@@ -85,6 +85,10 @@ void PrinterSession::onAttached() {
 }
 
 void PrinterSession::onDetached() {
+    lose();
+}
+
+void PrinterSession::lose() {
     const bool wasConnected = connected_;
     connected_ = false;
     endpoints_.reset();
@@ -132,12 +136,18 @@ void PrinterSession::onInDone(uint8_t endpoint, TransferStatus status, std::span
     if (!printer) {
         return;
     }
-    if (status == TransferStatus::Completed && !data.empty() && statusListener_ != nullptr) {
+    if (status != TransferStatus::Completed) {
+        ESP_LOGE(kTag, "the IN transfer on 0x%02x failed", endpoint);
+        lose();
+        return;
+    }
+    if (!data.empty() && statusListener_ != nullptr) {
         statusListener_->onStatusByte(*printer, data.back());
     }
     // Driver rule 1: keep one IN pending at all times, resubmitted from here and never cancelled.
     if (!transport_.submitIn(endpoint, endpoints_->inPacketSize(*printer))) {
         ESP_LOGE(kTag, "could not resubmit the IN transfer on 0x%02x", endpoint);
+        lose();
     }
 }
 

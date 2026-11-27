@@ -389,6 +389,54 @@ void test_the_observer_hears_each_job_end_once() {
     TEST_ASSERT_EQUAL_STRING("tape-12", observer.media[1].c_str());
 }
 
+void assertRefused(PrinterRig& rig, PrintRequest request) {
+    const auto id = rig.runner.start(std::move(request));
+    TEST_ASSERT_FALSE(id.has_value());
+    TEST_ASSERT_TRUE(id.error() == StartRefusal::BadRequest);
+    TEST_ASSERT_FALSE(rig.runner.busy());
+}
+
+void test_malformed_jobs_are_refused_before_anything_is_sent() {
+    PrinterRig rig;
+
+    PrintRequest shortRaster = tapeJob(1);
+    shortRaster.raster.pop_back();
+    assertRefused(rig, shortRaster);
+    PrintRequest wideTape = tapeJob(1);
+    wideTape.bytesPerRow = 17;
+    wideTape.rows = 1;
+    wideTape.raster.assign(17, 0x00);
+    assertRefused(rig, wideTape);
+    PrintRequest wideLabel = labelJob(1);
+    wideLabel.bytesPerRow = 85;
+    wideLabel.rows = 1;
+    wideLabel.raster.assign(85, 0x00);
+    assertRefused(rig, wideLabel);
+    PrintRequest empty = tapeJob(1);
+    empty.bytesPerRow = 0;
+    empty.rows = 0;
+    empty.raster.clear();
+    assertRefused(rig, empty);
+    assertRefused(rig, tapeJob(0));
+    assertRefused(rig, tapeJob(100));
+
+    rig.run(2000);
+    TEST_ASSERT_EQUAL_size_t(0, rig.fake.jobBytes(kTapeOut).size());
+    TEST_ASSERT_EQUAL_size_t(0, rig.fake.jobBytes(kLabelOut).size());
+}
+
+void test_a_job_whose_status_channel_dies_fails_instead_of_waiting_forever() {
+    PrinterRig rig;
+    rig.runner.start(tapeJob(1));
+
+    rig.fake.stallIn(0x85);
+    rig.run(1000);
+
+    assertState(JobState::Failed, job(rig).state);
+    assertError(JobError::PrinterDisconnected, job(rig).error);
+    TEST_ASSERT_FALSE(rig.runner.busy());
+}
+
 }  // namespace
 
 void runJobRunnerTests() {
@@ -414,4 +462,6 @@ void runJobRunnerTests() {
     RUN_TEST(test_unplugging_mid_job_fails_with_the_copies_sent_so_far);
     RUN_TEST(test_the_rows_are_kept_until_the_next_job);
     RUN_TEST(test_the_observer_hears_each_job_end_once);
+    RUN_TEST(test_malformed_jobs_are_refused_before_anything_is_sent);
+    RUN_TEST(test_a_job_whose_status_channel_dies_fails_instead_of_waiting_forever);
 }

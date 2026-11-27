@@ -1,5 +1,6 @@
 #include "printer_usb/UsbHostTransport.h"
 
+#include <algorithm>
 #include <cstring>
 
 #include "esp_log.h"
@@ -70,7 +71,7 @@ bool UsbHostTransport::submitIn(uint8_t endpoint, size_t length) {
     if (device_ == nullptr) {
         return false;
     }
-    usb_transfer_t* transfer = transferFor(endpoint, kInTransferBytes);
+    usb_transfer_t* transfer = transferFor(endpoint, std::max(length, kInTransferBytes));
     if (transfer == nullptr || !prepare(transfer, endpoint, length)) {
         return false;
     }
@@ -162,6 +163,13 @@ void UsbHostTransport::onDeviceGone(usb_device_handle_t device) {
     usb_host_device_close(client_, device_);
     device_ = nullptr;
     config_ = nullptr;
+    // The next device may use other endpoint addresses, so no transfer stays bound to this one's.
+    for (Pipe& pipe : pipes_) {
+        if (pipe.transfer != nullptr) {
+            usb_host_transfer_free(pipe.transfer);
+        }
+        pipe = Pipe{};
+    }
     ESP_LOGI(kTag, "the 450 Duo is gone");
     if (listener_ != nullptr) {
         listener_->onDetached();
