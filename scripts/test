@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Runs the test suites: web (native), browser and e2e (Playwright container), firmware (ESP-IDF container).
 # Usage: scripts/test [web|browser|e2e|firmware|all]   (default: all)
+# UPDATE_GOLDENS=1 scripts/test browser rewrites the PBM goldens and the contract fixture; only the
+# manual `goldens` workflow should do that.
 set -euo pipefail
 source "$(cd "${BASH_SOURCE[0]%/*}" && pwd)/lib/common.sh"
 
@@ -28,6 +30,7 @@ test_in_playwright() {
     -v dymo-npm-cache:/root/.npm \
     -w /repo/web \
     -e CI="${CI:-}" \
+    -e UPDATE_GOLDENS="${UPDATE_GOLDENS:-}" \
     "${PLAYWRIGHT_IMAGE}" \
     bash /repo/scripts/lib/in-playwright.sh "${npm_script}"
 }

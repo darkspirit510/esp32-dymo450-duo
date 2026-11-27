@@ -1,0 +1,31 @@
+name: goldens
+
+# The only way to regenerate the rasterizer PBM goldens and the firmware contract fixture:
+# run this by hand on a branch. It rewrites them in the pinned Playwright container and commits
+# any change to that branch, for review in its PR.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  regenerate:
+    # Never on main: regenerated goldens reach main only through a reviewed PR.
+    if: github.ref != 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - run: UPDATE_GOLDENS=1 scripts/test browser
+      - name: Commit changed goldens
+        run: |
+          git add web/src/render/goldens firmware/components/http/host_test/fixtures
+          if git diff --cached --quiet; then
+            echo "Goldens and contract fixture are unchanged."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Regenerate rasterizer goldens and contract fixture"
+          git push

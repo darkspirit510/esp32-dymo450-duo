@@ -105,6 +105,15 @@ export const MEDIA = [
   },
 ] as const satisfies readonly Media[];
 
+/** The Media with this slug; throws for one the catalogue doesn't have. */
+export function mediaById(id: string): Media {
+  const found = MEDIA.find((media) => media.id === id);
+  if (found === undefined) {
+    throw new Error(`no Media ${id}`);
+  }
+  return found;
+}
+
 /** All 13 tape types, `*DymoTapeColor` 0–12 in lw450dt.ppd:566–578; German names from :581–593. */
 export const TAPE_TYPES = [
   { id: 'black-on-white', escC: 0, name: { en: 'Black on White or Clear', de: 'Schwarz auf Weiß oder Transparent' } },

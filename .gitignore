@@ -4,7 +4,11 @@ web/dist/
 web/test-results/
 web/playwright-report/
 web/.vitest-attachments/
+web/.vitest/
 web/src/**/__screenshots__/
+# What a failing golden or contract fixture test produced instead
+web/src/render/goldens/*.actual.*
+firmware/components/http/host_test/fixtures/*.actual.*
 
 # Firmware
 firmware/build/

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { MEDIA, TAPE_TYPES } from './catalogue.ts';
+import { MEDIA, mediaById, TAPE_TYPES } from './catalogue.ts';
+
+describe('mediaById', () => {
+  it('finds a Media by its slug', () => {
+    expect(mediaById('paper-25x54').name.en).toBe('Return address');
+  });
+
+  it('throws for a slug the catalogue does not have', () => {
+    expect(() => mediaById('tape-36')).toThrow('no Media tape-36');
+  });
+});
 
 describe('Media catalogue', () => {
   it('lists the 5 tapes and 6 paper sizes in picker order, under their stable slugs', () => {
