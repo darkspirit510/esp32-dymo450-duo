@@ -1,0 +1,78 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { GoldenFile } from '../../tests/GoldenFile.ts';
+import type { Design } from '../design/Design.ts';
+import { NEW_DESIGN } from '../design/newDesign.ts';
+import { loadBundledFonts } from '../fonts/loadBundledFonts.ts';
+import { mediaById } from '../media/catalogue.ts';
+import { rasterize } from '../raster/rasterize.ts';
+import { render } from './render.ts';
+
+function design(changes: Partial<Design>): Design {
+  return { ...NEW_DESIGN, ...changes };
+}
+
+const fixed = (cm: number) => ({ tapeLength: { mode: 'fixed', fixedCm: cm } }) as const;
+
+beforeAll(async () => {
+  await loadBundledFonts();
+});
+
+describe('render', () => {
+  it('draws the whole tape length, end padding included, across the printable band', () => {
+    const { image } = render(design({ text: 'Test' }), mediaById('tape-12'));
+
+    // The 4.00 cm minimum at 180 dpi, by the 64-dot band of 12 mm tape.
+    expect([image.width, image.height]).toEqual([283, 64]);
+  });
+
+  it("draws paper over its imageable area at 300 dpi", () => {
+    const { image } = render(design({ text: 'Test' }), mediaById('paper-28x89'));
+
+    expect([image.width, image.height]).toEqual([963, 299]);
+  });
+
+  it('clips text at the text frame, leaving the end padding and margins white', () => {
+    // 72 pt on a fixed 4 cm tape overflows the frame (9.2–30.8 mm = rows 65–218) on both sides.
+    const { image } = render(design({ text: 'WWWWWW', fit: 'none', sizePt: 72, ...fixed(4) }), mediaById('tape-12'));
+
+    const raster = rasterize(image);
+    const blackRows = Array.from({ length: raster.rows }, (_, row) => row).filter((row) =>
+      Array.from({ length: raster.width }, (_, dot) => raster.isBlack(row, dot)).some(Boolean),
+    );
+    expect(blackRows.length).toBeGreaterThan(100);
+    expect(Math.min(...blackRows)).toBeGreaterThanOrEqual(65);
+    expect(Math.max(...blackRows)).toBeLessThanOrEqual(218);
+  });
+
+  it('draws nothing for empty text', () => {
+    const raster = rasterize(render(design({ text: '  ' }), mediaById('tape-12')).image);
+
+    expect(raster.packRows().every((byte) => byte === 0)).toBe(true);
+  });
+});
+
+/** Dummy text only. Each golden is `rasterize(render(design))` as a binary PBM, compared exactly. */
+const GOLDENS: readonly (readonly [name: string, media: string, design: Partial<Design>])[] = [
+  ['tape-12-fit-centre', 'tape-12', { text: 'Test' }],
+  ['tape-12-two-lines-centre-block', 'tape-12', { text: 'Nr. 7\nKabel HDMI 2 m', horizontalAlign: 'center-block' }],
+  ['tape-24-three-lines-shrink-right', 'tape-24', { text: 'Keller\nRegal 3\nFach 12', fit: 'shrink-to-fit', sizePt: 36, horizontalAlign: 'right' }],
+  ['tape-12-fixed-none-left-top', 'tape-12', { text: 'Muster', fit: 'none', horizontalAlign: 'left', verticalAlign: 'top', ...fixed(10) }],
+  ['tape-12-fixed-none-right-bottom', 'tape-12', { text: 'Muster', fit: 'none', horizontalAlign: 'right', verticalAlign: 'bottom', ...fixed(10) }],
+  ['tape-9-narrow-bold-italic-underline', 'tape-9', { text: 'Werkzeug', font: 'Archivo Narrow', bold: true, italic: true, underline: true }],
+  ['tape-19-bold-underline-two-lines', 'tape-19', { text: 'Zeile eins\nZeile zwei', bold: true, underline: true }],
+  ['tape-6-italic-umlauts', 'tape-6', { text: 'Größe ÄÖÜ 5 €', italic: true }],
+  ['tape-12-none-clipped-top-bottom', 'tape-12', { text: 'Keller', fit: 'none', sizePt: 72 }],
+  ['tape-12-fixed-none-clipped-sides', 'tape-12', { text: 'Werkzeugschrank links', fit: 'none', sizePt: 24, ...fixed(4) }],
+  ['paper-28x89-address-centre-block', 'paper-28x89', { text: 'Max Mustermann\nMusterstraße 1\n12345 Musterstadt', horizontalAlign: 'center-block' }],
+  ['paper-25x54-italic-underline-right-bottom', 'paper-25x54', { text: 'Absender\nMusterweg 2', fit: 'none', sizePt: 14, italic: true, underline: true, horizontalAlign: 'right', verticalAlign: 'bottom' }],
+  ['paper-54x101-none-clipped-sides', 'paper-54x101', { text: 'Musterfirma GmbH', fit: 'none', sizePt: 72 }],
+  ['paper-59x102-narrow-shrink-left-top', 'paper-59x102', { text: 'Lager 4\nPalette 17', font: 'Archivo Narrow', fit: 'shrink-to-fit', sizePt: 28, horizontalAlign: 'left', verticalAlign: 'top' }],
+];
+
+describe('rasterizer goldens', () => {
+  it.each(GOLDENS)('%s', async (name, id, changes) => {
+    const pbm = rasterize(render(design(changes), mediaById(id)).image).toPbm();
+
+    await new GoldenFile(`web/src/render/goldens/${name}.pbm`).expectBytes(pbm);
+  });
+});
