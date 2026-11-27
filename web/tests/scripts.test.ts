@@ -139,6 +139,23 @@ describe('prerequisites', () => {
     expect(stderr).toMatch(/web\|browser\|e2e\|firmware\|all/);
   });
 
+  it('dev rejects unknown arguments and a --device without a host', () => {
+    for (const args of [['--fake'], ['--device'], ['--device', '']]) {
+      const { status, stderr } = run(join(repoRoot, 'scripts/dev'), args);
+
+      expect(status).not.toBe(0);
+      expect(stderr).toContain('usage: scripts/dev [--device H]');
+    }
+  });
+
+  it('dev fails in one line when Node is missing', () => {
+    const { status, stderr } = run(join(repoRoot, 'scripts/dev'), [], { env: { HOME: tmpdir(), PATH: '/bin' } });
+
+    expect(status).not.toBe(0);
+    expect(stderr.split('\n')).toHaveLength(1);
+    expect(stderr).toMatch(/Node/);
+  });
+
   it('subset-fonts rejects arguments', () => {
     const { status, stderr } = run(join(repoRoot, 'scripts/subset-fonts'), ['--all']);
 

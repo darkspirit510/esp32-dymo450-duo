@@ -1,0 +1,131 @@
+import type { FitMode, HorizontalAlign, VerticalAlign } from '../design/Design.ts';
+import { FONT_FAMILIES, type FontFamily } from '../design/FontFamily.ts';
+import { FONT_SIZES_PT, stepFontSize } from '../design/fontSizes.ts';
+import { useI18n } from '../i18n/I18nContext.ts';
+import type { MessageKey } from '../i18n/Messages.ts';
+import { Icon } from './Icon.tsx';
+import type { WorkbenchState } from './WorkbenchState.ts';
+
+const HORIZONTAL: readonly [HorizontalAlign, MessageKey, 'align-left' | 'align-center' | 'align-right' | 'align-center-block'][] = [
+  ['left', 'toolbar.left', 'align-left'],
+  ['center', 'toolbar.center', 'align-center'],
+  ['right', 'toolbar.right', 'align-right'],
+  ['center-block', 'toolbar.centerBlock', 'align-center-block'],
+];
+const VERTICAL: readonly [VerticalAlign, MessageKey, 'align-top' | 'align-middle' | 'align-bottom'][] = [
+  ['top', 'toolbar.top', 'align-top'],
+  ['middle', 'toolbar.middle', 'align-middle'],
+  ['bottom', 'toolbar.bottom', 'align-bottom'],
+];
+const FIT: readonly [FitMode, MessageKey][] = [
+  ['none', 'toolbar.fitNone'],
+  ['fit', 'toolbar.fitFit'],
+  ['shrink-to-fit', 'toolbar.fitShrink'],
+];
+
+interface ToolbarProps {
+  state: WorkbenchState;
+}
+
+/**
+ * One row above the canvas, wrapping when narrow: font · size with A−/A+ · B/I/U · horizontal
+ * alignment · vertical alignment · text fit. Everything formats the whole text block.
+ */
+export function Toolbar({ state }: ToolbarProps) {
+  const t = useI18n();
+  const design = state.design.value;
+  const layout = state.layout.value;
+  // With Fit or Shrink to fit the size box shows the size actually drawn, e.g. 22.3.
+  const shownSize = design.fit === 'none' ? design.sizePt : layout.drawnSizePt;
+  const sizes: readonly number[] = (FONT_SIZES_PT as readonly number[]).includes(shownSize)
+    ? FONT_SIZES_PT
+    : [...FONT_SIZES_PT, shownSize].sort((a, b) => a - b);
+  // Under Fit a chosen size would have no effect, so choosing one turns fitting off.
+  const chooseSize = (sizePt: number) => state.edit({ sizePt, ...(design.fit === 'fit' ? { fit: 'none' as const } : {}) });
+
+  return (
+    <div class="toolbar" role="toolbar" aria-label={t.t('toolbar.label')}>
+      <select aria-label={t.t('toolbar.font')} value={design.font} onChange={(event) => state.edit({ font: event.currentTarget.value as FontFamily })}>
+        {FONT_FAMILIES.map((family) => (
+          <option key={family} value={family}>
+            {family}
+          </option>
+        ))}
+      </select>
+
+      <span class="group">
+        <button type="button" class="btn" aria-label={t.t('toolbar.smaller')} onClick={() => chooseSize(stepFontSize(shownSize, -1))}>
+          A−
+        </button>
+        <select aria-label={t.t('toolbar.size')} value={String(shownSize)} onChange={(event) => chooseSize(Number(event.currentTarget.value))}>
+          {sizes.map((size) => (
+            <option key={size} value={String(size)} disabled={!(FONT_SIZES_PT as readonly number[]).includes(size)}>
+              {t.number(size, Number.isInteger(size) ? 0 : 1)}
+            </option>
+          ))}
+        </select>
+        <button type="button" class="btn" aria-label={t.t('toolbar.larger')} onClick={() => chooseSize(stepFontSize(shownSize, 1))}>
+          A+
+        </button>
+      </span>
+
+      <span class="segmented">
+        <button type="button" class="btn bold" aria-label={t.t('toolbar.bold')} aria-pressed={design.bold} onClick={() => state.edit({ bold: !design.bold })}>
+          {t.t('toolbar.boldShort')}
+        </button>
+        <button type="button" class="btn italic" aria-label={t.t('toolbar.italic')} aria-pressed={design.italic} onClick={() => state.edit({ italic: !design.italic })}>
+          {t.t('toolbar.italicShort')}
+        </button>
+        <button
+          type="button"
+          class="btn underline"
+          aria-label={t.t('toolbar.underline')}
+          aria-pressed={design.underline}
+          onClick={() => state.edit({ underline: !design.underline })}
+        >
+          {t.t('toolbar.underlineShort')}
+        </button>
+      </span>
+
+      <span class="segmented" role="group" aria-label={t.t('toolbar.horizontalAlign')}>
+        {HORIZONTAL.map(([align, key, icon]) => (
+          <button
+            key={align}
+            type="button"
+            class="btn"
+            aria-label={t.t(key)}
+            title={t.t(key)}
+            aria-pressed={design.horizontalAlign === align}
+            onClick={() => state.edit({ horizontalAlign: align })}
+          >
+            <Icon name={icon} />
+          </button>
+        ))}
+      </span>
+
+      <span class="segmented" role="group" aria-label={t.t('toolbar.verticalAlign')}>
+        {VERTICAL.map(([align, key, icon]) => (
+          <button
+            key={align}
+            type="button"
+            class="btn"
+            aria-label={t.t(key)}
+            title={t.t(key)}
+            aria-pressed={design.verticalAlign === align}
+            onClick={() => state.edit({ verticalAlign: align })}
+          >
+            <Icon name={icon} />
+          </button>
+        ))}
+      </span>
+
+      <span class="segmented" role="group" aria-label={t.t('toolbar.fit')}>
+        {FIT.map(([fit, key]) => (
+          <button key={fit} type="button" class="btn" aria-pressed={design.fit === fit} onClick={() => state.edit({ fit })}>
+            {t.t(key)}
+          </button>
+        ))}
+      </span>
+    </div>
+  );
+}
