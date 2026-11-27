@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "HttpdBodyReader.h"
 #include "esp_log.h"
 
 namespace http {
@@ -14,8 +15,18 @@ const char* statusLine(int status) {
     switch (status) {
         case 200:
             return "200 OK";
+        case 202:
+            return "202 Accepted";
         case 304:
             return "304 Not Modified";
+        case 400:
+            return "400 Bad Request";
+        case 409:
+            return "409 Conflict";
+        case 413:
+            return "413 Content Too Large";
+        case 503:
+            return "503 Service Unavailable";
         default:
             return "404 Not Found";
     }
@@ -34,28 +45,90 @@ std::string header(httpd_req_t* request, const char* name) {
     return value;
 }
 
+/// The query string without `?`; empty when there is none.
+std::string query(httpd_req_t* request) {
+    const size_t length = httpd_req_get_url_query_len(request);
+    if (length == 0) {
+        return {};
+    }
+    std::string value(length + 1, '\0');
+    if (httpd_req_get_url_query_str(request, value.data(), value.size()) != ESP_OK) {
+        return {};
+    }
+    value.resize(length);
+    return value;
+}
+
 }  // namespace
 
 HttpServer::HttpServer(
-    const assets::AssetResponder& assets
+    const assets::AssetResponder& assets,
+    DesignerApi& api
 )
-    : assets_(assets) {}
+    : assets_(assets), api_(api) {}
 
-esp_err_t HttpServer::start() {
+esp_err_t HttpServer::start(uint16_t port) {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+    config.server_port = port;
     config.uri_match_fn = httpd_uri_match_wildcard;
+    // Several open pages poll every second; drop the least recently used socket rather than refuse a new one.
+    config.lru_purge_enable = true;
     esp_err_t err = httpd_start(&handle_, &config);
     if (err != ESP_OK) {
         ESP_LOGE(kTag, "httpd_start failed: %s", esp_err_to_name(err));
         return err;
     }
-    const httpd_uri_t assetsUri = {
-        .uri = "/*",
-        .method = HTTP_GET,
-        .handler = &HttpServer::handleAsset,
-        .user_ctx = this,
+    // The API routes go first: the asset wildcard would match their GETs otherwise.
+    const httpd_uri_t routes[] = {
+        {.uri = "/api/print", .method = HTTP_POST, .handler = &HttpServer::handlePrint, .user_ctx = this},
+        {.uri = "/api/print/cancel", .method = HTTP_POST, .handler = &HttpServer::handleCancel, .user_ctx = this},
+        {.uri = "/api/status", .method = HTTP_GET, .handler = &HttpServer::handleStatus, .user_ctx = this},
+        {.uri = "/api/device", .method = HTTP_GET, .handler = &HttpServer::handleDevice, .user_ctx = this},
+        {.uri = "/*", .method = HTTP_GET, .handler = &HttpServer::handleAsset, .user_ctx = this},
     };
-    return httpd_register_uri_handler(handle_, &assetsUri);
+    for (const auto& route : routes) {
+        err = httpd_register_uri_handler(handle_, &route);
+        if (err != ESP_OK) {
+            ESP_LOGE(kTag, "registering %s failed: %s", route.uri, esp_err_to_name(err));
+            return err;
+        }
+    }
+    return ESP_OK;
+}
+
+void HttpServer::stop() {
+    if (handle_ != nullptr) {
+        httpd_stop(handle_);
+        handle_ = nullptr;
+    }
+}
+
+esp_err_t HttpServer::handlePrint(httpd_req_t* request) {
+    auto* self = static_cast<HttpServer*>(request->user_ctx);
+    HttpdBodyReader body(request);
+    return send(request, self->api_.print(query(request), request->content_len, body));
+}
+
+esp_err_t HttpServer::handleCancel(httpd_req_t* request) {
+    auto* self = static_cast<HttpServer*>(request->user_ctx);
+    return send(request, self->api_.cancel());
+}
+
+esp_err_t HttpServer::handleStatus(httpd_req_t* request) {
+    auto* self = static_cast<HttpServer*>(request->user_ctx);
+    return send(request, self->api_.status(query(request)));
+}
+
+esp_err_t HttpServer::handleDevice(httpd_req_t* request) {
+    auto* self = static_cast<HttpServer*>(request->user_ctx);
+    return send(request, self->api_.device());
+}
+
+esp_err_t HttpServer::send(httpd_req_t* request, const ApiResponse& response) {
+    httpd_resp_set_status(request, statusLine(response.status));
+    httpd_resp_set_type(request, "application/json");
+    httpd_resp_set_hdr(request, "Cache-Control", "no-store");
+    return httpd_resp_send(request, response.body.data(), static_cast<ssize_t>(response.body.size()));
 }
 
 esp_err_t HttpServer::handleAsset(httpd_req_t* request) {

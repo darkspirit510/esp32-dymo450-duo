@@ -1,0 +1,84 @@
+#include <cstdint>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "ApiRig.h"
+#include "HttpClient.h"
+#include "assets/AssetResponder.h"
+#include "http/HttpServer.h"
+#include "unity.h"
+
+/*
+ * Smoke tests: the glue on the real esp_http_server (linux target), over a socket. One print, one status, one 409.
+ */
+
+namespace {
+
+constexpr uint16_t kPort = 8042;
+const std::vector<uint8_t> kRows = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06};
+const char* kPrint = "/api/print?printer=tape&bytesPerRow=2&rows=3&copies=1&media=tape-12&tapeType=0";
+
+const assets::AssetResponder kNoAssets{std::span<const assets::Asset>()};
+
+void assertContains(const char* expected, const std::string& text) {
+    TEST_ASSERT_NOT_NULL_MESSAGE(strstr(text.c_str(), expected), (std::string(expected) + " not in " + text).c_str());
+}
+
+/// A rig with the server started on it; stopped again at the end of the test.
+class ServedRig {
+public:
+    ServedRig() : server(kNoAssets, rig.api) {
+        TEST_ASSERT_EQUAL_INT(ESP_OK, server.start(kPort));
+    }
+
+    ~ServedRig() {
+        server.stop();
+    }
+
+    ApiRig rig;
+    http::HttpServer server;
+    HttpClient client{kPort};
+};
+
+}  // namespace
+
+void test_smoke_a_print_is_accepted_over_http() {
+    ServedRig served;
+
+    const auto response = served.client.exchange("POST", kPrint, kRows);
+
+    TEST_ASSERT_EQUAL_INT(202, response.status);
+    TEST_ASSERT_EQUAL_STRING(R"({"id":"b7f2-1"})", response.body.c_str());
+    assertContains("Content-Type: application/json", response.headers);
+    served.rig.run(2000);
+    TEST_ASSERT_EQUAL_size_t(2 + 3 + 3 + 3 + 3 * 3 + 2, served.rig.fake.jobBytes(ApiRig::kTapeOut).size());
+}
+
+void test_smoke_status_answers_json_over_http() {
+    ServedRig served;
+    served.rig.run(1500);
+
+    const auto response = served.client.exchange("GET", "/api/status?printer=tape&now=1795000000000");
+
+    TEST_ASSERT_EQUAL_INT(200, response.status);
+    assertContains(R"({"connected":true,"checked":"tape",)", response.body);
+    assertContains(R"("tape":{"state":"ready"})", response.body);
+}
+
+void test_smoke_a_second_print_while_busy_is_409() {
+    ServedRig served;
+    served.rig.fake.removeCassette();
+    TEST_ASSERT_EQUAL_INT(202, served.client.exchange("POST", kPrint, kRows).status);
+
+    const auto response = served.client.exchange("POST", kPrint, kRows);
+
+    TEST_ASSERT_EQUAL_INT(409, response.status);
+    TEST_ASSERT_EQUAL_STRING(R"({"error":"busy"})", response.body.c_str());
+}
+
+void runHttpServerTests() {
+    RUN_TEST(test_smoke_a_print_is_accepted_over_http);
+    RUN_TEST(test_smoke_status_answers_json_over_http);
+    RUN_TEST(test_smoke_a_second_print_while_busy_is_409);
+}

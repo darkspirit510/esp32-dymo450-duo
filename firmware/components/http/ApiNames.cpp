@@ -1,0 +1,88 @@
+#include "http/ApiNames.h"
+
+namespace http {
+
+std::string_view ApiNames::of(printer::Printer printer) {
+    switch (printer) {
+        case printer::Printer::Label:
+            return "label";
+        case printer::Printer::Tape:
+            return "tape";
+    }
+    return "tape";
+}
+
+std::string_view ApiNames::of(printer::PrinterState state) {
+    switch (state) {
+        case printer::PrinterState::Ready:
+            return "ready";
+        case printer::PrinterState::NoCassette:
+            return "no-cassette";
+        case printer::PrinterState::PaperOut:
+            return "paper-out";
+        case printer::PrinterState::NotChecked:
+            return "not-checked";
+    }
+    return "not-checked";
+}
+
+std::string_view ApiNames::of(printer::JobState state) {
+    switch (state) {
+        case printer::JobState::Sending:
+            return "sending";
+        case printer::JobState::WaitingForMedia:
+            return "waiting-for-media";
+        case printer::JobState::Done:
+            return "done";
+        case printer::JobState::Failed:
+            return "failed";
+        case printer::JobState::Cancelled:
+            return "cancelled";
+    }
+    return "failed";
+}
+
+std::string_view ApiNames::of(printer::JobError error) {
+    switch (error) {
+        case printer::JobError::None:
+            return {};
+        case printer::JobError::PaperOut:
+            return "paper-out";
+        case printer::JobError::PrinterDisconnected:
+            return "printer-disconnected";
+    }
+    return {};
+}
+
+std::string_view ApiNames::of(ApiError error) {
+    switch (error) {
+        case ApiError::BadRequest:
+            return "bad-request";
+        case ApiError::BadGeometry:
+            return "bad-geometry";
+        case ApiError::TooLarge:
+            return "too-large";
+        case ApiError::Busy:
+            return "busy";
+        case ApiError::PrinterDisconnected:
+            return "printer-disconnected";
+    }
+    return "bad-request";
+}
+
+int ApiNames::httpStatus(ApiError error) {
+    switch (error) {
+        case ApiError::BadRequest:
+        case ApiError::BadGeometry:
+            return 400;
+        case ApiError::TooLarge:
+            return 413;
+        case ApiError::Busy:
+            return 409;
+        case ApiError::PrinterDisconnected:
+            return 503;
+    }
+    return 400;
+}
+
+}  // namespace http

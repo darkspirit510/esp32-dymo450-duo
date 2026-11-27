@@ -7,6 +7,7 @@ idf_component_register(
          "DymoEncoder.cpp"
          "JobIdGenerator.cpp"
          "JobRunner.cpp"
+         "PrinterCore.cpp"
     INCLUDE_DIRS "include"
     PRIV_REQUIRES log
 )
