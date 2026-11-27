@@ -375,7 +375,7 @@ Source: *Device logs and diagnostics in the browser* (#27).
 
 A full-height sub-view inside the panel:
 
-- this boot's **reset reason** (`esp_reset_reason()`, with translated names) and uptime;
+- this boot's **reset reason** (`esp_reset_reason()` mapped to a fixed kebab-case name, see [Diagnostics and logs](#diagnostics-and-logs), and translated) and uptime;
 - **Job history** as a table (last 20 Print jobs);
 - the **Device log**, newest at the bottom, polled about every 2 s only while the view is open. Times follow the [clock rules](#15-device-clock). "… earlier lines discarded" shows when lines were dropped; a changed `bootId` clears the view;
 - **Verbose logging** toggle (Debug level until the next reboot, never saved);
@@ -392,7 +392,7 @@ Source: *Settings menu contents and language-file format* (#15).
 - **Lookup:** an in-house `t(key, params)` with `{name}` placeholders and `{ one, other }` plural entries chosen via `Intl.PluralRules`. No i18n library.
 - **Choice:** the first visit takes the first match from `navigator.languages`, falling back to `en`. A manual choice is a Browser setting.
 - **Numbers:** `Intl.NumberFormat` in the UI language ("4,00 cm" / "4.00 cm").
-- **Error codes from the API** are translated through the language files. The UI never shows a raw code.
+- **Error codes from the API** are translated through the language files. The UI never shows a raw code. The translation key is the code itself, quoted (`'no-cassette': …`), and the same holds for `resetReason` names ([Naming](#naming)).
 
 ## 11. Persistence
 
@@ -437,6 +437,15 @@ Source: *Remembering last-used Media and Tape type* (#32). The designer remember
 5. **Stale value after an update:** a slug no longer in the catalogue falls back silently to the first catalogue entry of the same printer. A Tape type that no longer exists falls back to black on white. The stored value is overwritten by the next print. No alias table.
 
 ## 12. HTTP API
+
+### Naming
+
+Source: *API code spelling: kebab-case or snake_case* (#35).
+
+- **Every enumerated string value is lowercase kebab-case**, using only `a–z`, `0–9` and `-`: error codes, `job.state`, printer `state`, `ota.state`, `lastUpdate.result`, the `printer` parameter (`tape`/`label`), `resetReason` and log `level`.
+- **JSON keys and query parameter names are camelCase** (`copiesSent`, `tapeType`, `lastSyncAgoS`); **URL path segments are kebab-case** (`/api/device/forget-wifi`).
+- Codes describing OTA-specific failures keep the `ota-` prefix. A locked endpoint always answers with the shared `409 busy`, OTA included.
+- Each code's translation key is the code itself, quoted in `en.ts` (`'no-cassette': …`); see [Languages](#10-languages).
 
 ### Conventions
 
@@ -535,7 +544,7 @@ Query: `printer=tape|label` (the printer the selected Media needs), `now=<browse
 - `job`: the running job, or the most recent one, kept until the next job starts; `null` if none this boot. States: `sending`, `waiting-for-media`, `done`, `failed`, `cancelled` [Default: `cancelled` added for #19's cancel]. `error` is set when failed.
 - A label job becomes `done` only after the settle window with no paper-out; otherwise `failed` / `paper-out`.
 - `time`: wall-clock UTC in epoch ms [Default format], or `null` with no time source. `timeSource`: `none`, `ntp`, `browser`.
-- `update`: from the cached update check. `ota.state`: `idle`, `downloading`, `verifying`, `restarting`; `done`/`total` in bytes. `lastUpdate`: present after an update until acknowledged, otherwise `null`.
+- `update`: from the cached update check. `ota.state`: `idle`, `downloading`, `verifying`, `restarting`; `done`/`total` in bytes. `lastUpdate`: present after an update until acknowledged, otherwise `null`; `lastUpdate.result` is `ok` or `rolled-back`.
 
 ### `GET /api/device`
 
@@ -571,7 +580,8 @@ Query: `printer=tape|label` (the printer the selected Media needs), `now=<browse
 ### Diagnostics and logs
 
 - `GET /api/diagnostics` → `{ resetReason, uptimeMs, bootId, verbose, jobs: [ { id, printer, media, copies, copiesSent, state, error, uptimeMs } ] }` (last 20).
-- `GET /api/logs?after=<seq>` → `{ bootId, next, dropped, entries: [ { seq, uptimeMs, level, tag, msg } ] }`. Only lines after `seq`. `dropped` is set when lines were lost before `after`.
+- `resetReason`: the firmware maps `esp_reset_reason()` to a fixed list and never sends the raw `ESP_RST_*` name. The list is `power-on`, `software`, `panic`, `task-watchdog` and `brownout` (#35), plus `unknown`, `external`, `interrupt-watchdog`, `watchdog`, `deep-sleep`, `sdio`, `usb`, `jtag`, `efuse`, `power-glitch` and `cpu-lockup` for the rest of ESP-IDF's reasons [Default]. Any reason added by a later IDF maps to `unknown` until it gets a name.
+- `GET /api/logs?after=<seq>` → `{ bootId, next, dropped, entries: [ { seq, uptimeMs, level, tag, msg } ] }`. Only lines after `seq`. `dropped` is set when lines were lost before `after`. `level` is `error`, `warn`, `info`, `debug` or `verbose` [Default], the `ESP_LOG` levels E/W/I/D/V.
 - `PUT /api/diagnostics/verbose` `{ "verbose": true }`.
 - `GET /api/print/last.bin`: the DYMO byte stream for **one copy** of the last job (`ESC @` … rows … form feed/cut, offsets applied), rebuilt by the same encoder from the rows still kept. `Content-Disposition` gives a file name like `job-b7f2-12-tape-12.bin`. `409 busy` while busy, `404 no-job` if nothing printed this boot.
 
@@ -598,13 +608,10 @@ Query: `printer=tape|label` (the printer the selected Media needs), `now=<browse
 | `unknown-media` | 400 | slug not `tape-…` or `paper-…` |
 | `out-of-range` | 400 | offset beyond ±3.0 mm |
 | `no-job` | 404 | nothing printed this boot |
-| `ota-busy` | 409 | update refused while busy |
 | `ota-wrong-image` | 400 | wrong project or chip in the app descriptor |
 | `ota-no-internet` | 502 | GitHub not reachable |
 | `ota-download-failed` | 502 | download broke off |
 | `ota-verify-failed` | 400 | checksum or SHA-256 mismatch |
-
-> **Open:** the decision tickets spell these codes and some state values two ways, kebab-case (`no-cassette`, `unknown-media`) and snake_case (`invalid_hostname`, `ota_busy`, `rolled_back`). The table above shows them all in kebab-case for readability, **but the spelling is not decided**. See [Open question](#open-question).
 
 ## 13. Firmware behaviour
 
@@ -718,7 +725,7 @@ storage,   data, littlefs, 0x830000, 0x7D0000
 
 - `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` on; no anti-rollback eFuses.
 - Self-test before `esp_ota_mark_app_valid_cancel_rollback()`: `httpd` running, the USB host stack installed (no printer needed), and a station IP **within 60 s**. Any failure → `esp_ota_mark_app_invalid_rollback_and_reboot()`.
-- Before restarting, the ESP32 stores the target version in NVS. On boot it compares it with the running version and reports `lastUpdate` (`ok` or rolled back) until the UI acknowledges it. The UI shows "Updated to 150" or "Update to 150 failed and was rolled back to 142".
+- Before restarting, the ESP32 stores the target version in NVS. On boot it compares it with the running version and reports `lastUpdate` (`ok` or `rolled-back`) until the UI acknowledges it. The UI shows "Updated to 150" or "Update to 150 failed and was rolled back to 142".
 
 ### First install
 
@@ -874,12 +881,8 @@ No ticket settled these, but each follows from a decision that was made. They ar
 | Hostname and NTP server survive Forget Wi-Fi | Like calibration and Last printed Media (#16, #32); Forget Wi-Fi only clears credentials |
 | localStorage failures fall back to defaults | Private windows and blocked storage must not break the page |
 | Phone viewports in e2e | #14 deferred them until #23, which is now decided |
-
-## Open question
-
-One inconsistency between decision tickets is not settled here; it goes back to the map as its own ticket:
-
-- **Spelling of API error codes and state values.** *Browser to ESP32 API contract* (#11), *Calibrating and storing per-media alignment offsets* (#16) and *Device logs and diagnostics in the browser* (#27) use kebab-case (`no-cassette`, `paper-out`, `unknown-media`, `out-of-range`, `no-job`, `waiting-for-media`). *Settings menu contents and language-file format* (#15) and *OTA update flow and release pipeline* (#18) use snake_case (`invalid_hostname`, `ota_busy`, `ota_wrong_image`, `rolled_back`). Tracked in the map ticket *API code spelling: kebab-case or snake_case*. Its answer updates the [error table](#error-codes) and `lastUpdate.result`.
+| `resetReason` names beyond the five #35 lists, unknown reasons as `unknown` | #35 names five and ends with "…"; the rest follow ESP-IDF's `ESP_RST_*` list so the UI can translate every value |
+| Log `level` values `error`/`warn`/`info`/`debug`/`verbose` | #35 puts `level` under the kebab-case rule without listing values; these are the `ESP_LOG` levels |
 
 ## Suggested build slices
 
@@ -925,5 +928,6 @@ Decision tickets of the map (closed issues in this repository's tracker):
 - *Device logs and diagnostics in the browser* (#27)
 - *Device clock: NTP with configurable server and browser-time fallback* (#30)
 - *Remembering last-used Media and Tape type* (#32)
+- *API code spelling: kebab-case or snake_case* (#35)
 
 Research findings live on the unmerged `research/*` branches linked from tickets #2–#5.
