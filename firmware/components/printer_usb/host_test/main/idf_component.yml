@@ -1,0 +1,6 @@
+## Downloads the same espressif/usb as the device build, so the mock is generated from its usb_host.h.
+## `require: no`: on linux the package registers no component, so nothing may require it.
+dependencies:
+  espressif/usb:
+    version: "1.6.1"
+    require: no
