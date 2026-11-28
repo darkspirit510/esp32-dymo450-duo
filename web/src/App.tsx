@@ -1,12 +1,62 @@
+import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
+import { DeviceApi } from './api/DeviceApi.ts';
+import './app.css';
+import { I18nContext } from './i18n/I18nContext.ts';
+import { messagesOf, pickLanguage, type LanguageCode } from './i18n/languages.ts';
+import { Translator } from './i18n/Translator.ts';
+import type { BrowserSettings } from './persistence/BrowserSettings.ts';
+import { CanvasTextMeasure } from './render/CanvasTextMeasure.ts';
+import { SettingsPanel } from './settings/SettingsPanel.tsx';
+import { Workbench } from './workbench/Workbench.tsx';
+import { WorkbenchState } from './workbench/WorkbenchState.ts';
+
+/** About every 1 s, as the API expects. */
+const POLL_MS = 1000;
+
 interface AppProps {
   version: string;
+  /** Answers `/api/*` and the licence files; the component tests route it to the fake ESP32. */
+  fetch: typeof globalThis.fetch;
+  settings: BrowserSettings;
+  /** `navigator.languages`, used until a language is picked by hand. */
+  languages: readonly string[];
+  pollMs?: number;
 }
 
-export function App({ version }: AppProps) {
+/** The designer. The bundled fonts must be loaded before it renders, so text is measured in them. */
+export function App({ version, fetch, settings, languages, pollMs = POLL_MS }: AppProps) {
+  const [language, setLanguage] = useState<LanguageCode>(() => settings.language() ?? pickLanguage(languages));
+  const [showRulers, setShowRulers] = useState(() => settings.showRulers());
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const state = useMemo(() => new WorkbenchState(new DeviceApi(fetch), settings, new CanvasTextMeasure()), [fetch, settings]);
+  const translator = useMemo(() => new Translator(language, messagesOf(language)), [language]);
+
+  useEffect(() => state.startPolling(pollMs), [state, pollMs]);
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+
   return (
-    <main>
-      <h1>DYMO Label Designer</h1>
-      <p>Version {version}</p>
-    </main>
+    <I18nContext.Provider value={translator}>
+      <Workbench state={state} showRulers={showRulers} onOpenSettings={() => setSettingsOpen(true)} />
+      {settingsOpen && (
+        <SettingsPanel
+          version={version}
+          language={language}
+          onLanguage={(chosen) => {
+            setLanguage(chosen);
+            settings.setLanguage(chosen);
+          }}
+          showRulers={showRulers}
+          onShowRulers={(show) => {
+            setShowRulers(show);
+            settings.setShowRulers(show);
+          }}
+          onClose={closeSettings}
+          fetch={fetch}
+        />
+      )}
+    </I18nContext.Provider>
   );
 }

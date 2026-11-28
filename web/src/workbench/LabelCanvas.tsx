@@ -1,0 +1,120 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import type { HorizontalAlign } from '../design/Design.ts';
+import { LINE_BOX_EM } from '../design/FitModel.ts';
+import { useI18n } from '../i18n/I18nContext.ts';
+import { canvasScale } from './canvasGeometry.ts';
+import { Ruler, RULER_PX } from './Ruler.tsx';
+import { Readout } from './Readout.tsx';
+import { labelColours } from './tapeColours.ts';
+import type { WorkbenchState } from './WorkbenchState.ts';
+
+const MM_PER_PT = 25.4 / 72;
+/** Room for the caret at the ends of a line, in CSS px. */
+const CARET_PX = 2;
+
+interface LabelCanvasProps {
+  state: WorkbenchState;
+  showRulers: boolean;
+}
+
+/**
+ * The label in landscape at true proportions, centred in a dotted work area, with cm rulers along the
+ * top and left edges. You type directly on the label: a textarea sits over the text frame in the
+ * FitModel's size, line box and position, clipped at the frame like the print. Long tape scrolls sideways.
+ */
+export function LabelCanvas({ state, showRulers }: LabelCanvasProps) {
+  const t = useI18n();
+  const work = useRef<HTMLDivElement>(null);
+  const [area, setArea] = useState({ width: 0, height: 0 });
+  useEffect(() => {
+    const element = work.current;
+    if (element === null) {
+      return undefined;
+    }
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry !== undefined) {
+        setArea({ width: entry.contentRect.width, height: entry.contentRect.height });
+      }
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const media = state.media.value;
+  const design = state.design.value;
+  const layout = state.layout.value;
+  const colours = labelColours(media.kind, state.tapeType.value);
+  const acrossMm = media.ppd.pageSize[0] * MM_PER_PT;
+  const alongMm = layout.length;
+  const rulerRoom = showRulers ? RULER_PX : 0;
+  const s = canvasScale(alongMm, acrossMm, area.width - rulerRoom, area.height - rulerRoom);
+
+  const frameWidth = (layout.frame[1] - layout.frame[0]) * s;
+  const blockWidth = layout.blockWidth * s;
+  const widest = Math.max(frameWidth, blockWidth);
+  const boxes: Record<HorizontalAlign, readonly [left: number, width: number]> = {
+    'left': [0, widest],
+    'right': [frameWidth - widest, widest],
+    'center': [(frameWidth - widest) / 2, widest],
+    'center-block': [(frameWidth - blockWidth) / 2, blockWidth],
+  };
+  const [left, width] = boxes[design.horizontalAlign];
+  const lineHeight = layout.lineHeight * s;
+
+  const label = (
+    <div class={`label ${media.kind}`} style={{ width: `${alongMm * s}px`, height: `${acrossMm * s}px`, background: colours.tape }}>
+      <div
+        class="text-frame"
+        style={{
+          left: `${layout.frame[0] * s}px`,
+          top: `${layout.band[0] * s}px`,
+          width: `${frameWidth}px`,
+          height: `${(layout.band[1] - layout.band[0]) * s}px`,
+        }}
+      >
+        <textarea
+          class="label-text"
+          aria-label={t.t('canvas.text')}
+          placeholder={t.t('canvas.placeholder')}
+          spellcheck={false}
+          wrap="off"
+          value={design.text}
+          onInput={(event) => state.edit({ text: event.currentTarget.value })}
+          style={{
+            left: `${left - CARET_PX}px`,
+            width: `${width + 2 * CARET_PX}px`,
+            top: `${(layout.blockTop - layout.band[0]) * s}px`,
+            height: `${Math.max(layout.blockHeight * s, lineHeight)}px`,
+            paddingInline: `${CARET_PX}px`,
+            fontFamily: `"${design.font}"`,
+            fontWeight: design.bold ? 700 : 400,
+            fontStyle: design.italic ? 'italic' : 'normal',
+            textDecoration: design.underline ? 'underline' : 'none',
+            fontSize: `${layout.sizeMm * s}px`,
+            lineHeight: String(LINE_BOX_EM),
+            textAlign: design.horizontalAlign === 'center-block' ? 'left' : design.horizontalAlign,
+            color: colours.ink,
+          }}
+        />
+      </div>
+    </div>
+  );
+
+  return (
+    <div class="work" ref={work}>
+      <div class="stage">
+        {showRulers ? (
+          <div class="ruled">
+            <span class="ruler-corner" />
+            <Ruler orientation="along" lengthMm={alongMm} pxPerMm={s} />
+            <Ruler orientation="across" lengthMm={acrossMm} pxPerMm={s} />
+            {label}
+          </div>
+        ) : (
+          label
+        )}
+      </div>
+      <Readout state={state} />
+    </div>
+  );
+}

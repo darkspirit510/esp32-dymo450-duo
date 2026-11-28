@@ -1,10 +1,337 @@
-import { expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-preact';
+import { FakeEsp32 } from '../fake-api/FakeEsp32.ts';
+import type { FakeScenario } from '../fake-api/FakeScenario.ts';
 import { App } from './App.tsx';
+import { loadBundledFonts } from './fonts/loadBundledFonts.ts';
+import { BrowserSettings } from './persistence/BrowserSettings.ts';
 
-it('shows the app name and the build Version', async () => {
-  const screen = await render(<App version="142-gabc1234" />);
+let fake: FakeEsp32;
+let settings: BrowserSettings;
 
-  await expect.element(screen.getByRole('heading', { name: 'DYMO Label Designer' })).toBeVisible();
-  await expect.element(screen.getByText('Version 142-gabc1234')).toBeVisible();
+beforeAll(async () => {
+  await loadBundledFonts();
+});
+
+beforeEach(() => {
+  fake = new FakeEsp32({ copyMs: 20, settleMs: 20 });
+  window.localStorage.clear();
+  settings = new BrowserSettings(() => window.localStorage);
+});
+
+/** `fetch` with the API answered by the fake; everything else (the licence files) goes to the dev server. */
+function fakeFetch(override?: (request: Request) => Response | undefined): typeof fetch {
+  return async (input, init) => {
+    const request = new Request(new URL(input instanceof Request ? input.url : String(input), window.location.origin), init);
+    const path = new URL(request.url).pathname;
+    if (!path.startsWith('/api/')) {
+      return window.fetch(request);
+    }
+    return override?.(request) ?? fake.handle(request);
+  };
+}
+
+function renderApp(options: { languages?: string[]; fetch?: typeof fetch; pollMs?: number } = {}) {
+  return render(
+    <App
+      version="142-gabc1234"
+      fetch={options.fetch ?? fakeFetch()}
+      settings={settings}
+      languages={options.languages ?? ['en-GB']}
+      pollMs={options.pollMs ?? 30}
+    />,
+  );
+}
+
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function receivedJobs(): Promise<{ query: Record<string, string>; bytes: number }[]> {
+  return (await (await fake.handle(new Request('http://fake/__fake/jobs'))).json()) as { query: Record<string, string>; bytes: number }[];
+}
+
+function script(scenario: FakeScenario): void {
+  fake.setScenario(scenario);
+}
+
+describe('Workbench', () => {
+  it('shows the app name, the gear and the media picker with every Media', async () => {
+    const screen = await renderApp();
+
+    await expect.element(screen.getByRole('heading', { name: 'DYMO Label Designer' })).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: 'Settings' })).toBeVisible();
+    const picker = screen.getByRole('complementary', { name: 'Media' });
+    expect(picker.getByRole('button').elements()).toHaveLength(11);
+    await expect.element(picker.getByRole('button', { name: /^6 mm tape/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect.element(picker.getByRole('button', { name: /Address · 28 × 89 mm/ })).toBeVisible();
+  });
+
+  it('picks Media, takes typed text, prints and sends the rendered raster', async () => {
+    const screen = await renderApp();
+
+    await screen.getByRole('button', { name: /Address · 28 × 89 mm/ }).click();
+    await screen.getByRole('textbox', { name: 'Label text' }).fill('Shelf 3');
+    await screen.getByRole('button', { name: 'More copies' }).click();
+    await expect.element(screen.getByText('2 labels will be printed.')).toBeVisible();
+    await expect.element(screen.getByText('Label printer')).toBeVisible();
+    await expect.element(screen.getByText('Ready')).toBeVisible();
+    await screen.getByRole('button', { name: 'Print', exact: true }).click();
+
+    await expect.poll(receivedJobs).toEqual([
+      {
+        // 28 × 89 mm at 300 dpi: a 299-dot band (38 bytes) over the 963-row imageable area.
+        query: { printer: 'label', bytesPerRow: '38', rows: '963', copies: '2', media: 'paper-28x89', pageLength: '1050' },
+        bytes: 38 * 963,
+      },
+    ]);
+  });
+
+  it('prints tape with its Tape type and length', async () => {
+    const screen = await renderApp();
+
+    await screen.getByRole('button', { name: /^12 mm tape/ }).click();
+    await screen.getByRole('textbox', { name: 'Label text' }).fill('Test');
+    await screen.getByRole('combobox', { name: 'Tape type' }).selectOptions('White on Black');
+    await expect.element(screen.getByRole('textbox', { name: 'Length in cm' })).toHaveValue('4.00');
+    await screen.getByRole('button', { name: 'Print', exact: true }).click();
+
+    await expect.poll(receivedJobs).toEqual([
+      { query: { printer: 'tape', bytesPerRow: '8', rows: '283', copies: '1', media: 'tape-12', tapeType: '10' }, bytes: 8 * 283 },
+    ]);
+  });
+
+  it('formats the whole block from the toolbar', async () => {
+    const screen = await renderApp();
+    await screen.getByRole('textbox', { name: 'Label text' }).fill('Box');
+    const bold = screen.getByRole('button', { name: 'Bold' });
+
+    await bold.click();
+    await expect.element(bold).toHaveAttribute('aria-pressed', 'true');
+    await screen.getByRole('button', { name: 'Right' }).click();
+    await expect.element(screen.getByRole('button', { name: 'Right' })).toHaveAttribute('aria-pressed', 'true');
+    await expect.element(screen.getByRole('textbox', { name: 'Label text' })).toHaveStyle({ fontWeight: '700', textAlign: 'right' });
+    await screen.getByRole('combobox', { name: 'Font' }).selectOptions('Archivo Narrow');
+    await expect.element(screen.getByRole('textbox', { name: 'Label text' })).toHaveStyle({ fontFamily: '"Archivo Narrow"' });
+  });
+
+  it('shows the fitted size, and a chosen size under None', async () => {
+    const screen = await renderApp();
+    await screen.getByRole('textbox', { name: 'Label text' }).fill('Fit me');
+
+    await expect.element(screen.getByText(/^12 pt \(fitted \d+(\.\d)? pt\)$/)).toBeVisible();
+    await screen.getByRole('button', { name: 'None' }).click();
+    await screen.getByRole('combobox', { name: 'Size' }).selectOptions('14');
+    await expect.element(screen.getByText('14 pt', { exact: true })).toBeVisible();
+    await screen.getByRole('button', { name: 'Larger (A+)' }).click();
+    await expect.element(screen.getByRole('combobox', { name: 'Size' })).toHaveValue('16');
+  });
+
+  it('warns with an amber chip when text is clipped, without blocking Print', async () => {
+    const screen = await renderApp();
+    await screen.getByRole('button', { name: 'None' }).click();
+    await screen.getByRole('combobox', { name: 'Size' }).selectOptions('72');
+    await screen.getByRole('textbox', { name: 'Label text' }).fill('Too big');
+
+    await expect.element(screen.getByRole('button', { name: 'Text is clipped' })).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: 'Print', exact: true })).toBeEnabled();
+  });
+
+  it('switches tape length between Auto and Fixed, clamping to 4.00 cm', async () => {
+    const screen = await renderApp();
+    const length = screen.getByRole('textbox', { name: 'Length in cm' });
+    await expect.element(length).toHaveAttribute('readonly');
+
+    await screen.getByRole('button', { name: 'Fixed' }).click();
+    await length.fill('2');
+    await length.element().dispatchEvent(new Event('change', { bubbles: true }));
+    await expect.element(length).toHaveValue('4.00');
+
+    await screen.getByRole('button', { name: /Address · 28 × 89 mm/ }).click();
+    await expect.element(screen.getByRole('textbox', { name: 'Length in cm' })).not.toBeInTheDocument();
+    await expect.element(screen.getByRole('combobox', { name: 'Tape type' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the Draft across a reload', async () => {
+    const first = await renderApp();
+    await first.getByRole('textbox', { name: 'Label text' }).fill('Kept\ntext');
+    await first.getByRole('button', { name: 'Italic' }).click();
+    await first.unmount();
+
+    const second = await renderApp();
+    await expect.element(second.getByRole('textbox', { name: 'Label text' })).toHaveValue('Kept\ntext');
+    await expect.element(second.getByRole('button', { name: 'Italic' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('draws cm rulers along the top and left edges', async () => {
+    const screen = await renderApp();
+
+    await expect.element(screen.getByTestId('ruler-along')).toBeVisible();
+    await expect.element(screen.getByTestId('ruler-across')).toBeVisible();
+  });
+});
+
+describe('Print blockers and printer status', () => {
+  it('disables Print for empty text', async () => {
+    const screen = await renderApp();
+    await screen.getByRole('textbox', { name: 'Label text' }).fill('   ');
+
+    await expect.element(screen.getByText('Nothing to print: type some text')).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: 'Print', exact: true })).toBeDisabled();
+  });
+
+  it.each([
+    ['offline', 'Device offline'],
+    ['disconnected', 'Printer disconnected'],
+    ['busy', 'Printer busy'],
+  ] as const)('blocks Print when the device is %s', async (scenario, text) => {
+    const screen = await renderApp();
+    await screen.getByRole('textbox', { name: 'Label text' }).fill('Test');
+    await expect.element(screen.getByRole('button', { name: 'Print', exact: true })).toBeEnabled();
+
+    script(scenario);
+
+    await expect.element(screen.getByRole('status').getByText(text)).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: 'Print', exact: true })).toBeDisabled();
+  });
+
+  it('shows a missing cassette ahead of time without blocking', async () => {
+    script('no-cassette');
+    const screen = await renderApp();
+    await screen.getByRole('textbox', { name: 'Label text' }).fill('Test');
+
+    await expect.element(screen.getByRole('status').getByText('No tape cassette')).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: 'Print', exact: true })).toBeEnabled();
+  });
+
+  it('translates an API error code from Print', async () => {
+    const busy = () => new Response(JSON.stringify({ error: 'busy' }), { status: 409 });
+    const screen = await renderApp({ fetch: fakeFetch((request) => (request.method === 'POST' ? busy() : undefined)) });
+    await screen.getByRole('textbox', { name: 'Label text' }).fill('Test');
+    await screen.getByRole('button', { name: 'Print', exact: true }).click();
+
+    await expect.element(screen.getByText('Print not started: Printer busy')).toBeVisible();
+  });
+});
+
+describe('Settings panel', () => {
+  it('opens from the gear with Language, Editor and About, and closes with ✕', async () => {
+    const screen = await renderApp();
+    await screen.getByRole('button', { name: 'Settings' }).click();
+
+    const panel = screen.getByRole('dialog', { name: 'Settings' });
+    await expect.element(panel.getByRole('heading', { name: 'Language' })).toBeVisible();
+    await expect.element(panel.getByRole('radio', { name: 'English' })).toBeChecked();
+    await expect.element(panel.getByRole('radio', { name: 'Deutsch' })).not.toBeChecked();
+    await expect.element(panel.getByRole('checkbox', { name: 'Show rulers' })).toBeChecked();
+    await expect.element(panel.getByText('142-gabc1234')).toBeVisible();
+    expect(panel.getByRole('link', { name: 'Source code on GitHub' }).element().getAttribute('href')).toMatch(/^https:\/\/github\.com\//);
+
+    await panel.getByRole('button', { name: 'Close settings' }).click();
+    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('shows the font licences', async () => {
+    const screen = await renderApp();
+    await screen.getByRole('button', { name: 'Settings' }).click();
+    const panel = screen.getByRole('dialog', { name: 'Settings' });
+    await panel.getByText('Arimo', { exact: true }).click();
+
+    await expect.element(panel.getByText(/SIL OPEN FONT LICENSE/i).first()).toBeVisible();
+  });
+
+  it('closes with a tap outside', async () => {
+    const screen = await renderApp();
+    await screen.getByRole('button', { name: 'Settings' }).click();
+    await screen.getByTestId('settings-backdrop').click({ position: { x: 10, y: 300 } });
+
+    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('hides the rulers and remembers it', async () => {
+    const screen = await renderApp();
+    await screen.getByRole('button', { name: 'Settings' }).click();
+    await screen.getByRole('checkbox', { name: 'Show rulers' }).click();
+
+    await expect.element(screen.getByTestId('ruler-along')).not.toBeInTheDocument();
+    expect(settings.showRulers()).toBe(false);
+  });
+
+  it('switches the language and remembers the choice', async () => {
+    const screen = await renderApp();
+    await screen.getByRole('button', { name: 'Settings' }).click();
+    await screen.getByRole('radio', { name: 'Deutsch' }).click();
+
+    await expect.element(screen.getByRole('dialog', { name: 'Einstellungen' })).toBeVisible();
+    expect(settings.language()).toBe('de');
+    expect(document.documentElement.lang).toBe('de');
+  });
+});
+
+describe('Languages', () => {
+  it('takes the language from navigator.languages, with F/K/U and German numbers', async () => {
+    const screen = await renderApp({ languages: ['de-DE', 'en'] });
+    await screen.getByRole('textbox', { name: 'Etikettentext' }).fill('Test');
+
+    await expect.element(screen.getByRole('button', { name: 'Drucken', exact: true })).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: 'Fett' })).toHaveTextContent('F');
+    await expect.element(screen.getByRole('button', { name: 'Kursiv' })).toHaveTextContent('K');
+    await expect.element(screen.getByRole('textbox', { name: 'Länge in cm' })).toHaveValue('4,00');
+    await expect.element(screen.getByText('1 Etikett wird gedruckt.')).toBeVisible();
+  });
+
+  it('prefers the remembered choice over navigator.languages', async () => {
+    settings.setLanguage('en');
+    const screen = await renderApp({ languages: ['de-DE'] });
+
+    await expect.element(screen.getByRole('button', { name: 'Print', exact: true })).toBeVisible();
+  });
+});
+
+describe('Review fixes', () => {
+  it('keeps half-typed copies and length through status polls', async () => {
+    const screen = await renderApp();
+    await screen.getByRole('button', { name: 'Fixed' }).click();
+    // Each field is checked while it still has focus: leaving a field commits it.
+    await screen.getByRole('textbox', { name: 'Length in cm' }).fill('12.5');
+    await pause(150);
+    await expect.element(screen.getByRole('textbox', { name: 'Length in cm' })).toHaveValue('12.5');
+
+    await screen.getByRole('spinbutton', { name: 'Copies' }).fill('25');
+    await pause(150);
+    await expect.element(screen.getByRole('spinbutton', { name: 'Copies' })).toHaveValue(25);
+  });
+
+  it('steps A+ from the chosen size under Shrink to fit', async () => {
+    const screen = await renderApp();
+    await screen.getByRole('button', { name: 'None' }).click();
+    await screen.getByRole('combobox', { name: 'Size' }).selectOptions('24');
+    await screen.getByRole('button', { name: 'Shrink to fit' }).click();
+    await screen.getByRole('textbox', { name: 'Label text' }).fill('A long line that has to shrink');
+
+    await screen.getByRole('button', { name: 'Larger (A+)' }).click();
+
+    await expect.element(screen.getByText(/^26 pt \(fitted/)).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: 'Shrink to fit' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('keeps Print disabled once a job is accepted, before the next poll', async () => {
+    const screen = await renderApp({ pollMs: 60_000 });
+    await screen.getByRole('textbox', { name: 'Label text' }).fill('Test');
+    const print = screen.getByRole('button', { name: 'Print', exact: true });
+    await expect.element(print).toBeEnabled();
+
+    await print.click();
+
+    await expect.poll(receivedJobs).toHaveLength(1);
+    await expect.element(screen.getByRole('button', { name: 'Print', exact: true })).toBeDisabled();
+  });
+
+  it('returns focus to the gear when Settings closes', async () => {
+    const screen = await renderApp();
+    await screen.getByRole('button', { name: 'Settings' }).click();
+    await screen.getByRole('button', { name: 'Close settings' }).click();
+
+    await expect.element(screen.getByRole('button', { name: 'Settings' })).toHaveFocus();
+  });
 });

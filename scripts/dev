@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Vite dev server for the web app. Without --device it serves the fake ESP32 API (web/fake-api/);
+# with --device H it proxies /api/* to the real device at H (a hostname or IP, e.g. dymo.local).
+# Usage: scripts/dev [--device H]   (extra Vite options can follow after --)
+set -euo pipefail
+source "$(cd "${BASH_SOURCE[0]%/*}" && pwd)/lib/common.sh"
+
+usage="usage: scripts/dev [--device H] [-- <vite options>]"
+device=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --device)
+      if [[ $# -lt 2 || -z "$2" ]]; then
+        die "--device needs a host; ${usage}"
+      fi
+      device="$2"
+      shift 2
+      ;;
+    --)
+      shift
+      break
+      ;;
+    *) die "unknown argument '$1'; ${usage}" ;;
+  esac
+done
+
+require_node
+ensure_node_modules
+
+cd "${REPO_ROOT}/web"
+if [[ -n "${device}" ]]; then
+  echo "Proxying /api/* to http://${device}" >&2
+else
+  echo "Serving the fake ESP32 API; script it with POST /__fake/scenario" >&2
+fi
+DYMO_DEVICE="${device}" exec npx vite "$@"

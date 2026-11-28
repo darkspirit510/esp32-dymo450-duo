@@ -1,0 +1,48 @@
+import { ApiError } from './ApiError.ts';
+import type { PrinterKind } from './Job.ts';
+import type { Status } from './Status.ts';
+
+/**
+ * The ESP32's HTTP API as the Workbench uses it. `fetch` is injected, so the component tests answer
+ * it with the fake ESP32. Network failures reject as they come; error replies reject with `ApiError`.
+ */
+export class DeviceApi {
+  constructor(
+    private readonly fetch: typeof globalThis.fetch,
+    /** A status poll that takes longer counts as failed, so a hung connection reads as offline. */
+    private readonly statusTimeoutMs = 3000,
+  ) {}
+
+  /** Polls one printer; `now` is the browser clock in epoch ms, the device's time fallback. */
+  async status(printer: PrinterKind, now: number): Promise<Status> {
+    return (await this.call(`/api/status?printer=${printer}&now=${now}`, {
+      method: 'GET',
+      signal: AbortSignal.timeout(this.statusTimeoutMs),
+    })) as Status;
+  }
+
+  /** Starts a Print job from `printQuery` and the packed rows; resolves to the job id. */
+  async print(query: string, rows: Uint8Array): Promise<string> {
+    const reply = (await this.call(`/api/print?${query}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: rows.slice().buffer,
+    })) as { id: string };
+    return reply.id;
+  }
+
+  private async call(path: string, init: RequestInit): Promise<unknown> {
+    const response = await this.fetch(path, init);
+    let body: unknown = null;
+    try {
+      body = await response.json();
+    } catch {
+      // An empty or non-JSON reply: only the status code tells.
+    }
+    if (!response.ok) {
+      const code = (body as { error?: unknown } | null)?.error;
+      throw new ApiError(typeof code === 'string' ? code : 'unknown-error');
+    }
+    return body;
+  }
+}

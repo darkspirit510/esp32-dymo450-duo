@@ -13,7 +13,7 @@ export default mergeConfig(
           test: {
             name: 'node',
             environment: 'node',
-            include: ['src/**/*.test.ts', 'build/**/*.test.ts', 'tests/**/*.test.ts'],
+            include: ['src/**/*.test.ts', 'build/**/*.test.ts', 'tests/**/*.test.ts', 'fake-api/**/*.test.ts'],
             exclude: [...configDefaults.exclude, 'src/**/*.browser.test.ts'],
           },
         },
