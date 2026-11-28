@@ -201,6 +201,24 @@ describe('scripted printer states', () => {
     expect(await status('label')).toMatchObject({ label: { state: 'paper-out' }, job: { state: 'failed', error: 'paper-out', copiesSent: 0 } });
   });
 
+  it('disconnected: unplugging the 450 Duo fails a running job, keeping the copies sent', async () => {
+    await printTape(5);
+    clock += 2 * COPY_MS;
+
+    fake.setScenario('disconnected');
+
+    expect(await status()).toMatchObject({ busy: false, job: { state: 'failed', error: 'printer-disconnected', copiesSent: 2 } });
+  });
+
+  it('disconnected: unplugging fails a job still waiting for media', async () => {
+    fake.setScenario('no-cassette');
+    await printTape(1);
+
+    fake.setScenario('disconnected');
+
+    expect((await status()).job).toMatchObject({ state: 'failed', error: 'printer-disconnected', copiesSent: 0 });
+  });
+
   it('a label job is done only after the settle window', async () => {
     await printLabel(1);
     clock += COPY_MS;

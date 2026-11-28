@@ -367,6 +367,14 @@ export class FakeEsp32 {
       return;
     }
     const now = this.now();
+    if (this.scenario === 'disconnected') {
+      // Unplugged mid-job: the copies already sent count, the one in flight does not.
+      if (job.startedAt !== null) {
+        job.copiesSent = Math.min(job.stopAfter ?? job.copies, Math.floor((now - job.startedAt) / this.copyMs));
+      }
+      this.finish(job, 'failed', 'printer-disconnected');
+      return;
+    }
     if (job.startedAt === null) {
       if (job.printer === 'tape' && this.scenario === 'no-cassette') {
         return;

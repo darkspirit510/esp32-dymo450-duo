@@ -1,58 +1,18 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { render } from 'vitest-browser-preact';
-import { FakeEsp32 } from '../fake-api/FakeEsp32.ts';
 import type { FakeScenario } from '../fake-api/FakeScenario.ts';
-import { App } from './App.tsx';
 import { loadBundledFonts } from './fonts/loadBundledFonts.ts';
-import { BrowserSettings } from './persistence/BrowserSettings.ts';
-
-let fake: FakeEsp32;
-let settings: BrowserSettings;
+import { fakeFetch, harness, pause, receivedJobs, renderApp } from './testing/appHarness.tsx';
 
 beforeAll(async () => {
   await loadBundledFonts();
 });
 
 beforeEach(() => {
-  fake = new FakeEsp32({ copyMs: 20, settleMs: 20 });
-  window.localStorage.clear();
-  settings = new BrowserSettings(() => window.localStorage);
+  harness.reset();
 });
 
-/** `fetch` with the API answered by the fake; everything else (the licence files) goes to the dev server. */
-function fakeFetch(override?: (request: Request) => Response | undefined): typeof fetch {
-  return async (input, init) => {
-    const request = new Request(new URL(input instanceof Request ? input.url : String(input), window.location.origin), init);
-    const path = new URL(request.url).pathname;
-    if (!path.startsWith('/api/')) {
-      return window.fetch(request);
-    }
-    return override?.(request) ?? fake.handle(request);
-  };
-}
-
-function renderApp(options: { languages?: string[]; fetch?: typeof fetch; pollMs?: number } = {}) {
-  return render(
-    <App
-      version="142-gabc1234"
-      fetch={options.fetch ?? fakeFetch()}
-      settings={settings}
-      languages={options.languages ?? ['en-GB']}
-      pollMs={options.pollMs ?? 30}
-    />,
-  );
-}
-
-function pause(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function receivedJobs(): Promise<{ query: Record<string, string>; bytes: number }[]> {
-  return (await (await fake.handle(new Request('http://fake/__fake/jobs'))).json()) as { query: Record<string, string>; bytes: number }[];
-}
-
 function script(scenario: FakeScenario): void {
-  fake.setScenario(scenario);
+  harness.fake.setScenario(scenario);
 }
 
 describe('Workbench', () => {
@@ -254,7 +214,7 @@ describe('Settings panel', () => {
     await screen.getByRole('checkbox', { name: 'Show rulers' }).click();
 
     await expect.element(screen.getByTestId('ruler-along')).not.toBeInTheDocument();
-    expect(settings.showRulers()).toBe(false);
+    expect(harness.settings.showRulers()).toBe(false);
   });
 
   it('switches the language and remembers the choice', async () => {
@@ -263,7 +223,7 @@ describe('Settings panel', () => {
     await screen.getByRole('radio', { name: 'Deutsch' }).click();
 
     await expect.element(screen.getByRole('dialog', { name: 'Einstellungen' })).toBeVisible();
-    expect(settings.language()).toBe('de');
+    expect(harness.settings.language()).toBe('de');
     expect(document.documentElement.lang).toBe('de');
   });
 });
@@ -281,7 +241,7 @@ describe('Languages', () => {
   });
 
   it('prefers the remembered choice over navigator.languages', async () => {
-    settings.setLanguage('en');
+    harness.settings.setLanguage('en');
     const screen = await renderApp({ languages: ['de-DE'] });
 
     await expect.element(screen.getByRole('button', { name: 'Print', exact: true })).toBeVisible();
@@ -315,7 +275,7 @@ describe('Review fixes', () => {
     await expect.element(screen.getByRole('button', { name: 'Shrink to fit' })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('keeps Print disabled once a job is accepted, before the next poll', async () => {
+  it('offers no second Print once a job is accepted, before the next poll', async () => {
     const screen = await renderApp({ pollMs: 60_000 });
     await screen.getByRole('textbox', { name: 'Label text' }).fill('Test');
     const print = screen.getByRole('button', { name: 'Print', exact: true });
@@ -324,7 +284,8 @@ describe('Review fixes', () => {
     await print.click();
 
     await expect.poll(receivedJobs).toHaveLength(1);
-    await expect.element(screen.getByRole('button', { name: 'Print', exact: true })).toBeDisabled();
+    await expect.element(screen.getByText('Printing 1 of 1')).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: 'Print', exact: true })).not.toBeInTheDocument();
   });
 
   it('returns focus to the gear when Settings closes', async () => {

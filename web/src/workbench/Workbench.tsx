@@ -4,6 +4,7 @@ import { MediaPicker } from './MediaPicker.tsx';
 import { StatusBar } from './StatusBar.tsx';
 import { Toolbar } from './Toolbar.tsx';
 import { TopBar } from './TopBar.tsx';
+import { WaitingDialog } from './WaitingDialog.tsx';
 import type { WorkbenchState } from './WorkbenchState.ts';
 
 interface WorkbenchProps {
@@ -27,6 +28,7 @@ export function Workbench({ state, showRulers, onOpenSettings }: WorkbenchProps)
         <StatusBar state={state} />
       </main>
       <Footer state={state} />
+      {state.waitingForMedia.value && <WaitingDialog state={state} />}
     </div>
   );
 }

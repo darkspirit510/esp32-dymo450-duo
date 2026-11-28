@@ -1,4 +1,5 @@
 import { ApiError } from './ApiError.ts';
+import type { DeviceInfo } from './DeviceInfo.ts';
 import type { PrinterKind } from './Job.ts';
 import type { Status } from './Status.ts';
 
@@ -21,6 +22,11 @@ export class DeviceApi {
     })) as Status;
   }
 
+  /** Device info and Device settings, Last printed Media among them. */
+  async device(): Promise<DeviceInfo> {
+    return (await this.call('/api/device', { method: 'GET', signal: AbortSignal.timeout(this.statusTimeoutMs) })) as DeviceInfo;
+  }
+
   /** Starts a Print job from `printQuery` and the packed rows; resolves to the job id. */
   async print(query: string, rows: Uint8Array): Promise<string> {
     const reply = (await this.call(`/api/print?${query}`, {
@@ -29,6 +35,11 @@ export class DeviceApi {
       body: rows.slice().buffer,
     })) as { id: string };
     return reply.id;
+  }
+
+  /** Cancels the waiting or running job: a waiting one is discarded, a running one stops after the copy in flight. */
+  async cancel(): Promise<void> {
+    await this.call('/api/print/cancel', { method: 'POST' });
   }
 
   private async call(path: string, init: RequestInit): Promise<unknown> {
