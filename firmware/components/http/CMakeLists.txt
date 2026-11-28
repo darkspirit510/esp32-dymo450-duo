@@ -1,5 +1,16 @@
+# The designer API: pure request parsing, validation and JSON classes, plus HttpServer, the thin esp_http_server
+# glue. Both are tested on the linux host target, the glue against the real esp_http_server.
 idf_component_register(
     SRCS "HttpServer.cpp"
+         "HttpdBodyReader.cpp"
+         "PrintQueryParser.cpp"
+         "StatusJson.cpp"
+         "JsonWriter.cpp"
+         "ApiNames.cpp"
+         "DeviceJson.cpp"
+         "DesignerApi.cpp"
+         "QueryParams.cpp"
     INCLUDE_DIRS "include"
-    REQUIRES assets esp_http_server
+    REQUIRES assets esp_http_server printer settings
+    PRIV_REQUIRES log
 )

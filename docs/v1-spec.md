@@ -497,6 +497,11 @@ Content-Type: application/octet-stream
   - copies outside 1–99, missing or unknown parameters → `bad-request` [Default];
   - a job or update already running → `busy`;
   - `connected: false` → `printer-disconnected`.
+- **What `bad-request` covers** [Default]:
+  - Without a valid `printer`, `bytesPerRow` and `rows` there is no geometry to check, so their absence is `bad-request` ahead of `bad-geometry`. `bytesPerRow` or `rows` of 0 is `bad-geometry`.
+  - Numbers are plain decimal digits: no sign, no spaces, no hex.
+  - `tapeType` (0–255) is required on tape and `pageLength` (1–65535) on paper. Sending the other printer's parameter, repeating a parameter, or an empty pair (`&&`, a trailing `&`) is `bad-request`.
+  - `media` must be a slug for the named printer: `tape-…` with `printer=tape`, `paper-…` with `printer=label`, then only `a–z 0–9 -`, at most 32 characters. Values are not percent-decoded.
 - **Reply:** `202 Accepted` with `{ "id": "<bootId>-<n>" }`. The job runs in the background. `bootId` is a per-boot code and `n` a counter, so a restart never reuses an ID an open page waits on.
 
 ### `POST /api/print/cancel`
@@ -509,7 +514,7 @@ Content-Type: application/octet-stream
 
 ### `GET /api/status`
 
-Query: `printer=tape|label` (the printer the selected Media needs), `now=<browser epoch ms>` (clock fallback, [Device clock](#15-device-clock)).
+Query: `printer=tape|label` (the printer the selected Media needs), `now=<browser epoch ms>` (clock fallback, [Device clock](#15-device-clock)). A missing or unknown `printer`, or a `now` that isn't plain digits, is `bad-request`; other parameters are ignored [Default].
 
 ```json
 {
@@ -565,7 +570,7 @@ Query: `printer=tape|label` (the printer the selected Media needs), `now=<browse
 }
 ```
 
-`ntp` shape [Default]: `configured` is the stored field ("" = automatic), `inUse` the server picked, `lastSyncAgoS` `null` if never synced. `lastMedia` fields are absent when nothing was recorded.
+`ntp` shape [Default]: `configured` is the stored field ("" = automatic), `inUse` the server picked (`null` while SNTP isn't running), `lastSyncAgoS` `null` if never synced. `ip`, `ssid` and `rssi` are `null` while the station isn't connected [Default]. `lastMedia` fields are absent when nothing was recorded (`{}` before the first print).
 
 - `PUT /api/device/hostname` `{ "hostname": "…" }`: validated as a DNS label (`a–z 0–9 -`, at most 63 characters, no leading or trailing `-`), else `invalid-hostname`. mDNS re-announces without a reboot; the panel shows the new `http://<name>.local` link. The open page keeps working on the old name or the IP until reload.
 - `PUT /api/device/ntp-server` `{ "ntpServer": "…" }` [Default path]: a hostname or IP, or "" for automatic; else `invalid-ntp-server` [Default]. Restarts SNTP.
@@ -874,6 +879,9 @@ No ticket settled these, but each follows from a decision that was made. They ar
 | `POST /api/ota/ack` | #18 keeps `lastUpdate` "until the UI acknowledges it" without naming the call |
 | `too-large` above 368,640 bytes | The largest legal job (325.12 cm tape); every paper job is smaller |
 | `bad-request` code | For missing or malformed parameters, which no listed code covers |
+| What `bad-request` covers on print: geometry parameters first, strict digits, the other printer's parameter, repeats, the `media` slug rule | The checks need a fixed reading of "missing or unknown"; the slug rule matches the calibration prefix rule and keeps junk out of NVS and the `last.bin` name |
+| Status: unknown `printer` or malformed `now` is `bad-request`, other parameters ignored | Only `printer` is required; cache-busting parameters stay harmless |
+| Device: `ip`, `ssid`, `rssi` and `ntp.inUse` are `null` while unknown | The device can answer before the station or SNTP is up |
 | HTTP status per error code | #11 fixed the codes, not the statuses; `409` for `busy` is from #11 |
 | Raster bit layout: row 0 first fed, bit 7 leftmost, 1 = black | Needed for the contract fixture; the encoder's per-printer constant corrects orientation |
 | Calibration printer from the slug prefix; non-zero tape `along` is `out-of-range` | #16 has the ESP32 check the range per printer without knowing the catalogue |
