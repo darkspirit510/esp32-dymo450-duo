@@ -44,6 +44,14 @@ describe('status', () => {
     expect(label).toMatchObject({ checked: 'label', tape: { state: 'not-checked' }, label: { state: 'ready' } });
   });
 
+  it('needs a valid printer and a well-formed now, and ignores everything else', async () => {
+    expect(await errorOf(await call('GET', '/api/status'))).toEqual([400, 'bad-request']);
+    expect(await errorOf(await call('GET', '/api/status?printer=both'))).toEqual([400, 'bad-request']);
+    expect(await errorOf(await call('GET', '/api/status?printer=tape&now=soon'))).toEqual([400, 'bad-request']);
+    expect((await call('GET', '/api/status?printer=tape&_')).status).toBe(200);
+    expect((await call('GET', '/api/status?t=1&printer=label&t=2&')).status).toBe(200);
+  });
+
   it('takes the browser time while it has no other time source', async () => {
     expect(await status()).toMatchObject({ time: 1795000000000, timeSource: 'browser' });
   });
@@ -99,6 +107,49 @@ describe('printing', () => {
       400,
       'bad-request',
     ]);
+  });
+
+  describe('checks in the firmware order (spec §12, POST /api/print)', () => {
+    function post(query: string, bytes: number): Promise<Response> {
+      return call('POST', `/api/print?${query}`, new Uint8Array(bytes));
+    }
+
+    it('checks the geometry before the size, and the size before the other parameters', async () => {
+      const tooLong = 'printer=tape&bytesPerRow=16&rows=23041&copies=1&media=tape-24&tapeType=0';
+      expect(await errorOf(await post(tooLong, 16 * 23041 - 1))).toEqual([400, 'bad-geometry']);
+      expect(await errorOf(await post(tooLong.replace('copies=1', 'copies=0'), 16 * 23041))).toEqual([413, 'too-large']);
+      expect(await errorOf(await post('printer=tape&bytesPerRow=8&rows=1&copies=0&media=tape-12&tapeType=0', 7))).toEqual([400, 'bad-geometry']);
+    });
+
+    it('needs printer, bytesPerRow and rows before it can check the geometry', async () => {
+      expect(await errorOf(await post('bytesPerRow=8&rows=1&copies=1&media=tape-12&tapeType=0', 7))).toEqual([400, 'bad-request']);
+      expect(await errorOf(await post('printer=tape&rows=1&copies=1&media=tape-12&tapeType=0', 7))).toEqual([400, 'bad-request']);
+      expect(await errorOf(await post('printer=tape&bytesPerRow=0&rows=1&copies=1&media=tape-12&tapeType=0', 0))).toEqual([400, 'bad-geometry']);
+    });
+
+    it('takes any tapeType the ESC C byte can carry', async () => {
+      expect((await post('printer=tape&bytesPerRow=8&rows=1&copies=1&media=tape-12&tapeType=255', 8)).status).toBe(202);
+      clock += COPY_MS;
+      expect(await errorOf(await post('printer=tape&bytesPerRow=8&rows=1&copies=1&media=tape-12&tapeType=256', 8))).toEqual([400, 'bad-request']);
+    });
+
+    it.each([
+      ['an unknown parameter', 'printer=tape&bytesPerRow=8&rows=1&copies=1&media=tape-12&tapeType=0&colour=red'],
+      ['a repeated parameter', 'printer=tape&bytesPerRow=8&rows=1&copies=1&media=tape-12&tapeType=0&copies=2'],
+      ['a trailing &', 'printer=tape&bytesPerRow=8&rows=1&copies=1&media=tape-12&tapeType=0&'],
+      ['a pair without =', 'printer=tape&bytesPerRow=8&rows=1&copies=1&media=tape-12&tapeType=0&flag'],
+      ['the other printer’s parameter', 'printer=tape&bytesPerRow=8&rows=1&copies=1&media=tape-12&tapeType=0&pageLength=300'],
+      ['a signed number', 'printer=tape&bytesPerRow=8&rows=1&copies=+1&media=tape-12&tapeType=0'],
+      ['an uppercase slug', 'printer=tape&bytesPerRow=8&rows=1&copies=1&media=Tape-12&tapeType=0'],
+      ['an underscore in the slug', 'printer=tape&bytesPerRow=8&rows=1&copies=1&media=tape_12&tapeType=0'],
+      ['a bare prefix as slug', 'printer=tape&bytesPerRow=8&rows=1&copies=1&media=tape-&tapeType=0'],
+      ['a slug over 32 characters', 'printer=tape&bytesPerRow=8&rows=1&copies=1&media=tape-1234567890123456789012345678&tapeType=0'],
+      ['a percent-encoded slug', 'printer=tape&bytesPerRow=8&rows=1&copies=1&media=tape%2D12&tapeType=0'],
+      ['a zero page length', 'printer=label&bytesPerRow=8&rows=1&copies=1&media=paper-28x89&pageLength=0'],
+      ['a page length over 65535', 'printer=label&bytesPerRow=8&rows=1&copies=1&media=paper-28x89&pageLength=65536'],
+    ])('answers bad-request for %s', async (_, query) => {
+      expect(await errorOf(await post(query, 8))).toEqual([400, 'bad-request']);
+    });
   });
 
   it('cancels a running job after the copy in flight', async () => {
