@@ -1,4 +1,5 @@
 import { useI18n } from '../i18n/I18nContext.ts';
+import { CommitField } from './CommitField.tsx';
 import { FitChips } from './FitChips.tsx';
 import { PrinterStatus } from './PrinterStatus.tsx';
 import { MAX_COPIES, MIN_COPIES, type WorkbenchState } from './WorkbenchState.ts';
@@ -44,18 +45,15 @@ export function Footer({ state }: FooterProps) {
           >
             −
           </button>
-          <input
+          <CommitField
             type="number"
             class="copies"
-            aria-label={t.t('footer.copies')}
+            label={t.t('footer.copies')}
             min={MIN_COPIES}
             max={MAX_COPIES}
-            value={copies}
+            value={String(copies)}
             disabled={sending}
-            onChange={(event) => {
-              state.setCopies(Number(event.currentTarget.value));
-              event.currentTarget.value = String(state.copies.value);
-            }}
+            onCommit={(text) => state.setCopies(Number(text))}
           />
           <button
             type="button"

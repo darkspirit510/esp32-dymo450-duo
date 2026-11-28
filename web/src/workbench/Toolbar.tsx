@@ -40,6 +40,8 @@ export function Toolbar({ state }: ToolbarProps) {
   const sizes: readonly number[] = (FONT_SIZES_PT as readonly number[]).includes(shownSize)
     ? FONT_SIZES_PT
     : [...FONT_SIZES_PT, shownSize].sort((a, b) => a - b);
+  // A−/A+ step from the size drawn under Fit, but from the chosen size (the upper bound) under Shrink to fit.
+  const stepFrom = design.fit === 'shrink-to-fit' ? design.sizePt : shownSize;
   // Under Fit a chosen size would have no effect, so choosing one turns fitting off.
   const chooseSize = (sizePt: number) => state.edit({ sizePt, ...(design.fit === 'fit' ? { fit: 'none' as const } : {}) });
 
@@ -54,7 +56,7 @@ export function Toolbar({ state }: ToolbarProps) {
       </select>
 
       <span class="group">
-        <button type="button" class="btn" aria-label={t.t('toolbar.smaller')} onClick={() => chooseSize(stepFontSize(shownSize, -1))}>
+        <button type="button" class="btn" aria-label={t.t('toolbar.smaller')} onClick={() => chooseSize(stepFontSize(stepFrom, -1))}>
           A−
         </button>
         <select aria-label={t.t('toolbar.size')} value={String(shownSize)} onChange={(event) => chooseSize(Number(event.currentTarget.value))}>
@@ -64,7 +66,7 @@ export function Toolbar({ state }: ToolbarProps) {
             </option>
           ))}
         </select>
-        <button type="button" class="btn" aria-label={t.t('toolbar.larger')} onClick={() => chooseSize(stepFontSize(shownSize, 1))}>
+        <button type="button" class="btn" aria-label={t.t('toolbar.larger')} onClick={() => chooseSize(stepFontSize(stepFrom, 1))}>
           A+
         </button>
       </span>

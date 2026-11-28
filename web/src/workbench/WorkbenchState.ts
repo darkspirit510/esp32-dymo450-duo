@@ -37,8 +37,11 @@ export class WorkbenchState {
 
   readonly printer = computed<PrinterKind>(() => (this.media.value.kind === 'tape' ? 'tape' : 'label'));
   readonly layout: ReadonlySignal<Layout>;
-  /** Why Print is greyed out, or `null` when it may print. Fit warnings never block. */
-  readonly blocker = computed<MessageKey | null>(() => {
+  /**
+   * What keeps the device from printing, in blocker order, or `null` when it is ready for a job.
+   * The printer status and the summary line both read it.
+   */
+  readonly connection = computed<'printer.checking' | 'printer.offline' | 'printer.disconnected' | 'printer.busy' | null>(() => {
     const poll = this.poll.value;
     if (poll.kind === 'pending') {
       return 'printer.checking';
@@ -52,13 +55,20 @@ export class WorkbenchState {
     if (poll.status.busy) {
       return 'printer.busy';
     }
-    if (this.layout.value.empty) {
-      return 'footer.empty';
-    }
     return null;
+  });
+  /** Why Print is greyed out, or `null` when it may print. Fit warnings never block. */
+  readonly blocker = computed<MessageKey | null>(() => this.connection.value ?? (this.layout.value.empty ? 'footer.empty' : null));
+  readonly updateAvailable = computed(() => {
+    const poll = this.poll.value;
+    return poll.kind === 'ok' && poll.status.update.available;
   });
 
   private readonly fitModel: FitModel;
+  /** Bumped when a job is accepted, so a poll answered from before then can't show the printer free. */
+  private pollGeneration = 0;
+  /** The last poll stored, without the fields that change on every poll. */
+  private lastPoll = '';
 
   constructor(
     private readonly api: DeviceApi,
@@ -99,15 +109,15 @@ export class WorkbenchState {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = async () => {
+      const generation = this.pollGeneration;
+      let result: PollResult;
       try {
-        const status = await this.api.status(this.printer.value, Date.now());
-        if (!stopped) {
-          this.poll.value = { kind: 'ok', status };
-        }
+        result = { kind: 'ok', status: await this.api.status(this.printer.value, Date.now()) };
       } catch {
-        if (!stopped) {
-          this.poll.value = { kind: 'offline' };
-        }
+        result = { kind: 'offline' };
+      }
+      if (!stopped && generation === this.pollGeneration) {
+        this.setPoll(result);
       }
       if (!stopped) {
         timer = setTimeout(() => void tick(), intervalMs);
@@ -118,6 +128,15 @@ export class WorkbenchState {
       stopped = true;
       clearTimeout(timer);
     };
+  }
+
+  /** Stores a poll result, skipping one that only moved the clock, so a quiet poll re-renders nothing. */
+  private setPoll(result: PollResult): void {
+    const key = JSON.stringify(result.kind === 'ok' ? { ...result.status, uptimeMs: 0, time: 0 } : result);
+    if (key !== this.lastPoll) {
+      this.lastPoll = key;
+      this.poll.value = result;
+    }
   }
 
   /** Renders the Design at the printer's resolution and sends the packed rows to `POST /api/print`. */
@@ -132,6 +151,12 @@ export class WorkbenchState {
       const raster = rasterize(render(this.design.value, media, this.measure).image);
       const query = printQuery({ media, raster, copies: this.copies.value, tapeType: this.tapeType.value });
       await this.api.print(query, raster.packRows());
+      // The job runs now: show the printer busy until a poll sent after this says otherwise.
+      this.pollGeneration += 1;
+      const poll = this.poll.value;
+      if (poll.kind === 'ok') {
+        this.setPoll({ kind: 'ok', status: { ...poll.status, busy: true } });
+      }
     } catch (error) {
       // No reply at all (the upload broke off): a generic failure.
       this.printError.value = error instanceof ApiError ? error.code : 'unknown-error';

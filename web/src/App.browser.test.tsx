@@ -31,10 +31,20 @@ function fakeFetch(override?: (request: Request) => Response | undefined): typeo
   };
 }
 
-function renderApp(options: { languages?: string[]; fetch?: typeof fetch } = {}) {
+function renderApp(options: { languages?: string[]; fetch?: typeof fetch; pollMs?: number } = {}) {
   return render(
-    <App version="142-gabc1234" fetch={options.fetch ?? fakeFetch()} settings={settings} languages={options.languages ?? ['en-GB']} pollMs={30} />,
+    <App
+      version="142-gabc1234"
+      fetch={options.fetch ?? fakeFetch()}
+      settings={settings}
+      languages={options.languages ?? ['en-GB']}
+      pollMs={options.pollMs ?? 30}
+    />,
   );
+}
+
+function pause(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 async function receivedJobs(): Promise<{ query: Record<string, string>; bytes: number }[]> {
@@ -275,5 +285,53 @@ describe('Languages', () => {
     const screen = await renderApp({ languages: ['de-DE'] });
 
     await expect.element(screen.getByRole('button', { name: 'Print', exact: true })).toBeVisible();
+  });
+});
+
+describe('Review fixes', () => {
+  it('keeps half-typed copies and length through status polls', async () => {
+    const screen = await renderApp();
+    await screen.getByRole('button', { name: 'Fixed' }).click();
+    // Each field is checked while it still has focus: leaving a field commits it.
+    await screen.getByRole('textbox', { name: 'Length in cm' }).fill('12.5');
+    await pause(150);
+    await expect.element(screen.getByRole('textbox', { name: 'Length in cm' })).toHaveValue('12.5');
+
+    await screen.getByRole('spinbutton', { name: 'Copies' }).fill('25');
+    await pause(150);
+    await expect.element(screen.getByRole('spinbutton', { name: 'Copies' })).toHaveValue(25);
+  });
+
+  it('steps A+ from the chosen size under Shrink to fit', async () => {
+    const screen = await renderApp();
+    await screen.getByRole('button', { name: 'None' }).click();
+    await screen.getByRole('combobox', { name: 'Size' }).selectOptions('24');
+    await screen.getByRole('button', { name: 'Shrink to fit' }).click();
+    await screen.getByRole('textbox', { name: 'Label text' }).fill('A long line that has to shrink');
+
+    await screen.getByRole('button', { name: 'Larger (A+)' }).click();
+
+    await expect.element(screen.getByText(/^26 pt \(fitted/)).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: 'Shrink to fit' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('keeps Print disabled once a job is accepted, before the next poll', async () => {
+    const screen = await renderApp({ pollMs: 60_000 });
+    await screen.getByRole('textbox', { name: 'Label text' }).fill('Test');
+    const print = screen.getByRole('button', { name: 'Print', exact: true });
+    await expect.element(print).toBeEnabled();
+
+    await print.click();
+
+    await expect.poll(receivedJobs).toHaveLength(1);
+    await expect.element(screen.getByRole('button', { name: 'Print', exact: true })).toBeDisabled();
+  });
+
+  it('returns focus to the gear when Settings closes', async () => {
+    const screen = await renderApp();
+    await screen.getByRole('button', { name: 'Settings' }).click();
+    await screen.getByRole('button', { name: 'Close settings' }).click();
+
+    await expect.element(screen.getByRole('button', { name: 'Settings' })).toHaveFocus();
   });
 });

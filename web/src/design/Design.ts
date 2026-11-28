@@ -1,8 +1,13 @@
 import type { FontFamily } from './FontFamily.ts';
 
-export type FitMode = 'none' | 'fit' | 'shrink-to-fit';
-export type HorizontalAlign = 'left' | 'center' | 'right' | 'center-block';
-export type VerticalAlign = 'top' | 'middle' | 'bottom';
+export const FIT_MODES = ['none', 'fit', 'shrink-to-fit'] as const;
+export const HORIZONTAL_ALIGNS = ['left', 'center', 'right', 'center-block'] as const;
+export const VERTICAL_ALIGNS = ['top', 'middle', 'bottom'] as const;
+export const TAPE_LENGTH_MODES = ['auto', 'fixed'] as const;
+
+export type FitMode = (typeof FIT_MODES)[number];
+export type HorizontalAlign = (typeof HORIZONTAL_ALIGNS)[number];
+export type VerticalAlign = (typeof VERTICAL_ALIGNS)[number];
 
 /** The editable text block and its formatting, without its Media. */
 export interface Design {
@@ -18,5 +23,5 @@ export interface Design {
   readonly horizontalAlign: HorizontalAlign;
   readonly verticalAlign: VerticalAlign;
   /** Tape only, but kept across Media switches. `fixedCm` is kept while `mode` is `auto`. */
-  readonly tapeLength: { readonly mode: 'auto' | 'fixed'; readonly fixedCm: number };
+  readonly tapeLength: { readonly mode: (typeof TAPE_LENGTH_MODES)[number]; readonly fixedCm: number };
 }

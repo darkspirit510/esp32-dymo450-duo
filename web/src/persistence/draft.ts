@@ -1,4 +1,4 @@
-import type { Design } from '../design/Design.ts';
+import { FIT_MODES, HORIZONTAL_ALIGNS, TAPE_LENGTH_MODES, VERTICAL_ALIGNS, type Design } from '../design/Design.ts';
 import { FONT_FAMILIES } from '../design/FontFamily.ts';
 import { FONT_SIZES_PT } from '../design/fontSizes.ts';
 import { NEW_DESIGN } from '../design/newDesign.ts';
@@ -37,11 +37,11 @@ export function parseDraft(json: string | null): Design {
     italic: typeof stored['italic'] === 'boolean' ? stored['italic'] : NEW_DESIGN.italic,
     underline: typeof stored['underline'] === 'boolean' ? stored['underline'] : NEW_DESIGN.underline,
     sizePt: oneOf(stored['sizePt'], FONT_SIZES_PT, NEW_DESIGN.sizePt),
-    fit: oneOf(stored['fit'], ['none', 'fit', 'shrink-to-fit'] as const, NEW_DESIGN.fit),
-    horizontalAlign: oneOf(stored['horizontalAlign'], ['left', 'center', 'right', 'center-block'] as const, NEW_DESIGN.horizontalAlign),
-    verticalAlign: oneOf(stored['verticalAlign'], ['top', 'middle', 'bottom'] as const, NEW_DESIGN.verticalAlign),
+    fit: oneOf(stored['fit'], FIT_MODES, NEW_DESIGN.fit),
+    horizontalAlign: oneOf(stored['horizontalAlign'], HORIZONTAL_ALIGNS, NEW_DESIGN.horizontalAlign),
+    verticalAlign: oneOf(stored['verticalAlign'], VERTICAL_ALIGNS, NEW_DESIGN.verticalAlign),
     tapeLength: {
-      mode: oneOf(tapeLength['mode'], ['auto', 'fixed'] as const, NEW_DESIGN.tapeLength.mode),
+      mode: oneOf(tapeLength['mode'], TAPE_LENGTH_MODES, NEW_DESIGN.tapeLength.mode),
       fixedCm:
         typeof fixedCm === 'number' && fixedCm >= TAPE_MIN_MM / 10 && fixedCm <= TAPE_MAX_MM / 10
           ? fixedCm

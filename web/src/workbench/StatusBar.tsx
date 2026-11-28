@@ -1,6 +1,7 @@
 import { TAPE_MAX_MM, TAPE_MIN_MM } from '../design/FitModel.ts';
 import { useI18n } from '../i18n/I18nContext.ts';
 import { TAPE_TYPES } from '../media/catalogue.ts';
+import { CommitField } from './CommitField.tsx';
 import { localName, mediaTitle } from './mediaText.ts';
 import type { WorkbenchState } from './WorkbenchState.ts';
 
@@ -19,16 +20,13 @@ export function StatusBar({ state }: StatusBarProps) {
   const lengthCm = state.layout.value.length / 10;
   const shownLength = t.number(lengthCm, 2);
 
-  const setFixedLength = (input: HTMLInputElement) => {
-    const typed = Number(input.value.trim().replace(',', '.'));
-    if (input.value.trim() === '' || !Number.isFinite(typed)) {
-      input.value = shownLength;
+  const setFixedLength = (text: string) => {
+    const typed = Number(text.trim().replace(',', '.'));
+    if (text.trim() === '' || !Number.isFinite(typed)) {
       return;
     }
     const fixedCm = Math.round(Math.min(TAPE_MAX_MM / 10, Math.max(TAPE_MIN_MM / 10, typed)) * 100) / 100;
     state.edit({ tapeLength: { mode: 'fixed', fixedCm } });
-    // The value may not change (4 → 4), so the field is reset by hand.
-    input.value = t.number(fixedCm, 2);
   };
 
   return (
@@ -79,14 +77,14 @@ export function StatusBar({ state }: StatusBarProps) {
                 {t.t('statusbar.lengthFixed')}
               </button>
             </span>
-            <input
+            <CommitField
               type="text"
               inputMode="decimal"
               class="length"
-              aria-label={t.t('statusbar.lengthCm')}
+              label={t.t('statusbar.lengthCm')}
               readOnly={design.tapeLength.mode === 'auto'}
               value={shownLength}
-              onChange={(event) => setFixedLength(event.currentTarget)}
+              onCommit={setFixedLength}
             />
             <span class="hint">cm</span>
           </span>

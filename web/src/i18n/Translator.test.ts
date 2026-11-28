@@ -39,6 +39,8 @@ describe('Translator', () => {
     expect(english.code('no-cassette')).toBe('No tape cassette');
     expect(new Translator('de', de).code('busy')).toBe('Drucker beschäftigt');
     expect(english.code('some-new-code')).toBe('Something went wrong');
+    // UI keys are not API codes.
+    expect(english.code('footer.print')).toBe('Something went wrong');
   });
 });
 

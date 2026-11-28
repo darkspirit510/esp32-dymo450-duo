@@ -1,15 +1,17 @@
 import { useI18n } from '../i18n/I18nContext.ts';
 import { Icon } from './Icon.tsx';
+import type { WorkbenchState } from './WorkbenchState.ts';
 
 interface TopBarProps {
-  /** Shows the dot on the gear. */
-  updateAvailable: boolean;
+  state: WorkbenchState;
   onOpenSettings: () => void;
 }
 
 /** App name on the left, the settings gear on the far right. */
-export function TopBar({ updateAvailable, onOpenSettings }: TopBarProps) {
+export function TopBar({ state, onOpenSettings }: TopBarProps) {
   const t = useI18n();
+  // The dot on the gear.
+  const updateAvailable = state.updateAvailable.value;
   return (
     <header class="top-bar">
       <h1 class="brand">

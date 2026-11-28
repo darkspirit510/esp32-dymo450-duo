@@ -17,10 +17,9 @@ interface WorkbenchProps {
  * In portrait and narrow windows the sidebar becomes a strip under the top bar (CSS).
  */
 export function Workbench({ state, showRulers, onOpenSettings }: WorkbenchProps) {
-  const poll = state.poll.value;
   return (
     <div class="workbench">
-      <TopBar updateAvailable={poll.kind === 'ok' && poll.status.update.available} onOpenSettings={onOpenSettings} />
+      <TopBar state={state} onOpenSettings={onOpenSettings} />
       <MediaPicker state={state} />
       <main class="main">
         <Toolbar state={state} />

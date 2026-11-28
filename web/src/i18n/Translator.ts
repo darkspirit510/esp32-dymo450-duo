@@ -41,9 +41,12 @@ export class Translator {
     }).format(value);
   }
 
-  /** An API code (`no-cassette`, `busy`, …) in words. A code this build doesn't know is never shown raw. */
+  /**
+   * An API code (`no-cassette`, `busy`, …) in words. A code this build doesn't know is never shown raw.
+   * API codes are kebab-case keys without a dot; UI keys (`footer.print`) never match.
+   */
   code(code: string): string {
-    if (Object.hasOwn(this.messages, code) && typeof this.messages[code as MessageKey] === 'string') {
+    if (!code.includes('.') && Object.hasOwn(this.messages, code) && typeof this.messages[code as MessageKey] === 'string') {
       return this.t(code as MessageKey);
     }
     return this.t('unknown-error');

@@ -23,6 +23,8 @@ export function SettingsPanel({ version, language, onLanguage, showRulers, onSho
   const t = useI18n();
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => {
+    // Focus goes back to what opened the panel (the gear) when it closes.
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     close.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -30,7 +32,10 @@ export function SettingsPanel({ version, language, onLanguage, showRulers, onSho
       }
     };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      opener?.focus();
+    };
   }, [onClose]);
 
   return (

@@ -9,11 +9,16 @@ import type { Status } from './Status.ts';
 export class DeviceApi {
   constructor(
     private readonly fetch: typeof globalThis.fetch,
+    /** A status poll that takes longer counts as failed, so a hung connection reads as offline. */
+    private readonly statusTimeoutMs = 3000,
   ) {}
 
   /** Polls one printer; `now` is the browser clock in epoch ms, the device's time fallback. */
   async status(printer: PrinterKind, now: number): Promise<Status> {
-    return (await this.call(`/api/status?printer=${printer}&now=${now}`, { method: 'GET' })) as Status;
+    return (await this.call(`/api/status?printer=${printer}&now=${now}`, {
+      method: 'GET',
+      signal: AbortSignal.timeout(this.statusTimeoutMs),
+    })) as Status;
   }
 
   /** Starts a Print job from `printQuery` and the packed rows; resolves to the job id. */
