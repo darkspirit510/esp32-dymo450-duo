@@ -90,7 +90,28 @@ void test_smoke_a_refused_large_upload_still_gets_its_409() {
     TEST_ASSERT_EQUAL_STRING(R"({"error":"busy"})", response.body.c_str());
 }
 
+void test_smoke_the_hostname_is_set_over_http() {
+    ServedRig served;
+    const std::string json = R"({"hostname":"shelf-printer"})";
+
+    const auto response = served.client.exchange("PUT", "/api/device/hostname", {json.begin(), json.end()});
+
+    TEST_ASSERT_EQUAL_INT(200, response.status);
+    assertContains(R"("hostname":"shelf-printer")", served.client.exchange("GET", "/api/device").body);
+}
+
+void test_smoke_forget_wifi_answers_202_over_http() {
+    ServedRig served;
+
+    const auto response = served.client.exchange("POST", "/api/device/forget-wifi");
+
+    TEST_ASSERT_EQUAL_INT(202, response.status);
+    TEST_ASSERT_EQUAL_INT(1, served.rig.wifiReset.requests);
+}
+
 void runHttpServerTests() {
+    RUN_TEST(test_smoke_the_hostname_is_set_over_http);
+    RUN_TEST(test_smoke_forget_wifi_answers_202_over_http);
     RUN_TEST(test_smoke_a_print_is_accepted_over_http);
     RUN_TEST(test_smoke_status_answers_json_over_http);
     RUN_TEST(test_smoke_a_second_print_while_busy_is_409);

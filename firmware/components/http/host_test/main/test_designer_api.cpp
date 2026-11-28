@@ -27,6 +27,11 @@ http::ApiResponse printTape(ApiRig& rig) {
     return rig.api.print(kTapeQuery, kTapeRows.size(), body);
 }
 
+http::ApiResponse putHostname(ApiRig& rig, const std::string& json) {
+    BytesBody body(std::vector<uint8_t>(json.begin(), json.end()));
+    return rig.api.putHostname(json.size(), body);
+}
+
 }  // namespace
 
 void test_a_print_is_accepted_with_its_job_id_and_sent_to_the_printer() {
@@ -175,7 +180,77 @@ void test_device_reports_the_network_and_the_last_printed_media() {
     TEST_ASSERT_EQUAL_STRING("tape-12", rig.store.stored.tape->media.c_str());
 }
 
+void test_a_valid_hostname_is_saved_announced_and_reported() {
+    ApiRig rig;
+
+    assertResponse(200, "{}", putHostname(rig, R"({ "hostname": "shelf-printer" })"));
+
+    TEST_ASSERT_EQUAL_STRING("shelf-printer", rig.hostnameStore.stored->c_str());
+    TEST_ASSERT_EQUAL_size_t(1, rig.announcer.announced.size());
+    assertContains(R"("hostname":"shelf-printer")", rig.api.device().body);
+}
+
+void test_the_hostname_may_come_json_escaped() {
+    ApiRig rig;
+
+    assertResponse(200, "{}", putHostname(rig, R"({"hostname":"dymo-2"})"));
+
+    TEST_ASSERT_EQUAL_STRING("dymo-2", rig.hostname.current().c_str());
+}
+
+void test_a_hostname_that_is_no_dns_label_is_invalid_hostname() {
+    ApiRig rig;
+
+    assertResponse(400, R"({"error":"invalid-hostname"})", putHostname(rig, R"({"hostname":"Shelf Printer"})"));
+    assertResponse(400, R"({"error":"invalid-hostname"})", putHostname(rig, R"({"hostname":"-dymo"})"));
+    assertResponse(400, R"({"error":"invalid-hostname"})", putHostname(rig, R"({"hostname":""})"));
+
+    TEST_ASSERT_EQUAL_INT(0, rig.hostnameStore.saves);
+    TEST_ASSERT_EQUAL_STRING("dymo", rig.hostname.current().c_str());
+}
+
+void test_a_hostname_body_that_is_not_the_expected_json_is_a_bad_request() {
+    ApiRig rig;
+
+    assertResponse(400, R"({"error":"bad-request"})", putHostname(rig, "hostname=dymo"));
+    assertResponse(400, R"({"error":"bad-request"})", putHostname(rig, R"({"hostname":"dymo")"));
+    assertResponse(400, R"({"error":"bad-request"})", putHostname(rig, R"({"name":"dymo"})"));
+    assertResponse(400, R"({"error":"bad-request"})", putHostname(rig, R"({"hostname":7})"));
+    assertResponse(400, R"({"error":"bad-request"})", putHostname(rig, "{\"hostname\":\"" + std::string(600, 'a') + "\"}"));
+
+    TEST_ASSERT_EQUAL_INT(0, rig.hostnameStore.saves);
+}
+
+void test_forget_wifi_is_accepted_and_asks_for_the_wi_fi_reset() {
+    ApiRig rig;
+    putHostname(rig, R"({"hostname":"shelf-printer"})");
+
+    assertResponse(202, "{}", rig.api.forgetWifi());
+
+    TEST_ASSERT_EQUAL_INT(1, rig.wifiReset.requests);
+    // Forget Wi-Fi only clears the credentials; the hostname stays.
+    TEST_ASSERT_EQUAL_STRING("shelf-printer", rig.hostname.current().c_str());
+}
+
+void test_hostname_edits_and_forget_wifi_are_locked_while_busy() {
+    ApiRig rig;
+    rig.fake.removeCassette();
+    printTape(rig);
+
+    assertResponse(409, R"({"error":"busy"})", putHostname(rig, R"({"hostname":"shelf-printer"})"));
+    assertResponse(409, R"({"error":"busy"})", rig.api.forgetWifi());
+
+    TEST_ASSERT_EQUAL_INT(0, rig.hostnameStore.saves);
+    TEST_ASSERT_EQUAL_INT(0, rig.wifiReset.requests);
+}
+
 void runDesignerApiTests() {
+    RUN_TEST(test_a_valid_hostname_is_saved_announced_and_reported);
+    RUN_TEST(test_the_hostname_may_come_json_escaped);
+    RUN_TEST(test_a_hostname_that_is_no_dns_label_is_invalid_hostname);
+    RUN_TEST(test_a_hostname_body_that_is_not_the_expected_json_is_a_bad_request);
+    RUN_TEST(test_forget_wifi_is_accepted_and_asks_for_the_wi_fi_reset);
+    RUN_TEST(test_hostname_edits_and_forget_wifi_are_locked_while_busy);
     RUN_TEST(test_a_print_is_accepted_with_its_job_id_and_sent_to_the_printer);
     RUN_TEST(test_a_refused_query_answers_its_code_without_reading_the_body);
     RUN_TEST(test_a_print_while_a_job_runs_is_busy_and_the_body_is_not_read);

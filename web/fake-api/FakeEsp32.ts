@@ -108,7 +108,7 @@ export class FakeEsp32 {
       case 'PUT /api/device/ntp-server':
         return this.putNtpServer(request);
       case 'POST /api/device/forget-wifi':
-        return this.isBusy() ? error('busy') : json(202, {});
+        return this.forgetWifi();
       case 'GET /api/calibration':
         return json(200, Object.fromEntries(this.calibration));
       case 'POST /api/ota/upload':
@@ -291,11 +291,24 @@ export class FakeEsp32 {
       return error('busy');
     }
     const hostname = body?.hostname;
-    if (typeof hostname !== 'string' || !/^(?!-)[a-z0-9-]{1,63}(?<!-)$/.test(hostname)) {
+    if (typeof hostname !== 'string') {
+      return error('bad-request');
+    }
+    if (!/^(?!-)[a-z0-9-]{1,63}(?<!-)$/.test(hostname)) {
       return error('invalid-hostname');
     }
     this.hostname = hostname;
     return json(200, {});
+  }
+
+  /** The device leaves the network for Setup mode; the fake answers again once scripted back to a scenario. */
+  private forgetWifi(): Response {
+    if (this.isBusy()) {
+      return error('busy');
+    }
+    this.log('info', 'api', 'Forget Wi-Fi: back to Setup mode');
+    this.scenario = 'offline';
+    return json(202, {});
   }
 
   private async putNtpServer(request: Request): Promise<Response> {

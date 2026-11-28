@@ -115,13 +115,11 @@ void test_the_stored_value_is_loaded_at_start() {
     assertPrinter(Printer::Label, recorder.current().latest);
 }
 
-extern "C" void app_main(void) {
-    UNITY_BEGIN();
+void runLastMediaRecorderTests() {
     RUN_TEST(test_nothing_is_recorded_before_the_first_print);
     RUN_TEST(test_a_done_tape_job_records_its_media_and_tape_type_and_is_latest);
     RUN_TEST(test_a_label_job_keeps_the_tape_entry_and_becomes_latest);
     RUN_TEST(test_a_cancelled_or_failed_job_after_one_copy_counts);
     RUN_TEST(test_a_job_that_never_sent_a_copy_records_nothing);
     RUN_TEST(test_the_stored_value_is_loaded_at_start);
-    std::exit(UNITY_END());
 }

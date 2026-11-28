@@ -32,9 +32,10 @@ export function App({ version, fetch, settings, languages, pollMs = POLL_MS, pri
   const [language, setLanguage] = useState<LanguageCode>(() => settings.language() ?? pickLanguage(languages));
   const [showRulers, setShowRulers] = useState(() => settings.showRulers());
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const api = useMemo(() => new DeviceApi(fetch), [fetch]);
   const state = useMemo(
-    () => new WorkbenchState(new DeviceApi(fetch), settings, new CanvasTextMeasure(), printedMs),
-    [fetch, settings, printedMs],
+    () => new WorkbenchState(api, settings, new CanvasTextMeasure(), printedMs),
+    [api, settings, printedMs],
   );
   const translator = useMemo(() => new Translator(language, messagesOf(language)), [language]);
 
@@ -66,6 +67,8 @@ export function App({ version, fetch, settings, languages, pollMs = POLL_MS, pri
           }}
           onClose={closeSettings}
           fetch={fetch}
+          api={api}
+          busy={state.connection.value === 'printer.busy'}
         />
       )}
     </I18nContext.Provider>

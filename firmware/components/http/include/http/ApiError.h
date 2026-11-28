@@ -9,6 +9,7 @@ enum class ApiError {
     TooLarge,
     Busy,
     PrinterDisconnected,
+    InvalidHostname,
 };
 
 }  // namespace http

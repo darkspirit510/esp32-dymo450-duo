@@ -42,6 +42,20 @@ export class DeviceApi {
     await this.call('/api/print/cancel', { method: 'POST' });
   }
 
+  /** Saves the hostname; the device announces `<hostname>.local` from then on. */
+  async setHostname(hostname: string): Promise<void> {
+    await this.call('/api/device/hostname', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hostname }),
+    });
+  }
+
+  /** The device clears its Wi-Fi credentials and reboots into Setup mode. */
+  async forgetWifi(): Promise<void> {
+    await this.call('/api/device/forget-wifi', { method: 'POST' });
+  }
+
   private async call(path: string, init: RequestInit): Promise<unknown> {
     const response = await this.fetch(path, init);
     let body: unknown = null;

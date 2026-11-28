@@ -1,5 +1,7 @@
 # FakePrinter and ManualClock are shared with the printer component's host test.
 set(printer_test_dir "${CMAKE_CURRENT_LIST_DIR}/../../../printer/host_test/main")
+# MemoryHostnameStore and RecordingHostnameListener come from the settings component's host test.
+set(settings_test_dir "${CMAKE_CURRENT_LIST_DIR}/../../../settings/host_test/main")
 
 idf_component_register(
     SRCS "test_main.cpp"
@@ -10,7 +12,7 @@ idf_component_register(
          "test_contract_fixture.cpp"
          "test_http_server.cpp"
          "${printer_test_dir}/FakePrinter.cpp"
-    INCLUDE_DIRS "." "${printer_test_dir}"
+    INCLUDE_DIRS "." "${printer_test_dir}" "${settings_test_dir}"
     REQUIRES assets http printer settings unity freertos
 )
 # The contract fixture the web suite writes; read at run time from the source tree.

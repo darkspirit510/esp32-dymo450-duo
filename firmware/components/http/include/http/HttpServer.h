@@ -28,7 +28,11 @@ private:
     static esp_err_t handleCancel(httpd_req_t* request);
     static esp_err_t handleStatus(httpd_req_t* request);
     static esp_err_t handleDevice(httpd_req_t* request);
+    static esp_err_t handleHostname(httpd_req_t* request);
+    static esp_err_t handleForgetWifi(httpd_req_t* request);
     static esp_err_t send(httpd_req_t* request, const ApiResponse& response);
+    /// Sends the reply to a request with a body; closes the connection if much of the body was left unread.
+    static esp_err_t sendAfterBody(httpd_req_t* request, const ApiResponse& response, size_t bytesRead);
 
     const assets::AssetResponder& assets_;
     DesignerApi& api_;

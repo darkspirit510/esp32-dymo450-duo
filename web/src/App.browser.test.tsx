@@ -228,6 +228,80 @@ describe('Settings panel', () => {
   });
 });
 
+describe('Settings: Device', () => {
+  async function openDevice() {
+    const screen = await renderApp();
+    await screen.getByRole('button', { name: 'Settings' }).click();
+    const device = screen.getByRole('region', { name: 'Device' });
+    await expect.element(device.getByRole('textbox', { name: 'Hostname' })).toHaveValue('dymo');
+    return { screen, device };
+  }
+
+  it('shows the hostname, IP, Wi-Fi with its signal and the MAC', async () => {
+    const { device } = await openDevice();
+
+    await expect.element(device.getByText('192.0.2.10')).toBeVisible();
+    await expect.element(device.getByText('ExampleWifi')).toBeVisible();
+    await expect.element(device.getByText('−58 dBm')).toBeVisible();
+    await expect.element(device.getByLabelText('Signal 4 of 4')).toBeVisible();
+    await expect.element(device.getByText('00:00:5e:00:53:01')).toBeVisible();
+  });
+
+  it('saves a new hostname and links to it', async () => {
+    const { device } = await openDevice();
+
+    await device.getByRole('textbox', { name: 'Hostname' }).fill('shelf-printer');
+    await device.getByRole('button', { name: 'Save' }).click();
+
+    await expect.element(device.getByRole('link', { name: 'http://shelf-printer.local' })).toHaveAttribute('href', 'http://shelf-printer.local/');
+    const info = (await (await harness.fake.handle(new Request('http://fake/api/device'))).json()) as { hostname: string };
+    expect(info.hostname).toBe('shelf-printer');
+  });
+
+  it('says why a hostname is refused', async () => {
+    const { device } = await openDevice();
+
+    await device.getByRole('textbox', { name: 'Hostname' }).fill('Shelf Printer');
+    await device.getByRole('button', { name: 'Save' }).click();
+
+    await expect.element(device.getByText('Not a valid hostname')).toBeVisible();
+  });
+
+  it('forgets the Wi-Fi only after the confirmation', async () => {
+    const { screen, device } = await openDevice();
+
+    await device.getByRole('button', { name: 'Forget Wi-Fi' }).click();
+    const confirm = screen.getByRole('alertdialog');
+    await expect.element(confirm.getByText('The device will leave the network and open DYMO-Setup-5301.')).toBeVisible();
+    await confirm.getByRole('button', { name: 'Cancel' }).click();
+    await expect.element(screen.getByRole('alertdialog')).not.toBeInTheDocument();
+    expect((await harness.fake.handle(new Request('http://fake/api/device'))).status).toBe(200);
+
+    await device.getByRole('button', { name: 'Forget Wi-Fi' }).click();
+    await screen.getByRole('alertdialog').getByRole('button', { name: 'Forget Wi-Fi' }).click();
+
+    await expect.element(device.getByText('The device is leaving the network. Join DYMO-Setup-5301 to set up Wi-Fi again.')).toBeVisible();
+    await expect(harness.fake.handle(new Request('http://fake/api/device'))).rejects.toThrow(TypeError);
+  });
+
+  it('locks the hostname and Forget Wi-Fi while printing', async () => {
+    script('busy');
+    const { device } = await openDevice();
+
+    await expect.element(device.getByText('Wait until printing finishes')).toBeVisible();
+    await expect.element(device.getByRole('textbox', { name: 'Hostname' })).toBeDisabled();
+    await expect.element(device.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await expect.element(device.getByRole('button', { name: 'Forget Wi-Fi' })).toBeDisabled();
+  });
+
+  it('says so when the device does not answer', async () => {
+    const screen = await renderApp({ fetch: fakeFetch((request) => (new URL(request.url).pathname === '/api/device' ? new Response(null, { status: 500 }) : undefined)) });
+    await screen.getByRole('button', { name: 'Settings' }).click();
+
+    await expect.element(screen.getByRole('region', { name: 'Device' }).getByText('The device is not reachable.')).toBeVisible();
+  });
+});
+
 describe('Languages', () => {
   it('takes the language from navigator.languages, with F/K/U and German numbers', async () => {
     const screen = await renderApp({ languages: ['de-DE', 'en'] });

@@ -10,5 +10,5 @@ public:
         return info;
     }
 
-    http::NetworkInfo info{"dymo", "192.0.2.10", "ExampleWifi", -58, "00:00:5e:00:53:01"};
+    http::NetworkInfo info{"192.0.2.10", "ExampleWifi", -58, "00:00:5e:00:53:01"};
 };
