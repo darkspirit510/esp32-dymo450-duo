@@ -22,6 +22,11 @@ export class DeviceApi {
     })) as Status;
   }
 
+  /** Device info and Device settings, Last printed Media among them. */
+  async device(): Promise<DeviceInfo> {
+    return (await this.call('/api/device', { method: 'GET', signal: AbortSignal.timeout(this.statusTimeoutMs) })) as DeviceInfo;
+  }
+
   /** Starts a Print job from `printQuery` and the packed rows; resolves to the job id. */
   async print(query: string, rows: Uint8Array): Promise<string> {
     const reply = (await this.call(`/api/print?${query}`, {
@@ -32,9 +37,9 @@ export class DeviceApi {
     return reply.id;
   }
 
-  /** Device info and Device settings, as the Settings panel shows them. */
-  async device(): Promise<DeviceInfo> {
-    return (await this.call('/api/device', { method: 'GET' })) as DeviceInfo;
+  /** Cancels the waiting or running job: a waiting one is discarded, a running one stops after the copy in flight. */
+  async cancel(): Promise<void> {
+    await this.call('/api/print/cancel', { method: 'POST' });
   }
 
   /** Saves the hostname; the device announces `<hostname>.local` from then on. */

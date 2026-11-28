@@ -96,14 +96,25 @@ export const en = {
   'printer.disconnected': 'Printer disconnected',
   'printer.busy': 'Printer busy',
 
+  'waiting.title': 'Insert tape',
+  'waiting.text': 'Please insert tape. Once inserted, print will start. Otherwise, press Cancel.',
+  'print.cancel': 'Cancel',
+
   'footer.summary': { one: '{count} label will be printed.', other: '{count} labels will be printed.' },
   'footer.empty': 'Nothing to print: type some text',
   'footer.copies': 'Copies',
   'footer.fewer': 'Fewer copies',
   'footer.more': 'More copies',
   'footer.print': 'Print',
+  'footer.printing': 'Printing {current} of {copies}',
+  'footer.printed': '✓ Printed',
   'footer.sending': 'Sending…',
   'footer.printFailed': 'Print not started: {reason}',
+
+  'banner.cancelled': 'Cancelled: {sent} of {count} printed',
+  'banner.notPrinted': { one: '{missing} of {count} label not printed', other: '{missing} of {count} labels not printed' },
+  'banner.retry': 'Retry',
+  'banner.dismiss': 'Dismiss',
 
   'unknown-error': 'Something went wrong',
   'busy': 'Printer busy',

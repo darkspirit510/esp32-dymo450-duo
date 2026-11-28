@@ -10,6 +10,8 @@ const HEAD_DOTS: Record<PrinterKind, number> = { label: 672, tape: 128 };
 const MAX_OFFSET_DOTS = { tape: 21, paper: 35 } as const;
 const BOOT_ID = 'f4ke';
 const HISTORY_LENGTH = 20;
+const MAX_UINT32 = 4_294_967_295;
+const COMMON_PRINT_PARAMS = ['printer', 'bytesPerRow', 'rows', 'copies', 'media'];
 
 type MutableJob = { -readonly [K in keyof Job]: Job[K] } & {
   tapeType: number;
@@ -92,7 +94,7 @@ export class FakeEsp32 {
     }
     switch (route) {
       case 'POST /api/print':
-        return this.print(url.searchParams, request);
+        return this.print(url, request);
       case 'POST /api/print/cancel':
         return this.cancel();
       case 'GET /api/print/last.bin':
@@ -144,32 +146,37 @@ export class FakeEsp32 {
     return json(404, { error: 'not-found' });
   }
 
-  private async print(params: URLSearchParams, request: Request): Promise<Response> {
+  /** Checks in the firmware's order (spec §12): geometry, size, then the other parameters; then busy, disconnected. */
+  private async print(url: URL, request: Request): Promise<Response> {
     const body = new Uint8Array(await request.arrayBuffer());
-    const printer = params.get('printer');
-    const bytesPerRow = positiveInt(params.get('bytesPerRow'));
-    const rows = positiveInt(params.get('rows'));
-    const copies = positiveInt(params.get('copies'));
-    const media = params.get('media') ?? '';
-    if (
-      (printer !== 'tape' && printer !== 'label') ||
-      bytesPerRow === null ||
-      rows === null ||
-      copies === null ||
-      copies > 99 ||
-      !media.startsWith(printer === 'tape' ? 'tape-' : 'paper-')
-    ) {
+    const params = strictParams(url.search);
+    if (params === null) {
       return error('bad-request');
     }
-    const tapeType = positiveInt(params.get('tapeType'), true);
-    if (printer === 'tape' ? tapeType === null || tapeType > 12 : positiveInt(params.get('pageLength')) === null) {
+    // The geometry check needs these three; without them there is nothing to check against.
+    const printer = params.get('printer');
+    const bytesPerRow = digits(params.get('bytesPerRow'), 0, MAX_UINT32);
+    const rows = digits(params.get('rows'), 0, MAX_UINT32);
+    if ((printer !== 'tape' && printer !== 'label') || bytesPerRow === null || rows === null) {
       return error('bad-request');
+    }
+    if (bytesPerRow === 0 || rows === 0 || bytesPerRow * 8 > HEAD_DOTS[printer] || bytesPerRow * rows !== body.length) {
+      return error('bad-geometry');
     }
     if (body.length > MAX_BODY_BYTES) {
       return error('too-large');
     }
-    if (bytesPerRow * rows !== body.length || bytesPerRow * 8 > HEAD_DOTS[printer]) {
-      return error('bad-geometry');
+    const own = printer === 'tape' ? 'tapeType' : 'pageLength';
+    const copies = digits(params.get('copies'), 1, 99);
+    const media = params.get('media') ?? '';
+    const known = [...params.keys()].every((name) => name === own || COMMON_PRINT_PARAMS.includes(name));
+    if (copies === null || !isSlugOf(media, printer) || !known) {
+      return error('bad-request');
+    }
+    const tapeType = printer === 'tape' ? digits(params.get('tapeType'), 0, 255) : 0;
+    const pageLength = printer === 'label' ? digits(params.get('pageLength'), 1, 65535) : 1;
+    if (tapeType === null || pageLength === null) {
+      return error('bad-request');
     }
     if (this.isBusy()) {
       return error('busy');
@@ -231,12 +238,17 @@ export class FakeEsp32 {
   }
 
   private status(params: URLSearchParams): Response {
-    const asked = params.get('printer') ?? 'tape';
+    // Only `printer` and `now` are read; anything else in the query is ignored.
+    const asked = params.get('printer');
     if (asked !== 'tape' && asked !== 'label') {
       return error('bad-request');
     }
-    const now = Number(params.get('now'));
-    if (Number.isFinite(now) && now > 0) {
+    const rawNow = params.get('now');
+    const now = rawNow === null ? null : digits(rawNow, 0, Number.MAX_SAFE_INTEGER);
+    if (rawNow !== null && now === null) {
+      return error('bad-request');
+    }
+    if (now !== null && now > 0) {
       this.timeOffset = now - this.uptime();
     }
     // While a job waits or runs, the poller stays on the job's printer.
@@ -368,6 +380,14 @@ export class FakeEsp32 {
       return;
     }
     const now = this.now();
+    if (this.scenario === 'disconnected') {
+      // Unplugged mid-job: the copies already sent count, the one in flight does not.
+      if (job.startedAt !== null) {
+        job.copiesSent = Math.min(job.stopAfter ?? job.copies, Math.floor((now - job.startedAt) / this.copyMs));
+      }
+      this.finish(job, 'failed', 'printer-disconnected');
+      return;
+    }
     if (job.startedAt === null) {
       if (job.printer === 'tape' && this.scenario === 'no-cassette') {
         return;
@@ -465,11 +485,37 @@ async function readJson(request: Request): Promise<unknown> {
   }
 }
 
-/** A whole number ≥ 1 (≥ 0 with `zeroAllowed`), or `null`. */
-function positiveInt(value: string | null, zeroAllowed = false): number | null {
-  if (value === null || !/^\d+$/.test(value)) {
+/**
+ * The query read as strictly as the firmware's QueryParams: every pair has a name and `=`, no name twice,
+ * no empty pair. Values are not percent-decoded, so an encoded value fails its own check.
+ */
+function strictParams(search: string): Map<string, string> | null {
+  const params = new Map<string, string>();
+  const query = search.startsWith('?') ? search.slice(1) : search;
+  if (query === '') {
+    return params;
+  }
+  for (const pair of query.split('&')) {
+    const eq = pair.indexOf('=');
+    if (eq <= 0 || params.has(pair.slice(0, eq))) {
+      return null;
+    }
+    params.set(pair.slice(0, eq), pair.slice(eq + 1));
+  }
+  return params;
+}
+
+/** Plain decimal digits within `min`–`max` (no sign, spaces or hex), or `null`. */
+function digits(value: string | null | undefined, min: number, max: number): number | null {
+  if (value === null || value === undefined || !/^\d{1,19}$/.test(value)) {
     return null;
   }
   const number = Number(value);
-  return number >= (zeroAllowed ? 0 : 1) ? number : null;
+  return number >= min && number <= max ? number : null;
+}
+
+/** A Media slug of `printer`: `tape-…` or `paper-…`, then `a–z 0–9 -`, at most 32 characters. */
+function isSlugOf(media: string, printer: PrinterKind): boolean {
+  const prefix = printer === 'tape' ? 'tape-' : 'paper-';
+  return media.length > prefix.length && media.length <= 32 && media.startsWith(prefix) && /^[a-z0-9-]+$/.test(media);
 }

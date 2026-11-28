@@ -12,6 +12,8 @@ import { WorkbenchState } from './workbench/WorkbenchState.ts';
 
 /** About every 1 s, as the API expects. */
 const POLL_MS = 1000;
+/** ✓ Printed shows for about 1.5 s. */
+const PRINTED_MS = 1500;
 
 interface AppProps {
   version: string;
@@ -21,18 +23,27 @@ interface AppProps {
   /** `navigator.languages`, used until a language is picked by hand. */
   languages: readonly string[];
   pollMs?: number;
+  /** How long ✓ Printed shows before copies reset to 1. */
+  printedMs?: number;
 }
 
 /** The designer. The bundled fonts must be loaded before it renders, so text is measured in them. */
-export function App({ version, fetch, settings, languages, pollMs = POLL_MS }: AppProps) {
+export function App({ version, fetch, settings, languages, pollMs = POLL_MS, printedMs = PRINTED_MS }: AppProps) {
   const [language, setLanguage] = useState<LanguageCode>(() => settings.language() ?? pickLanguage(languages));
   const [showRulers, setShowRulers] = useState(() => settings.showRulers());
   const [settingsOpen, setSettingsOpen] = useState(false);
   const api = useMemo(() => new DeviceApi(fetch), [fetch]);
-  const state = useMemo(() => new WorkbenchState(api, settings, new CanvasTextMeasure()), [api, settings]);
+  const state = useMemo(
+    () => new WorkbenchState(api, settings, new CanvasTextMeasure(), printedMs),
+    [api, settings, printedMs],
+  );
   const translator = useMemo(() => new Translator(language, messagesOf(language)), [language]);
 
   useEffect(() => state.startPolling(pollMs), [state, pollMs]);
+  useEffect(() => () => state.dispose(), [state]);
+  useEffect(() => {
+    void state.openOnLastPrintedMedia();
+  }, [state]);
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
