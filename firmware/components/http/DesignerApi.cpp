@@ -43,23 +43,14 @@ bool readAll(BodyReader& body, std::span<uint8_t> into) {
     return true;
 }
 
+/// Only `printer` and `now` are read; anything else in the query is ignored, however it is written.
 std::optional<printer::Printer> statusPrinter(std::string_view query) {
-    const auto params = QueryParams::parse(query);
-    if (!params) {
-        return std::nullopt;
-    }
+    const auto params = QueryParams::lenient(query);
     // `now` (browser epoch ms) feeds the Device clock in a later slice; it must already be well-formed.
-    if (params->text("now") && !params->number("now", 0, UINT64_MAX)) {
+    if (params.text("now") && !params.number("now", 0, UINT64_MAX)) {
         return std::nullopt;
     }
-    const auto name = params->text("printer");
-    if (name == "tape") {
-        return printer::Printer::Tape;
-    }
-    if (name == "label") {
-        return printer::Printer::Label;
-    }
-    return std::nullopt;
+    return ApiNames::printerFrom(params.text("printer"));
 }
 
 }  // namespace

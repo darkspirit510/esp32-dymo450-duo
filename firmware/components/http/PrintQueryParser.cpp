@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 
+#include "http/ApiNames.h"
 #include "http/QueryParams.h"
 #include "printer/DymoEncoder.h"
 
@@ -14,17 +15,6 @@ namespace {
 
 constexpr uint64_t kMaxCopies = 99;
 constexpr size_t kMaxSlugLength = 32;
-
-std::optional<printer::Printer> printerOf(const QueryParams& params) {
-    const auto name = params.text("printer");
-    if (name == "tape") {
-        return printer::Printer::Tape;
-    }
-    if (name == "label") {
-        return printer::Printer::Label;
-    }
-    return std::nullopt;
-}
 
 /// A Media slug of `printer`: `tape-…` or `paper-…`, then `a–z 0–9 -`. The ESP32 has no catalogue, so this
 /// is all it can check; it keeps junk out of NVS and the `last.bin` file name.
@@ -61,7 +51,7 @@ std::expected<printer::PrintRequest, ApiError> PrintQueryParser::parse(std::stri
     }
 
     // The geometry check needs these three; without them there is nothing to check against.
-    const auto printer = printerOf(*params);
+    const auto printer = ApiNames::printerFrom(params->text("printer"));
     const auto bytesPerRow = params->number("bytesPerRow");
     const auto rows = params->number("rows");
     if (!printer || !bytesPerRow || !rows) {

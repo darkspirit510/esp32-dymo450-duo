@@ -18,10 +18,16 @@ public:
 
     size_t read(std::span<uint8_t> into) override;
 
+    /// Body bytes taken so far.
+    size_t bytesRead() const;
+
 private:
-    static constexpr int kTimeoutRetries = 5;
+    /// httpd serves one request at a time, so a stalled upload holds every other page up: one retry of the
+    /// 5 s socket timeout, then give up.
+    static constexpr int kTimeoutRetries = 1;
 
     httpd_req_t* request_;
+    size_t bytesRead_ = 0;
 };
 
 }  // namespace http

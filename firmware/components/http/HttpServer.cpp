@@ -10,6 +10,11 @@ namespace http {
 namespace {
 
 constexpr const char* kTag = "http";
+/// Handlers run the job runner, JSON building and, via cancel, NVS writes; the 4 KB default is too tight.
+constexpr size_t kStackBytes = 8192;
+/// A refused print leaving more unread than this closes the connection: httpd would otherwise drain the whole
+/// body (up to the claimed Content-Length) on its only task before serving anyone else.
+constexpr size_t kMaxDrainBytes = 16 * 1024;
 
 const char* statusLine(int status) {
     switch (status) {
@@ -27,8 +32,10 @@ const char* statusLine(int status) {
             return "413 Content Too Large";
         case 503:
             return "503 Service Unavailable";
-        default:
+        case 404:
             return "404 Not Found";
+        default:
+            return "500 Internal Server Error";
     }
 }
 
@@ -70,6 +77,7 @@ HttpServer::HttpServer(
 esp_err_t HttpServer::start(uint16_t port) {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.server_port = port;
+    config.stack_size = kStackBytes;
     config.uri_match_fn = httpd_uri_match_wildcard;
     // Several open pages poll every second; drop the least recently used socket rather than refuse a new one.
     config.lru_purge_enable = true;
@@ -106,7 +114,14 @@ void HttpServer::stop() {
 esp_err_t HttpServer::handlePrint(httpd_req_t* request) {
     auto* self = static_cast<HttpServer*>(request->user_ctx);
     HttpdBodyReader body(request);
-    return send(request, self->api_.print(query(request), request->content_len, body));
+    const ApiResponse response = self->api_.print(query(request), request->content_len, body);
+    if (request->content_len - body.bytesRead() <= kMaxDrainBytes) {
+        return send(request, response);
+    }
+    httpd_resp_set_hdr(request, "Connection", "close");
+    send(request, response);
+    // ESP_FAIL makes httpd close the socket instead of reading the rest of the body.
+    return ESP_FAIL;
 }
 
 esp_err_t HttpServer::handleCancel(httpd_req_t* request) {

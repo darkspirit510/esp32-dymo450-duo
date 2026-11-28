@@ -152,6 +152,14 @@ void test_status_without_a_valid_printer_is_a_bad_request() {
     assertResponse(400, R"({"error":"bad-request"})", rig.api.status("printer=tape&now=soon"));
 }
 
+void test_status_ignores_other_parameters_however_they_are_written() {
+    ApiRig rig;
+
+    TEST_ASSERT_EQUAL_INT(200, rig.api.status("printer=tape&_").status);
+    TEST_ASSERT_EQUAL_INT(200, rig.api.status("t=1&printer=label&t=2&").status);
+    TEST_ASSERT_EQUAL_INT(200, rig.api.status("&printer=tape&now=1795000000000").status);
+}
+
 void test_device_reports_the_network_and_the_last_printed_media() {
     ApiRig rig;
     printTape(rig);
@@ -179,5 +187,6 @@ void runDesignerApiTests() {
     RUN_TEST(test_status_reports_the_printer_core_the_version_and_the_uptime);
     RUN_TEST(test_status_asks_the_poller_for_the_printer_named);
     RUN_TEST(test_status_without_a_valid_printer_is_a_bad_request);
+    RUN_TEST(test_status_ignores_other_parameters_however_they_are_written);
     RUN_TEST(test_device_reports_the_network_and_the_last_printed_media);
 }

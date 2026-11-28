@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string_view>
 
 #include "http/ApiError.h"
@@ -13,6 +14,8 @@ namespace http {
 /// Every enumerated value the API sends, in lowercase kebab-case (spec §12, Naming), and each error's HTTP status.
 class ApiNames {
 public:
+    /// `tape` or `label`; empty for anything else.
+    static std::optional<printer::Printer> printerFrom(std::optional<std::string_view> name);
     static std::string_view of(printer::Printer printer);
     static std::string_view of(printer::PrinterState state);
     static std::string_view of(printer::JobState state);

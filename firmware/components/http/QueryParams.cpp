@@ -34,6 +34,23 @@ std::optional<QueryParams> QueryParams::parse(std::string_view query) {
     }
 }
 
+QueryParams QueryParams::lenient(std::string_view query) {
+    QueryParams params;
+    while (!query.empty()) {
+        const size_t amp = query.find('&');
+        const std::string_view pair = query.substr(0, amp);
+        const size_t eq = pair.find('=');
+        if (eq != std::string_view::npos && eq != 0) {
+            params.params_.emplace(std::string(pair.substr(0, eq)), std::string(pair.substr(eq + 1)));
+        }
+        if (amp == std::string_view::npos) {
+            break;
+        }
+        query.remove_prefix(amp + 1);
+    }
+    return params;
+}
+
 std::optional<std::string_view> QueryParams::text(std::string_view name) const {
     const auto it = params_.find(name);
     if (it == params_.end()) {

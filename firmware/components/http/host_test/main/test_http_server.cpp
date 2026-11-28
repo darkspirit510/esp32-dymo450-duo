@@ -77,8 +77,22 @@ void test_smoke_a_second_print_while_busy_is_409() {
     TEST_ASSERT_EQUAL_STRING(R"({"error":"busy"})", response.body.c_str());
 }
 
+void test_smoke_a_refused_large_upload_still_gets_its_409() {
+    ServedRig served;
+    served.rig.fake.removeCassette();
+    TEST_ASSERT_EQUAL_INT(202, served.client.exchange("POST", kPrint, kRows).status);
+    const std::vector<uint8_t> large(16 * 4096, 0xaa);
+
+    const auto response = served.client.exchange(
+        "POST", "/api/print?printer=tape&bytesPerRow=16&rows=4096&copies=1&media=tape-24&tapeType=0", large);
+
+    TEST_ASSERT_EQUAL_INT(409, response.status);
+    TEST_ASSERT_EQUAL_STRING(R"({"error":"busy"})", response.body.c_str());
+}
+
 void runHttpServerTests() {
     RUN_TEST(test_smoke_a_print_is_accepted_over_http);
     RUN_TEST(test_smoke_status_answers_json_over_http);
     RUN_TEST(test_smoke_a_second_print_while_busy_is_409);
+    RUN_TEST(test_smoke_a_refused_large_upload_still_gets_its_409);
 }

@@ -15,6 +15,8 @@ class QueryParams {
 public:
     /// Empty if the query is malformed.
     static std::optional<QueryParams> parse(std::string_view query);
+    /// Never fails: pairs without a name or `=` are skipped, and a repeated name keeps its first value.
+    static QueryParams lenient(std::string_view query);
 
     std::optional<std::string_view> text(std::string_view name) const;
     /// Plain decimal digits within `min`–`max`: no sign, no spaces, no hex.

@@ -2,6 +2,16 @@
 
 namespace http {
 
+std::optional<printer::Printer> ApiNames::printerFrom(std::optional<std::string_view> name) {
+    if (name == "tape") {
+        return printer::Printer::Tape;
+    }
+    if (name == "label") {
+        return printer::Printer::Label;
+    }
+    return std::nullopt;
+}
+
 std::string_view ApiNames::of(printer::Printer printer) {
     switch (printer) {
         case printer::Printer::Label:
