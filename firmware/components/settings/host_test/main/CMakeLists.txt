@@ -1,4 +1,7 @@
 idf_component_register(
-    SRCS "test_last_media_recorder.cpp"
+    SRCS "test_main.cpp"
+         "test_last_media_recorder.cpp"
+         "test_hostname_setting.cpp"
+    INCLUDE_DIRS "."
     REQUIRES settings printer unity
 )

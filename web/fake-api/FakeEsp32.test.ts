@@ -201,6 +201,29 @@ describe('device, calibration and diagnostics', () => {
     expect(await errorOf(await call('PUT', '/api/device/hostname', JSON.stringify({ hostname: '-bad-' })))).toEqual([400, 'invalid-hostname']);
   });
 
+  it('answers a hostname body that is not the expected JSON with bad-request, as the firmware does', async () => {
+    expect(await errorOf(await call('PUT', '/api/device/hostname', 'hostname=dymo'))).toEqual([400, 'bad-request']);
+    expect(await errorOf(await call('PUT', '/api/device/hostname', JSON.stringify({ hostname: 7 })))).toEqual([400, 'bad-request']);
+  });
+
+  it('locks hostname edits and Forget Wi-Fi while busy', async () => {
+    fake.setScenario('busy');
+
+    expect(await errorOf(await call('PUT', '/api/device/hostname', JSON.stringify({ hostname: 'shelf-printer' })))).toEqual([409, 'busy']);
+    expect(await errorOf(await call('POST', '/api/device/forget-wifi'))).toEqual([409, 'busy']);
+  });
+
+  it('Forget Wi-Fi answers 202, then the device leaves the network and keeps its hostname', async () => {
+    await call('PUT', '/api/device/hostname', JSON.stringify({ hostname: 'shelf-printer' }));
+
+    expect((await call('POST', '/api/device/forget-wifi')).status).toBe(202);
+    await expect(status()).rejects.toThrow(TypeError);
+
+    // Set up again in Setup mode: back on the network under the same name.
+    fake.setScenario('ready');
+    expect(((await (await call('GET', '/api/device')).json()) as DeviceInfo).hostname).toBe('shelf-printer');
+  });
+
   it('validates the NTP server', async () => {
     expect((await call('PUT', '/api/device/ntp-server', JSON.stringify({ ntpServer: '' }))).status).toBe(200);
     expect(await errorOf(await call('PUT', '/api/device/ntp-server', JSON.stringify({ ntpServer: 'no spaces' })))).toEqual([400, 'invalid-ntp-server']);

@@ -39,7 +39,7 @@ std::string DeviceJson::build(const DeviceView& view) {
     JsonWriter json;
     json.beginObject();
     json.key("version").string(view.version);
-    json.key("hostname").string(view.network.hostname);
+    json.key("hostname").string(view.hostname);
     optionalString(json, "ip", view.network.ip);
     optionalString(json, "ssid", view.network.ssid);
     json.key("rssi");

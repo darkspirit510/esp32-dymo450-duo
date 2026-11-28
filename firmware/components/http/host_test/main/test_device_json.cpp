@@ -18,7 +18,7 @@ const std::string kEmptyNtp = R"("ntp":{"configured":"","inUse":null,"lastSyncAg
 DeviceView onTheNetwork() {
     DeviceView view;
     view.version = "142-gabc1234";
-    view.network.hostname = "dymo";
+    view.hostname = "dymo";
     view.network.ip = "192.0.2.10";
     view.network.ssid = "ExampleWifi";
     view.network.rssi = -58;

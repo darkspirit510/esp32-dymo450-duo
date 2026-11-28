@@ -7,6 +7,7 @@
 #include "esp_log.h"
 #include "http/ApiNames.h"
 #include "http/DeviceJson.h"
+#include "http/JsonFields.h"
 #include "http/JsonWriter.h"
 #include "http/PrintQueryParser.h"
 #include "http/QueryParams.h"
@@ -17,6 +18,8 @@ namespace http {
 namespace {
 
 constexpr const char* kTag = "api";
+/// Far more than any Device setting body needs; a longer one is refused unread.
+constexpr size_t kMaxSettingBody = 512;
 
 ApiError errorOf(printer::StartRefusal refusal) {
     switch (refusal) {
@@ -58,10 +61,17 @@ std::optional<printer::Printer> statusPrinter(std::string_view query) {
 DesignerApi::DesignerApi(
     printer::PrinterCore& core,
     const settings::LastMediaRecorder& lastMedia,
+    settings::HostnameSetting& hostname,
     NetworkInfoSource& network,
+    WifiReset& wifiReset,
     std::string version
 )
-    : core_(core), lastMedia_(lastMedia), network_(network), version_(std::move(version)) {}
+    : core_(core),
+      lastMedia_(lastMedia),
+      hostname_(hostname),
+      network_(network),
+      wifiReset_(wifiReset),
+      version_(std::move(version)) {}
 
 ApiResponse DesignerApi::print(std::string_view query, size_t contentLength, BodyReader& body) {
     auto request = PrintQueryParser::parse(query, contentLength);
@@ -128,6 +138,7 @@ ApiResponse DesignerApi::status(std::string_view query) {
 ApiResponse DesignerApi::device() {
     DeviceView view;
     view.version = version_;
+    view.hostname = hostname_.current();
     view.network = network_.read();
     {
         // The job runner writes the Last printed Media from the printer task, under the same mutex.
@@ -135,6 +146,43 @@ ApiResponse DesignerApi::device() {
         view.lastMedia = lastMedia_.current();
     }
     return {200, DeviceJson::build(view)};
+}
+
+ApiResponse DesignerApi::putHostname(size_t contentLength, BodyReader& body) {
+    if (busy()) {
+        return error(ApiError::Busy);
+    }
+    if (contentLength > kMaxSettingBody) {
+        return error(ApiError::BadRequest);
+    }
+    std::vector<uint8_t> bytes(contentLength);
+    if (!readAll(body, bytes)) {
+        return error(ApiError::BadRequest);
+    }
+    const auto fields = JsonFields::parse(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()));
+    const auto hostname = fields ? fields->string("hostname") : std::nullopt;
+    if (!hostname) {
+        return error(ApiError::BadRequest);
+    }
+    if (!hostname_.set(*hostname)) {
+        return error(ApiError::InvalidHostname);
+    }
+    ESP_LOGI(kTag, "hostname is now %s", hostname->c_str());
+    return {200, "{}"};
+}
+
+ApiResponse DesignerApi::forgetWifi() {
+    if (busy()) {
+        return error(ApiError::Busy);
+    }
+    ESP_LOGI(kTag, "Forget Wi-Fi: back to Setup mode");
+    wifiReset_.request();
+    return {202, "{}"};
+}
+
+bool DesignerApi::busy() {
+    const std::lock_guard<std::mutex> lock(core_.mutex());
+    return core_.runner().busy();
 }
 
 ApiResponse DesignerApi::error(ApiError error) {

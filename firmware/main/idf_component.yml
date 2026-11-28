@@ -1,0 +1,4 @@
+## mDNS announces `<hostname>.local` on the station and Setup mode access point netifs. Bumped by hand with each
+## IDF bump (idf.py update-dependencies), never by Renovate.
+dependencies:
+  espressif/mdns: "1.15.1"

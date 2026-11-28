@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'preact/hooks';
+import type { DeviceApi } from '../api/DeviceApi.ts';
 import { useI18n } from '../i18n/I18nContext.ts';
 import { LANGUAGES, type LanguageCode } from '../i18n/languages.ts';
 import { Icon } from '../workbench/Icon.tsx';
+import { DeviceSection } from './DeviceSection.tsx';
 import { FontLicence } from './FontLicence.tsx';
 import { REPOSITORY_URL } from './repository.ts';
 
@@ -13,13 +15,16 @@ interface SettingsPanelProps {
   onShowRulers: (show: boolean) => void;
   onClose: () => void;
   fetch: typeof globalThis.fetch;
+  api: DeviceApi;
+  /** A job is waiting or running, from the latest status poll. */
+  busy: boolean;
 }
 
 /**
  * Slides in from the right over the Design and closes with ✕, Escape or a tap outside.
- * This slice has Language, Editor and About; Device, Calibration, Updates and Diagnostics follow.
+ * This slice has Language, Editor, Device and About; Calibration, Updates and Diagnostics follow.
  */
-export function SettingsPanel({ version, language, onLanguage, showRulers, onShowRulers, onClose, fetch }: SettingsPanelProps) {
+export function SettingsPanel({ version, language, onLanguage, showRulers, onShowRulers, onClose, fetch, api, busy }: SettingsPanelProps) {
   const t = useI18n();
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -72,6 +77,8 @@ export function SettingsPanel({ version, language, onLanguage, showRulers, onSho
             {t.t('settings.showRulers')}
           </label>
         </section>
+
+        <DeviceSection api={api} busy={busy} />
 
         <section class="settings-section">
           <h3>{t.t('settings.about')}</h3>

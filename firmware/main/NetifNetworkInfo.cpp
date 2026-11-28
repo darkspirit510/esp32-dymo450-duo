@@ -9,14 +9,9 @@
 
 http::NetworkInfo NetifNetworkInfo::read() {
     http::NetworkInfo info;
-    info.hostname = kDefaultHostname;
 
     esp_netif_t* station = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
     if (station != nullptr) {
-        const char* hostname = nullptr;
-        if (esp_netif_get_hostname(station, &hostname) == ESP_OK && hostname != nullptr) {
-            info.hostname = hostname;
-        }
         esp_netif_ip_info_t ip{};
         if (esp_netif_get_ip_info(station, &ip) == ESP_OK && ip.ip.addr != 0) {
             char text[16];

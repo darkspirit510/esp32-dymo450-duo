@@ -656,12 +656,14 @@ Each concern gets a class behind seams, so tests drive them without hardware:
 Source: *Wi-Fi, hostname and access control* (#12), *Wi-Fi provisioning options on ESP-IDF* (#4), refined by #15.
 
 - **Provisioning:** a SoftAP captive portal only (DNS catch-all plus a form on `esp_http_server`, after IDF's `captive_portal` example). No BLE, no credentials in the image. Credentials persist in NVS.
-- **Setup mode:** an **open** AP `DYMO-Setup-XXXX` (XXXX = last MAC bytes), entered **only** on first start (no stored credentials) or after a Wi-Fi reset. It shuts down once the station connects.
+- **Setup mode:** an **open** AP `DYMO-Setup-XXXX` (XXXX = last MAC bytes), entered **only** on first start (no stored credentials) or after a Wi-Fi reset. It shuts down once the station connects, after a short grace so the phone can read the success page: 10 s after that page was shown, or 60 s after the join if nobody fetches it [Default].
+  - Portal pages: `GET /` (form), `POST /connect`, `POST /rescan`, `GET /result` (refreshes while joining); any other GET redirects to `http://192.168.4.1/`. DHCP option 114 also points at it [Default].
+  - A join is tried 4 times before the result page says it failed and links back to the form. Credentials are saved only once a join got an IP [Default].
   - The device scans **once before starting the AP** (avoids the AP+STA channel hop). The form lists SSIDs, deduplicated and strongest first, with signal bars and 🔒 for secured networks; tapping one fills the SSID.
   - "Other network…" for a hidden SSID. "Rescan" scans again while the AP is up, warning that the connection may drop for a moment.
   - An optional hostname field (same validation as the API).
   - The success page shows both `http://<hostname>.local` and the leased IP.
-- **Wi-Fi loss:** retry the stored network indefinitely with back-off. **Never** fall back to Setup mode on its own. If the router password changes, a Wi-Fi reset is the way back.
+- **Wi-Fi loss:** retry the stored network indefinitely with back-off: 1 s, doubling up to 1 min, reset by each connection [Default]. **Never** fall back to Setup mode on its own. If the router password changes, a Wi-Fi reset is the way back.
 - **Wi-Fi reset:** hold BOOT (GPIO0, read as an input after boot) for 5 s → clear credentials and reboot into Setup mode. The hold must start after power-up (holding at reset enters download mode). Forget Wi-Fi in Settings does the same.
 - **Hostname:** `dymo.local` by default via mDNS; the mdns component handles the STA and AP netifs.
 - **IP:** DHCP only, no static IP.
@@ -887,6 +889,9 @@ No ticket settled these, but each follows from a decision that was made. They ar
 | Calibration printer from the slug prefix; non-zero tape `along` is `out-of-range` | #16 has the ESP32 check the range per printer without knowing the catalogue |
 | Each tape copy is cut | DYMO's default "Etikett nach Druck abtrennen"; no cut-mark setting in v1 |
 | Hostname and NTP server survive Forget Wi-Fi | Like calibration and Last printed Media (#16, #32); Forget Wi-Fi only clears credentials |
+| Credentials in their own NVS namespace (`wifi`), the Wi-Fi driver on RAM storage | Forget Wi-Fi and the Wi-Fi reset clear exactly the credentials, and a failed Setup join stores nothing |
+| Setup AP grace (10 s after the success page, 60 s unseen), 4 join tries, back-off 1 s doubling to 1 min | #12 says the AP shuts down once the station connects, but the phone on it must still see the success page |
+| `PUT /api/device/hostname` with a missing or non-string `hostname`, or no JSON object, is `bad-request` | Only a string that is no DNS label is `invalid-hostname` |
 | localStorage failures fall back to defaults | Private windows and blocked storage must not break the page |
 | Phone viewports in e2e | #14 deferred them until #23, which is now decided |
 | `resetReason` names beyond the five #35 lists, unknown reasons as `unknown` | #35 names five and ends with "…"; the rest follow ESP-IDF's `ESP_RST_*` list so the UI can translate every value |

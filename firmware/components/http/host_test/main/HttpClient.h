@@ -44,8 +44,9 @@ public:
             }
         }
         std::string request = method + " " + target + " HTTP/1.1\r\nHost: dymo\r\n";
-        if (method == "POST") {
-            request += "Content-Type: application/octet-stream\r\nContent-Length: " + std::to_string(body.size()) +
+        if (method != "GET") {
+            const char* type = method == "PUT" ? "application/json" : "application/octet-stream";
+            request += std::string("Content-Type: ") + type + "\r\nContent-Length: " + std::to_string(body.size()) +
                        "\r\n";
         }
         request += "\r\n";

@@ -1,0 +1,5 @@
+CONFIG_IDF_TARGET="linux"
+
+# The password-never-logged test captures every level, Verbose included.
+CONFIG_LOG_DEFAULT_LEVEL_VERBOSE=y
+CONFIG_LOG_MAXIMUM_LEVEL_VERBOSE=y

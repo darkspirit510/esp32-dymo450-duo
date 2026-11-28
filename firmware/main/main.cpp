@@ -1,22 +1,34 @@
+#include <array>
 #include <mutex>
 
+#include "BootButtonWatch.h"
+#include "CaptiveDns.h"
+#include "MdnsAnnouncer.h"
 #include "NetifNetworkInfo.h"
+#include "NvsCredentialStore.h"
+#include "NvsHostnameStore.h"
 #include "NvsLastMediaStore.h"
+#include "PortalServer.h"
 #include "UptimeClock.h"
+#include "WifiManager.h"
 #include "assets/AssetResponder.h"
 #include "esp_app_desc.h"
 #include "esp_event.h"
 #include "esp_log.h"
+#include "esp_mac.h"
 #include "esp_netif.h"
 #include "esp_random.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "http/DesignerApi.h"
 #include "http/HttpServer.h"
+#include "network/SetupPortal.h"
 #include "nvs_flash.h"
 #include "printer/JobIdGenerator.h"
 #include "printer/PrinterCore.h"
 #include "printer_usb/UsbHostTransport.h"
+#include "settings/HostnameSetting.h"
 #include "settings/LastMediaRecorder.h"
 #include "usb/usb_host.h"
 #include "web_assets/EmbeddedAssets.h"
@@ -26,6 +38,8 @@ namespace {
 constexpr const char* kTag = "main";
 /// One pass of the printer task: USB events, then the status poller and job runner.
 constexpr TickType_t kPrinterPass = pdMS_TO_TICKS(10);
+/// How often Setup mode checks whether the access point may close.
+constexpr TickType_t kSetupPass = pdMS_TO_TICKS(500);
 
 printer_usb::UsbHostTransport* usbTransport = nullptr;
 printer::PrinterCore* printerCore = nullptr;
@@ -60,6 +74,32 @@ void printerTask(void*) {
     }
 }
 
+/// Setup mode: scan once, open DYMO-Setup-XXXX with the DNS catch-all and the portal, and return once a join
+/// worked and the success page had its time. The station carries on in Station mode afterwards.
+void runSetupMode(WifiManager& wifi, settings::HostnameSetting& hostname) {
+    ESP_LOGI(kTag, "no stored Wi-Fi: Setup mode");
+    ESP_ERROR_CHECK(wifi.startSetupScan());
+    static network::SetupPortal portal(wifi, hostname);
+    // Before the access point is up, so the scan can't move its channel under a connected phone.
+    portal.scan();
+
+    // The last MAC bytes, as Settings shows the station MAC.
+    std::array<uint8_t, 6> mac{};
+    esp_read_mac(mac.data(), ESP_MAC_WIFI_STA);
+    ESP_ERROR_CHECK(wifi.startAccessPoint(network::SetupPortal::accessPointName(mac), portal));
+    static CaptiveDns dns;
+    ESP_ERROR_CHECK(dns.start());
+    static PortalServer portalServer(portal);
+    ESP_ERROR_CHECK(portalServer.start());
+
+    while (!portal.accessPointMayStop(esp_timer_get_time() / 1000)) {
+        vTaskDelay(kSetupPass);
+    }
+    portalServer.stop();
+    dns.stop();
+    wifi.finishSetup();
+}
+
 }  // namespace
 
 extern "C" void app_main(void) {
@@ -69,6 +109,18 @@ extern "C" void app_main(void) {
     initNvs();
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
+
+    static NvsHostnameStore hostnameStore;
+    static settings::HostnameSetting hostname(hostnameStore);
+    static NvsCredentialStore credentials;
+    static WifiManager wifi(credentials);
+    ESP_ERROR_CHECK(wifi.init());
+    static MdnsAnnouncer mdns;
+    if (mdns.start(hostname.current()) == ESP_OK) {
+        hostname.setListener(&mdns);
+    }
+    static BootButtonWatch bootButton(wifi);
+    ESP_ERROR_CHECK(bootButton.start());
 
     static const UptimeClock clock;
     static printer_usb::UsbHostTransport transport;
@@ -87,8 +139,15 @@ extern "C" void app_main(void) {
     xTaskCreate(printerTask, "printer", 6144, nullptr, 5, nullptr);
 
     static NetifNetworkInfo network;
-    static http::DesignerApi api(core, lastMedia, network, version);
+    static http::DesignerApi api(core, lastMedia, hostname, network, wifi, version);
     static const assets::AssetResponder responder{web_assets::embeddedAssets()};
     static http::HttpServer server(responder, api);
+
+    if (const auto stored = credentials.load()) {
+        ESP_ERROR_CHECK(wifi.joinStored(*stored));
+    } else {
+        runSetupMode(wifi, hostname);
+    }
+    // Port 80 is the portal's during Setup mode, the designer's afterwards.
     ESP_ERROR_CHECK(server.start());
 }

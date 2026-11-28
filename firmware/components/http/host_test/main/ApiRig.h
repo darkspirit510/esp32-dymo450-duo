@@ -6,9 +6,13 @@
 #include "FakePrinter.h"
 #include "FixedNetworkInfo.h"
 #include "ManualClock.h"
+#include "MemoryHostnameStore.h"
 #include "MemoryLastMediaStore.h"
+#include "RecordingHostnameListener.h"
+#include "RecordingWifiReset.h"
 #include "http/DesignerApi.h"
 #include "printer/PrinterCore.h"
+#include "settings/HostnameSetting.h"
 #include "settings/LastMediaRecorder.h"
 
 /// The designer API over the real printer core on a plugged-in fake 450 Duo, driven by a manual clock.
@@ -21,8 +25,10 @@ public:
         : fake(FakePrinter::duo450Descriptor()),
           core(fake, clock, "b7f2"),
           recorder(store),
-          api(core, recorder, network, "142-gabc1234") {
+          hostname(hostnameStore),
+          api(core, recorder, hostname, network, wifiReset, "142-gabc1234") {
         core.runner().setObserver(&recorder);
+        hostname.setListener(&announcer);
         fake.plugIn();
         fake.deliver();
     }
@@ -43,6 +49,10 @@ public:
     printer::PrinterCore core;
     MemoryLastMediaStore store;
     settings::LastMediaRecorder recorder;
+    MemoryHostnameStore hostnameStore;
+    RecordingHostnameListener announcer;
+    settings::HostnameSetting hostname;
     FixedNetworkInfo network;
+    RecordingWifiReset wifiReset;
     http::DesignerApi api;
 };

@@ -76,6 +76,8 @@ std::string_view ApiNames::of(ApiError error) {
             return "busy";
         case ApiError::PrinterDisconnected:
             return "printer-disconnected";
+        case ApiError::InvalidHostname:
+            return "invalid-hostname";
     }
     return "bad-request";
 }
@@ -84,6 +86,7 @@ int ApiNames::httpStatus(ApiError error) {
     switch (error) {
         case ApiError::BadRequest:
         case ApiError::BadGeometry:
+        case ApiError::InvalidHostname:
             return 400;
         case ApiError::TooLarge:
             return 413;

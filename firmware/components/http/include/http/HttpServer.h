@@ -28,6 +28,8 @@ private:
     static esp_err_t handleCancel(httpd_req_t* request);
     static esp_err_t handleStatus(httpd_req_t* request);
     static esp_err_t handleDevice(httpd_req_t* request);
+    static esp_err_t handleHostname(httpd_req_t* request);
+    static esp_err_t handleForgetWifi(httpd_req_t* request);
     static esp_err_t send(httpd_req_t* request, const ApiResponse& response);
 
     const assets::AssetResponder& assets_;

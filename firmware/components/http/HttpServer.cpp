@@ -79,6 +79,8 @@ esp_err_t HttpServer::start(uint16_t port) {
     config.server_port = port;
     config.stack_size = kStackBytes;
     config.uri_match_fn = httpd_uri_match_wildcard;
+    // Room for the routes of the later slices (calibration, OTA, diagnostics) too; the default is 8.
+    config.max_uri_handlers = 24;
     // Several open pages poll every second; drop the least recently used socket rather than refuse a new one.
     config.lru_purge_enable = true;
     esp_err_t err = httpd_start(&handle_, &config);
@@ -92,6 +94,11 @@ esp_err_t HttpServer::start(uint16_t port) {
         {.uri = "/api/print/cancel", .method = HTTP_POST, .handler = &HttpServer::handleCancel, .user_ctx = this},
         {.uri = "/api/status", .method = HTTP_GET, .handler = &HttpServer::handleStatus, .user_ctx = this},
         {.uri = "/api/device", .method = HTTP_GET, .handler = &HttpServer::handleDevice, .user_ctx = this},
+        {.uri = "/api/device/hostname", .method = HTTP_PUT, .handler = &HttpServer::handleHostname, .user_ctx = this},
+        {.uri = "/api/device/forget-wifi",
+         .method = HTTP_POST,
+         .handler = &HttpServer::handleForgetWifi,
+         .user_ctx = this},
         {.uri = "/*", .method = HTTP_GET, .handler = &HttpServer::handleAsset, .user_ctx = this},
     };
     for (const auto& route : routes) {
@@ -137,6 +144,17 @@ esp_err_t HttpServer::handleStatus(httpd_req_t* request) {
 esp_err_t HttpServer::handleDevice(httpd_req_t* request) {
     auto* self = static_cast<HttpServer*>(request->user_ctx);
     return send(request, self->api_.device());
+}
+
+esp_err_t HttpServer::handleHostname(httpd_req_t* request) {
+    auto* self = static_cast<HttpServer*>(request->user_ctx);
+    HttpdBodyReader body(request);
+    return send(request, self->api_.putHostname(request->content_len, body));
+}
+
+esp_err_t HttpServer::handleForgetWifi(httpd_req_t* request) {
+    auto* self = static_cast<HttpServer*>(request->user_ctx);
+    return send(request, self->api_.forgetWifi());
 }
 
 esp_err_t HttpServer::send(httpd_req_t* request, const ApiResponse& response) {

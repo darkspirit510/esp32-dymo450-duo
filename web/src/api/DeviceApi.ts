@@ -1,4 +1,5 @@
 import { ApiError } from './ApiError.ts';
+import type { DeviceInfo } from './DeviceInfo.ts';
 import type { PrinterKind } from './Job.ts';
 import type { Status } from './Status.ts';
 
@@ -29,6 +30,25 @@ export class DeviceApi {
       body: rows.slice().buffer,
     })) as { id: string };
     return reply.id;
+  }
+
+  /** Device info and Device settings, as the Settings panel shows them. */
+  async device(): Promise<DeviceInfo> {
+    return (await this.call('/api/device', { method: 'GET' })) as DeviceInfo;
+  }
+
+  /** Saves the hostname; the device announces `<hostname>.local` from then on. */
+  async setHostname(hostname: string): Promise<void> {
+    await this.call('/api/device/hostname', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hostname }),
+    });
+  }
+
+  /** The device clears its Wi-Fi credentials and reboots into Setup mode. */
+  async forgetWifi(): Promise<void> {
+    await this.call('/api/device/forget-wifi', { method: 'POST' });
   }
 
   private async call(path: string, init: RequestInit): Promise<unknown> {

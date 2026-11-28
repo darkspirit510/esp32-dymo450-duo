@@ -28,7 +28,8 @@ export function App({ version, fetch, settings, languages, pollMs = POLL_MS }: A
   const [language, setLanguage] = useState<LanguageCode>(() => settings.language() ?? pickLanguage(languages));
   const [showRulers, setShowRulers] = useState(() => settings.showRulers());
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const state = useMemo(() => new WorkbenchState(new DeviceApi(fetch), settings, new CanvasTextMeasure()), [fetch, settings]);
+  const api = useMemo(() => new DeviceApi(fetch), [fetch]);
+  const state = useMemo(() => new WorkbenchState(api, settings, new CanvasTextMeasure()), [api, settings]);
   const translator = useMemo(() => new Translator(language, messagesOf(language)), [language]);
 
   useEffect(() => state.startPolling(pollMs), [state, pollMs]);
@@ -55,6 +56,8 @@ export function App({ version, fetch, settings, languages, pollMs = POLL_MS }: A
           }}
           onClose={closeSettings}
           fetch={fetch}
+          api={api}
+          busy={state.connection.value === 'printer.busy'}
         />
       )}
     </I18nContext.Provider>

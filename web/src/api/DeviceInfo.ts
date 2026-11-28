@@ -2,11 +2,12 @@
 export interface DeviceInfo {
   readonly version: string;
   readonly hostname: string;
-  readonly ip: string;
-  readonly ssid: string;
-  readonly rssi: number;
+  /** `ip`, `ssid` and `rssi` are `null` while the station isn't connected. */
+  readonly ip: string | null;
+  readonly ssid: string | null;
+  readonly rssi: number | null;
   readonly mac: string;
-  readonly ntp: { readonly configured: string; readonly inUse: string; readonly lastSyncAgoS: number | null };
+  readonly ntp: { readonly configured: string; readonly inUse: string | null; readonly lastSyncAgoS: number | null };
   /** Last printed Media; each field is absent when nothing was recorded. */
   readonly lastMedia: {
     readonly label?: string;
