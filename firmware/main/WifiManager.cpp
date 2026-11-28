@@ -17,12 +17,6 @@ constexpr int kSetupTries = 4;
 constexpr uint16_t kMaxScanResults = 30;
 /// Time for the Forget Wi-Fi reply to leave before the reboot.
 constexpr uint64_t kResetDelayUs = 1000 * 1000;
-/// Owned here: esp_netif keeps only the pointer for DHCP option 114.
-constexpr const char kPortalUri[] = "http://192.168.4.1/";
-
-int64_t nowMs() {
-    return esp_timer_get_time() / 1000;
-}
 
 wifi_config_t stationConfig(const network::WifiCredentials& credentials) {
     wifi_config_t config{};
@@ -38,9 +32,10 @@ wifi_config_t stationConfig(const network::WifiCredentials& credentials) {
 }  // namespace
 
 WifiManager::WifiManager(
-    network::CredentialStore& credentials
+    network::CredentialStore& credentials,
+    const printer::Clock& clock
 )
-    : credentials_(credentials) {}
+    : credentials_(credentials), clock_(clock) {}
 
 esp_err_t WifiManager::init() {
     esp_netif_create_default_wifi_sta();
@@ -102,7 +97,10 @@ esp_err_t WifiManager::startAccessPoint(const std::string& name, network::SetupP
     wifi_config_t config{};
     std::memcpy(config.ap.ssid, name.data(), std::min(name.size(), sizeof(config.ap.ssid)));
     config.ap.ssid_len = static_cast<uint8_t>(std::min(name.size(), sizeof(config.ap.ssid)));
-    config.ap.channel = 1;
+    {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        config.ap.channel = bestChannel_;
+    }
     config.ap.authmode = WIFI_AUTH_OPEN;
     config.ap.max_connection = 4;
     esp_err_t err = esp_wifi_set_mode(WIFI_MODE_APSTA);
@@ -117,11 +115,13 @@ esp_err_t WifiManager::startAccessPoint(const std::string& name, network::SetupP
     if (ap != nullptr) {
         // DHCP option 114 points phones at the portal, next to the DNS catch-all.
         esp_netif_dhcps_stop(ap);
-        esp_netif_dhcps_option(ap, ESP_NETIF_OP_SET, ESP_NETIF_CAPTIVEPORTAL_URI, const_cast<char*>(kPortalUri),
-                               sizeof(kPortalUri) - 1);
+        // esp_netif keeps only the pointer: the URL is a string literal.
+        const char* url = network::SetupPortal::kPortalUrl;
+        esp_netif_dhcps_option(ap, ESP_NETIF_OP_SET, ESP_NETIF_CAPTIVEPORTAL_URI, const_cast<char*>(url),
+                               std::strlen(url));
         esp_netif_dhcps_start(ap);
     }
-    ESP_LOGI(kTag, "Setup mode: access point %s is open", name.c_str());
+    ESP_LOGI(kTag, "Setup mode: access point %s is open on channel %u", name.c_str(), config.ap.channel);
     return ESP_OK;
 }
 
@@ -135,6 +135,11 @@ void WifiManager::finishSetup() {
     backoff_.reset();
     ESP_LOGI(kTag, "Setup mode done: access point closed");
     esp_wifi_set_mode(WIFI_MODE_STA);
+    // A drop during the grace was not retried (Setup mode only retries a join): start Station mode's retries.
+    wifi_ap_record_t ap{};
+    if (esp_wifi_sta_get_ap_info(&ap) != ESP_OK) {
+        esp_wifi_connect();
+    }
 }
 
 void WifiManager::resetNow() {
@@ -143,19 +148,25 @@ void WifiManager::resetNow() {
     esp_restart();
 }
 
-std::vector<network::ScannedNetwork> WifiManager::scan() {
-    std::vector<network::ScannedNetwork> networks;
+std::optional<std::vector<network::ScannedNetwork>> WifiManager::scan() {
     const esp_err_t err = esp_wifi_scan_start(nullptr, true);
     if (err != ESP_OK) {
         ESP_LOGW(kTag, "scan failed: %s", esp_err_to_name(err));
-        return networks;
+        return std::nullopt;
     }
     uint16_t count = kMaxScanResults;
     std::vector<wifi_ap_record_t> records(count);
     if (esp_wifi_scan_get_ap_records(&count, records.data()) != ESP_OK) {
-        return networks;
+        return std::nullopt;
     }
+    std::vector<network::ScannedNetwork> networks;
+    int8_t best = INT8_MIN;
     for (uint16_t i = 0; i < count; i++) {
+        if (records[i].rssi > best) {
+            best = records[i].rssi;
+            const std::lock_guard<std::mutex> lock(mutex_);
+            bestChannel_ = records[i].primary;
+        }
         const auto* ssid = reinterpret_cast<const char*>(records[i].ssid);
         networks.push_back({std::string(ssid, strnlen(ssid, sizeof(records[i].ssid))), records[i].rssi,
                             records[i].authmode != WIFI_AUTH_OPEN});
@@ -169,6 +180,7 @@ void WifiManager::connect(const network::WifiCredentials& credentials) {
         joining_ = credentials;
         joinTries_ = 1;
     }
+    // Drops an earlier join still in progress; its disconnect comes back as ASSOC_LEAVE, which is no try.
     esp_wifi_disconnect();
     wifi_config_t config = stationConfig(credentials);
     esp_wifi_set_config(WIFI_IF_STA, &config);
@@ -204,7 +216,7 @@ void WifiManager::onDisconnected(uint8_t reason) {
         return;
     }
     const std::lock_guard<std::mutex> lock(mutex_);
-    if (!joining_) {
+    if (!joining_ || reason == WIFI_REASON_ASSOC_LEAVE) {
         return;
     }
     if (joinTries_ < kSetupTries) {
@@ -232,7 +244,7 @@ void WifiManager::onGotIp(const std::string& ip) {
     credentials_.save(*joining_);
     joining_.reset();
     if (portal_ != nullptr) {
-        portal_->onConnected(ip, nowMs());
+        portal_->onConnected(ip, clock_.nowMs());
     }
 }
 

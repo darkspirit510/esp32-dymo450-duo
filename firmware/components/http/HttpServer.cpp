@@ -4,6 +4,7 @@
 
 #include "HttpdBodyReader.h"
 #include "esp_log.h"
+#include "http/StatusLine.h"
 
 namespace http {
 
@@ -12,32 +13,9 @@ namespace {
 constexpr const char* kTag = "http";
 /// Handlers run the job runner, JSON building and, via cancel, NVS writes; the 4 KB default is too tight.
 constexpr size_t kStackBytes = 8192;
-/// A refused print leaving more unread than this closes the connection: httpd would otherwise drain the whole
+/// A refused upload (print, or an oversized setting body) leaving more unread than this closes the connection: httpd would otherwise drain the whole
 /// body (up to the claimed Content-Length) on its only task before serving anyone else.
 constexpr size_t kMaxDrainBytes = 16 * 1024;
-
-const char* statusLine(int status) {
-    switch (status) {
-        case 200:
-            return "200 OK";
-        case 202:
-            return "202 Accepted";
-        case 304:
-            return "304 Not Modified";
-        case 400:
-            return "400 Bad Request";
-        case 409:
-            return "409 Conflict";
-        case 413:
-            return "413 Content Too Large";
-        case 503:
-            return "503 Service Unavailable";
-        case 404:
-            return "404 Not Found";
-        default:
-            return "500 Internal Server Error";
-    }
-}
 
 std::string header(httpd_req_t* request, const char* name) {
     const size_t length = httpd_req_get_hdr_value_len(request, name);
@@ -122,13 +100,7 @@ esp_err_t HttpServer::handlePrint(httpd_req_t* request) {
     auto* self = static_cast<HttpServer*>(request->user_ctx);
     HttpdBodyReader body(request);
     const ApiResponse response = self->api_.print(query(request), request->content_len, body);
-    if (request->content_len - body.bytesRead() <= kMaxDrainBytes) {
-        return send(request, response);
-    }
-    httpd_resp_set_hdr(request, "Connection", "close");
-    send(request, response);
-    // ESP_FAIL makes httpd close the socket instead of reading the rest of the body.
-    return ESP_FAIL;
+    return sendAfterBody(request, response, body.bytesRead());
 }
 
 esp_err_t HttpServer::handleCancel(httpd_req_t* request) {
@@ -149,7 +121,8 @@ esp_err_t HttpServer::handleDevice(httpd_req_t* request) {
 esp_err_t HttpServer::handleHostname(httpd_req_t* request) {
     auto* self = static_cast<HttpServer*>(request->user_ctx);
     HttpdBodyReader body(request);
-    return send(request, self->api_.putHostname(request->content_len, body));
+    const ApiResponse response = self->api_.putHostname(request->content_len, body);
+    return sendAfterBody(request, response, body.bytesRead());
 }
 
 esp_err_t HttpServer::handleForgetWifi(httpd_req_t* request) {
@@ -157,8 +130,18 @@ esp_err_t HttpServer::handleForgetWifi(httpd_req_t* request) {
     return send(request, self->api_.forgetWifi());
 }
 
+esp_err_t HttpServer::sendAfterBody(httpd_req_t* request, const ApiResponse& response, size_t bytesRead) {
+    if (request->content_len - bytesRead <= kMaxDrainBytes) {
+        return send(request, response);
+    }
+    httpd_resp_set_hdr(request, "Connection", "close");
+    send(request, response);
+    // ESP_FAIL makes httpd close the socket instead of reading the rest of the body.
+    return ESP_FAIL;
+}
+
 esp_err_t HttpServer::send(httpd_req_t* request, const ApiResponse& response) {
-    httpd_resp_set_status(request, statusLine(response.status));
+    httpd_resp_set_status(request, StatusLine::of(response.status));
     httpd_resp_set_type(request, "application/json");
     httpd_resp_set_hdr(request, "Cache-Control", "no-store");
     return httpd_resp_send(request, response.body.data(), static_cast<ssize_t>(response.body.size()));
@@ -175,7 +158,7 @@ esp_err_t HttpServer::handleAsset(httpd_req_t* request) {
     const std::string cacheControl(response.cacheControl);
     const std::string etag(response.etag);
 
-    httpd_resp_set_status(request, statusLine(response.status));
+    httpd_resp_set_status(request, StatusLine::of(response.status));
     if (!contentType.empty()) {
         httpd_resp_set_type(request, contentType.c_str());
     }

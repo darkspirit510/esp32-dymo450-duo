@@ -11,6 +11,7 @@ idf_component_register(
          "DesignerApi.cpp"
          "QueryParams.cpp"
          "JsonFields.cpp"
+         "StatusLine.cpp"
     INCLUDE_DIRS "include"
     REQUIRES assets esp_http_server printer settings
     PRIV_REQUIRES log

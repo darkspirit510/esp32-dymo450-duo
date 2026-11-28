@@ -67,7 +67,11 @@ std::string SetupPortal::accessPointName(const std::array<uint8_t, 6>& mac) {
 void SetupPortal::scan() {
     // Scanning takes seconds; Wi-Fi events must not wait on the mutex meanwhile.
     const auto scanned = station_.scan();
-    ScanList networks(scanned);
+    if (!scanned) {
+        ESP_LOGW(kTag, "scan failed, keeping the networks listed");
+        return;
+    }
+    ScanList networks(*scanned);
     ESP_LOGI(kTag, "scan found %u networks", static_cast<unsigned>(networks.networks().size()));
     const std::lock_guard<std::mutex> lock(mutex_);
     networks_ = std::move(networks);
@@ -92,11 +96,9 @@ PortalReply SetupPortal::submit(std::string_view body) {
         }
         join_ = Join::Connecting;
         joining_ = form.ssid;
+        pendingHostname_ = form.hostname;
         connectedAtMs_.reset();
         shownAtMs_.reset();
-    }
-    if (!form.hostname.empty()) {
-        hostname_.set(form.hostname);
     }
     ESP_LOGI(kTag, "joining \"%s\" (%s)", form.ssid.c_str(), form.password.empty() ? "open" : "with password");
     station_.connect(WifiCredentials{form.ssid, form.password});
@@ -127,15 +129,24 @@ PortalReply SetupPortal::result(int64_t nowMs) {
 }
 
 PortalReply SetupPortal::elsewhere() const {
-    return redirect(302, std::string("http://") + kAddress + "/");
+    return redirect(302, kPortalUrl);
 }
 
 void SetupPortal::onConnected(const std::string& ip, int64_t nowMs) {
-    const std::lock_guard<std::mutex> lock(mutex_);
-    ESP_LOGI(kTag, "joined \"%s\" as %s", joining_.c_str(), ip.c_str());
-    join_ = Join::Connected;
-    ip_ = ip;
-    connectedAtMs_ = nowMs;
+    std::string hostname;
+    {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        ESP_LOGI(kTag, "joined \"%s\" as %s", joining_.c_str(), ip.c_str());
+        join_ = Join::Connected;
+        ip_ = ip;
+        connectedAtMs_ = nowMs;
+        hostname = std::move(pendingHostname_);
+        pendingHostname_.clear();
+    }
+    // Outside the portal's mutex: saving announces over mDNS.
+    if (!hostname.empty()) {
+        hostname_.set(hostname);
+    }
 }
 
 void SetupPortal::onConnectFailed() {

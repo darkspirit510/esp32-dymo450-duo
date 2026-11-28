@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <vector>
 
 #include "network/ScannedNetwork.h"
@@ -9,8 +10,11 @@
 /// The radio as the Setup portal sees it: scans answer with `nextScan`, joins are only recorded.
 class RecordingSetupStation : public network::SetupStation {
 public:
-    std::vector<network::ScannedNetwork> scan() override {
+    std::optional<std::vector<network::ScannedNetwork>> scan() override {
         scans++;
+        if (failScans) {
+            return std::nullopt;
+        }
         return nextScan;
     }
 
@@ -19,6 +23,7 @@ public:
     }
 
     std::vector<network::ScannedNetwork> nextScan;
+    bool failScans = false;
     int scans = 0;
     std::vector<network::WifiCredentials> joins;
 };

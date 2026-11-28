@@ -3,7 +3,7 @@
 #include <string>
 
 #include "esp_log.h"
-#include "esp_timer.h"
+#include "http/StatusLine.h"
 
 namespace {
 
@@ -13,33 +13,13 @@ constexpr size_t kMaxForm = 1024;
 /// The form pages and a blocking rescan need more than the 4 KB default.
 constexpr size_t kStackBytes = 8192;
 
-const char* statusLine(int status) {
-    switch (status) {
-        case 200:
-            return "200 OK";
-        case 302:
-            return "302 Found";
-        case 303:
-            return "303 See Other";
-        case 400:
-            return "400 Bad Request";
-        case 413:
-            return "413 Content Too Large";
-        default:
-            return "500 Internal Server Error";
-    }
-}
-
-int64_t nowMs() {
-    return esp_timer_get_time() / 1000;
-}
-
 }  // namespace
 
 PortalServer::PortalServer(
-    network::SetupPortal& portal
+    network::SetupPortal& portal,
+    const printer::Clock& clock
 )
-    : portal_(portal) {}
+    : portal_(portal), clock_(clock) {}
 
 esp_err_t PortalServer::start() {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
@@ -104,7 +84,8 @@ esp_err_t PortalServer::handleRescan(httpd_req_t* request) {
 }
 
 esp_err_t PortalServer::handleResult(httpd_req_t* request) {
-    return send(request, static_cast<PortalServer*>(request->user_ctx)->portal_.result(nowMs()));
+    const auto* self = static_cast<PortalServer*>(request->user_ctx);
+    return send(request, self->portal_.result(self->clock_.nowMs()));
 }
 
 esp_err_t PortalServer::handleElsewhere(httpd_req_t* request) {
@@ -112,7 +93,7 @@ esp_err_t PortalServer::handleElsewhere(httpd_req_t* request) {
 }
 
 esp_err_t PortalServer::send(httpd_req_t* request, const network::PortalReply& reply) {
-    httpd_resp_set_status(request, statusLine(reply.status));
+    httpd_resp_set_status(request, http::StatusLine::of(reply.status));
     httpd_resp_set_hdr(request, "Cache-Control", "no-store");
     if (!reply.location.empty()) {
         httpd_resp_set_hdr(request, "Location", reply.location.c_str());

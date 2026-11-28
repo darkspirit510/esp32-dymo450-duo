@@ -2,7 +2,6 @@
 
 #include "driver/gpio.h"
 #include "esp_log.h"
-#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -15,9 +14,10 @@ constexpr TickType_t kSampleTicks = pdMS_TO_TICKS(50);
 }  // namespace
 
 BootButtonWatch::BootButtonWatch(
-    WifiManager& wifi
+    WifiManager& wifi,
+    const printer::Clock& clock
 )
-    : wifi_(wifi) {}
+    : wifi_(wifi), clock_(clock) {}
 
 esp_err_t BootButtonWatch::start() {
     const gpio_config_t config{.pin_bit_mask = 1ULL << kBootPin,
@@ -39,7 +39,7 @@ void BootButtonWatch::run(void* self) {
     auto* watch = static_cast<BootButtonWatch*>(self);
     while (true) {
         const bool pressed = gpio_get_level(kBootPin) == 0;
-        if (watch->hold_.sample(pressed, esp_timer_get_time() / 1000)) {
+        if (watch->hold_.sample(pressed, watch->clock_.nowMs())) {
             ESP_LOGW(kTag, "BOOT held for 5 s");
             watch->wifi_.resetNow();
         }

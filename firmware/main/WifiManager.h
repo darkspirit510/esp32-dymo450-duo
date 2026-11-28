@@ -14,6 +14,7 @@
 #include "network/ReconnectBackoff.h"
 #include "network/SetupPortal.h"
 #include "network/SetupStation.h"
+#include "printer/Clock.h"
 
 /// esp_wifi glue. Two modes:
 /// - Station: joins the stored network and, when it is lost, retries forever with back-off. It never falls back
@@ -23,8 +24,9 @@
 /// The driver keeps its configuration in RAM; the credentials persist in the CredentialStore only.
 class WifiManager : public network::SetupStation, public http::WifiReset {
 public:
-    explicit WifiManager(
-        network::CredentialStore& credentials
+    WifiManager(
+        network::CredentialStore& credentials,
+        const printer::Clock& clock
     );
 
     /// Creates the netifs, starts the driver's event handling; call once before anything else.
@@ -36,15 +38,17 @@ public:
     /// Setup mode, step one: the radio up in station mode for the scan before the access point.
     esp_err_t startSetupScan();
     /// Setup mode, step two: the access point next to the station, handing out the portal as DHCP option 114.
+    /// It opens on the channel of the strongest network the scan saw, most likely the one to join: the station's
+    /// channel wins in AP+STA mode, so the access point would otherwise hop and drop the phone at the join.
     esp_err_t startAccessPoint(const std::string& name, network::SetupPortal& portal);
-    /// Closes the access point; the joined station carries on in Station mode.
+    /// Closes the access point; the joined station carries on in Station mode, reconnecting if it dropped.
     void finishSetup();
 
     /// Clears the credentials and reboots into Setup mode, right now.
     [[noreturn]] void resetNow();
 
     // SetupStation
-    std::vector<network::ScannedNetwork> scan() override;
+    std::optional<std::vector<network::ScannedNetwork>> scan() override;
     void connect(const network::WifiCredentials& credentials) override;
 
     // WifiReset: resetNow() a moment from now, so the reply that asked for it is sent first.
@@ -60,6 +64,7 @@ private:
     void onGotIp(const std::string& ip);
 
     network::CredentialStore& credentials_;
+    const printer::Clock& clock_;
     network::ReconnectBackoff backoff_;
     std::atomic<Mode> mode_ = Mode::Idle;
     esp_timer_handle_t retryTimer_ = nullptr;
@@ -70,4 +75,6 @@ private:
     network::SetupPortal* portal_ = nullptr;
     std::optional<network::WifiCredentials> joining_;
     int joinTries_ = 0;
+    /// The strongest scanned network's channel, for the access point.
+    uint8_t bestChannel_ = 1;
 };

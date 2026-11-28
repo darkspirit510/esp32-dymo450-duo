@@ -3,12 +3,12 @@ import { FakeEsp32 } from '../../fake-api/FakeEsp32.ts';
 import { ApiError } from './ApiError.ts';
 import { DeviceApi } from './DeviceApi.ts';
 
-/** A fetch whose reply never comes, unless the request is aborted. */
 /** `fetch` answered by a fake ESP32. */
 function fakeFetch(fake: FakeEsp32): typeof fetch {
   return (input, init) => fake.handle(new Request(new URL(String(input), 'http://dymo.local'), init));
 }
 
+/** A fetch whose reply never comes, unless the request is aborted. */
 const hangingFetch: typeof fetch = (_input, init) =>
   new Promise((_resolve, reject) => {
     init?.signal?.addEventListener('abort', () => reject(init.signal?.reason));

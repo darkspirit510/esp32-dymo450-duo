@@ -8,13 +8,12 @@
 #include "freertos/task.h"
 #include "lwip/sockets.h"
 #include "network/DnsResponder.h"
+#include "network/SetupPortal.h"
 
 namespace {
 
 constexpr const char* kTag = "dns";
 constexpr uint16_t kPort = 53;
-/// The access point's address, as SetupPortal::kAddress.
-constexpr std::array<uint8_t, 4> kAddress = {192, 168, 4, 1};
 /// Plain DNS over UDP stays within 512 bytes.
 constexpr size_t kMaxPacket = 512;
 
@@ -62,8 +61,8 @@ void CaptiveDns::run(void* self) {
         if (length <= 0) {
             continue;
         }
-        const auto reply =
-            network::DnsResponder::answer(std::span<const uint8_t>(packet.data(), static_cast<size_t>(length)), kAddress);
+        const std::span<const uint8_t> query(packet.data(), static_cast<size_t>(length));
+        const auto reply = network::DnsResponder::answer(query, network::SetupPortal::kAddress);
         if (reply) {
             sendto(fd, reply->data(), reply->size(), 0, reinterpret_cast<sockaddr*>(&from), fromLength);
         }

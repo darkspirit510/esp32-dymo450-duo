@@ -18,7 +18,6 @@
 #include "esp_mac.h"
 #include "esp_netif.h"
 #include "esp_random.h"
-#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "http/DesignerApi.h"
@@ -76,7 +75,7 @@ void printerTask(void*) {
 
 /// Setup mode: scan once, open DYMO-Setup-XXXX with the DNS catch-all and the portal, and return once a join
 /// worked and the success page had its time. The station carries on in Station mode afterwards.
-void runSetupMode(WifiManager& wifi, settings::HostnameSetting& hostname) {
+void runSetupMode(WifiManager& wifi, settings::HostnameSetting& hostname, const printer::Clock& clock) {
     ESP_LOGI(kTag, "no stored Wi-Fi: Setup mode");
     ESP_ERROR_CHECK(wifi.startSetupScan());
     static network::SetupPortal portal(wifi, hostname);
@@ -89,10 +88,10 @@ void runSetupMode(WifiManager& wifi, settings::HostnameSetting& hostname) {
     ESP_ERROR_CHECK(wifi.startAccessPoint(network::SetupPortal::accessPointName(mac), portal));
     static CaptiveDns dns;
     ESP_ERROR_CHECK(dns.start());
-    static PortalServer portalServer(portal);
+    static PortalServer portalServer(portal, clock);
     ESP_ERROR_CHECK(portalServer.start());
 
-    while (!portal.accessPointMayStop(esp_timer_get_time() / 1000)) {
+    while (!portal.accessPointMayStop(clock.nowMs())) {
         vTaskDelay(kSetupPass);
     }
     portalServer.stop();
@@ -110,19 +109,19 @@ extern "C" void app_main(void) {
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
 
+    static const UptimeClock clock;
     static NvsHostnameStore hostnameStore;
     static settings::HostnameSetting hostname(hostnameStore);
     static NvsCredentialStore credentials;
-    static WifiManager wifi(credentials);
+    static WifiManager wifi(credentials, clock);
     ESP_ERROR_CHECK(wifi.init());
     static MdnsAnnouncer mdns;
     if (mdns.start(hostname.current()) == ESP_OK) {
         hostname.setListener(&mdns);
     }
-    static BootButtonWatch bootButton(wifi);
+    static BootButtonWatch bootButton(wifi, clock);
     ESP_ERROR_CHECK(bootButton.start());
 
-    static const UptimeClock clock;
     static printer_usb::UsbHostTransport transport;
     static printer::PrinterCore core(transport, clock, printer::JobIdGenerator::bootIdFrom(esp_random()));
     static NvsLastMediaStore lastMediaStore;
@@ -146,7 +145,7 @@ extern "C" void app_main(void) {
     if (const auto stored = credentials.load()) {
         ESP_ERROR_CHECK(wifi.joinStored(*stored));
     } else {
-        runSetupMode(wifi, hostname);
+        runSetupMode(wifi, hostname, clock);
     }
     // Port 80 is the portal's during Setup mode, the designer's afterwards.
     ESP_ERROR_CHECK(server.start());

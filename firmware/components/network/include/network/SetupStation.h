@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <vector>
 
 #include "network/ScannedNetwork.h"
@@ -12,8 +13,9 @@ class SetupStation {
 public:
     virtual ~SetupStation() = default;
 
-    /// Scans and waits for the result. While the access point is up this may drop its clients for a moment.
-    virtual std::vector<ScannedNetwork> scan() = 0;
+    /// Scans and waits for the result; nothing if the radio could not scan (e.g. busy joining). While the access
+    /// point is up this may drop its clients for a moment.
+    virtual std::optional<std::vector<ScannedNetwork>> scan() = 0;
     /// Starts joining; the outcome comes back as `SetupPortal::onConnected` or `onConnectFailed`.
     /// The credentials are kept only once the join worked.
     virtual void connect(const WifiCredentials& credentials) = 0;

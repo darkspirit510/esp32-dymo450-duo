@@ -140,12 +140,33 @@ void test_an_open_network_needs_no_password() {
     TEST_ASSERT_EQUAL_STRING("", rig.station.joins[0].password.c_str());
 }
 
-void test_a_hostname_given_in_the_form_is_saved() {
+void test_a_hostname_given_in_the_form_is_saved_once_the_join_worked() {
     PortalRig rig;
 
     rig.portal.submit("ssid=Guest&hostname=shelf-printer");
+    TEST_ASSERT_EQUAL_STRING("dymo", rig.hostname.current().c_str());
+    rig.portal.onConnected("192.0.2.10", 0);
 
     TEST_ASSERT_EQUAL_STRING("shelf-printer", rig.hostname.current().c_str());
+}
+
+void test_a_failed_join_stores_no_hostname() {
+    PortalRig rig;
+
+    rig.portal.submit("ssid=Guest&hostname=shelf-printer");
+    rig.portal.onConnectFailed();
+
+    TEST_ASSERT_EQUAL_STRING("dymo", rig.hostname.current().c_str());
+    TEST_ASSERT_EQUAL_INT(0, rig.store.saves);
+}
+
+void test_a_failed_rescan_keeps_the_networks_already_listed() {
+    PortalRig rig;
+    rig.station.failScans = true;
+
+    assertRedirect("/", rig.portal.rescan());
+
+    assertContains("ExampleWifi", rig.portal.form().body);
 }
 
 void test_a_bad_form_is_shown_again_with_its_error_and_nothing_is_joined() {
@@ -253,7 +274,9 @@ void runSetupPortalTests() {
     RUN_TEST(test_submitting_joins_the_network_and_shows_the_result_page);
     RUN_TEST(test_the_form_fields_are_url_decoded);
     RUN_TEST(test_an_open_network_needs_no_password);
-    RUN_TEST(test_a_hostname_given_in_the_form_is_saved);
+    RUN_TEST(test_a_hostname_given_in_the_form_is_saved_once_the_join_worked);
+    RUN_TEST(test_a_failed_join_stores_no_hostname);
+    RUN_TEST(test_a_failed_rescan_keeps_the_networks_already_listed);
     RUN_TEST(test_a_bad_form_is_shown_again_with_its_error_and_nothing_is_joined);
     RUN_TEST(test_the_success_page_shows_the_local_name_and_the_leased_ip);
     RUN_TEST(test_a_failed_join_says_so_and_links_back_to_the_form);

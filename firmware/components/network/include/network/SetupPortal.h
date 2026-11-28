@@ -19,8 +19,10 @@ namespace network {
 /// HTTP handlers and Wi-Fi events call in from different tasks, so every call takes the portal's mutex.
 class SetupPortal {
 public:
-    /// The access point's address, which the DNS catch-all hands out for every name.
-    static constexpr const char* kAddress = "192.168.4.1";
+    /// The access point's address (esp_netif's default), which the DNS catch-all hands out for every name.
+    static constexpr std::array<uint8_t, 4> kAddress = {192, 168, 4, 1};
+    /// The portal itself, where any other page redirects and DHCP option 114 points.
+    static constexpr const char* kPortalUrl = "http://192.168.4.1/";
     /// How long the access point stays up after the success page was shown, so the phone can read it.
     static constexpr int64_t kShownGraceMs = 10000;
     /// How long it stays up after the join when nobody fetches the success page.
@@ -63,6 +65,8 @@ private:
     ScanList networks_;
     Join join_ = Join::None;
     std::string joining_;
+    /// The form's hostname, saved only once the join worked; empty keeps the current one.
+    std::string pendingHostname_;
     std::string ip_;
     std::optional<int64_t> connectedAtMs_;
     std::optional<int64_t> shownAtMs_;
