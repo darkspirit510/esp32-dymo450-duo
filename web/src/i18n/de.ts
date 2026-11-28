@@ -76,14 +76,25 @@ export const de: Messages = {
   'printer.disconnected': 'Drucker getrennt',
   'printer.busy': 'Drucker beschäftigt',
 
+  'waiting.title': 'Band einlegen',
+  'waiting.text': 'Bitte Band einlegen. Sobald es eingelegt ist, startet der Druck. Sonst Abbrechen drücken.',
+  'print.cancel': 'Abbrechen',
+
   'footer.summary': { one: '{count} Etikett wird gedruckt.', other: '{count} Etiketten werden gedruckt.' },
   'footer.empty': 'Nichts zu drucken: Text eingeben',
   'footer.copies': 'Kopien',
   'footer.fewer': 'Weniger Kopien',
   'footer.more': 'Mehr Kopien',
   'footer.print': 'Drucken',
+  'footer.printing': 'Drucke {current} von {copies}',
+  'footer.printed': '✓ Gedruckt',
   'footer.sending': 'Wird gesendet…',
   'footer.printFailed': 'Druck nicht gestartet: {reason}',
+
+  'banner.cancelled': 'Abgebrochen: {sent} von {count} gedruckt',
+  'banner.notPrinted': { one: '{missing} von {count} Etikett nicht gedruckt', other: '{missing} von {count} Etiketten nicht gedruckt' },
+  'banner.retry': 'Erneut versuchen',
+  'banner.dismiss': 'Schließen',
 
   'unknown-error': 'Etwas ist schiefgelaufen',
   'busy': 'Drucker beschäftigt',
