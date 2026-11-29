@@ -847,7 +847,7 @@ Source: *Test strategy for web app and firmware* (#14), *How to test-drive ESP-I
 ### Hardware
 
 - No automated hardware-in-the-loop and no self-hosted runner.
-- A **manual smoke checklist** in `docs/`, run on the real ESP32 and 450 Duo before every `v*` tag and ticked off in the release PR: tape print, label print, copies, no-cassette wait then insert, paper-out, unplug, OTA, and "download last job; bytes match the approved golden" once goldens exist.
+- A **manual smoke checklist** in `docs/` ([hardware-smoke-checklist.md](hardware-smoke-checklist.md)), run on the real ESP32 and 450 Duo before every `v*` tag and ticked off in the release PR: tape print, label print, copies, no-cassette wait then insert, paper-out, unplug, OTA, and "download last job; bytes match the approved golden" once goldens exist.
 
 ### CI
 
@@ -855,14 +855,16 @@ Every PR runs `tsc --noEmit`, Vitest in Node, Browser Mode with goldens, the e2e
 
 ## Placeholders confirmed by the first hardware slice
 
-Values the spec uses now; the first hardware build slice measures them alongside the approval goldens and the smoke checklist. They don't block slicing.
+Values the spec uses now; the first hardware build slice measures them alongside the approval goldens and the smoke checklist. They don't block slicing. The measuring steps are in the [manual smoke checklist](hardware-smoke-checklist.md#first-hardware-slice-goldens-and-placeholders).
 
-| Placeholder | Value now | How it's confirmed |
-|---|---|---|
-| Label bit order and mirror direction | a constant per printer in the encoder | the F-marker on the first Test pattern |
-| Label settle window | **3 s** | record label `ESC A` during a print and how long paper-out takes to appear |
-| Tape end padding | **6.6 mm** each end | measure a printed "Test Test Test" on 12 mm tape (DYMO shows 6.87 cm); compare with the printer's leader (NormalLeader 75 / MinLeader 61 lines) |
-| Partition offsets | as in the table | `idf.py partition-table` |
+| Placeholder | Value now | How it's confirmed | Status |
+|---|---|---|---|
+| Label bit order and mirror direction | a constant per printer in the encoder (`AsSent` for both) | an asymmetric `F` marker now; the "F↑ +" Test pattern once calibration ships | **open:** needs a print on the real 450 Duo |
+| Label settle window | **3 s** | record label `ESC A` during a print and how long paper-out takes to appear | **open:** needs a paper-out on the real 450 Duo |
+| Tape end padding | **6.6 mm** each end | measure a printed "Test Test Test" on 12 mm tape (DYMO shows 6.87 cm); compare with the printer's leader (NormalLeader 75 / MinLeader 61 lines) | **open:** needs a printed 12 mm tape |
+| Partition offsets | as in the table | `idf.py partition-table` | **confirmed:** `gen_esp32part.py --flash-size 16MB` verifies the table; `storage` ends at exactly 16 MB |
+
+The approval goldens stay open with the first three rows: they are captured with `GET /api/print/last.bin` only once those constants print correctly.
 
 ## Defaults set by this spec
 

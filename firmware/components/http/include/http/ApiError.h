@@ -10,6 +10,7 @@ enum class ApiError {
     Busy,
     PrinterDisconnected,
     InvalidHostname,
+    NoJob,
 };
 
 }  // namespace http

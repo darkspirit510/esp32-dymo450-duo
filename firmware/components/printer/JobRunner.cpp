@@ -135,6 +135,13 @@ const std::optional<PrintRequest>& JobRunner::lastRequest() const {
     return request_;
 }
 
+std::optional<std::vector<uint8_t>> JobRunner::lastCopy() const {
+    if (!request_ || job_->copiesSent == 0) {
+        return std::nullopt;
+    }
+    return encoder_.encodeCopy(*request_);
+}
+
 void JobRunner::onSendDone(Printer printer, bool ok) {
     if (phase_ != Phase::CopyInFlight || printer != job_->printer) {
         return;

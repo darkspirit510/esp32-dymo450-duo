@@ -244,6 +244,55 @@ void test_hostname_edits_and_forget_wifi_are_locked_while_busy() {
     TEST_ASSERT_EQUAL_INT(0, rig.wifiReset.requests);
 }
 
+void test_last_bin_is_one_copy_of_the_last_job_as_the_printer_received_it() {
+    ApiRig rig;
+    printTape(rig);
+    rig.run(3000);
+    const std::vector<uint8_t> sent = rig.fake.jobBytes(ApiRig::kTapeOut);
+    const std::vector<uint8_t> oneCopy(sent.begin(), sent.begin() + static_cast<std::ptrdiff_t>(sent.size() / 2));
+
+    const auto download = rig.api.lastJob();
+
+    TEST_ASSERT_TRUE(download.has_value());
+    TEST_ASSERT_EQUAL_STRING("job-b7f2-1-tape-12.bin", download->fileName.c_str());
+    TEST_ASSERT_EQUAL_size_t(oneCopy.size(), download->bytes.size());
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(oneCopy.data(), download->bytes.data(), oneCopy.size());
+}
+
+void test_last_bin_before_any_job_this_boot_is_no_job() {
+    ApiRig rig;
+
+    const auto download = rig.api.lastJob();
+
+    TEST_ASSERT_FALSE(download.has_value());
+    assertResponse(404, R"({"error":"no-job"})", download.error());
+}
+
+void test_last_bin_after_a_job_that_sent_no_copy_is_no_job() {
+    ApiRig rig;
+    rig.fake.removeCassette();
+    printTape(rig);
+    rig.run(2000);
+    rig.api.cancel();
+
+    const auto download = rig.api.lastJob();
+
+    TEST_ASSERT_FALSE(download.has_value());
+    assertResponse(404, R"({"error":"no-job"})", download.error());
+}
+
+void test_last_bin_while_a_job_runs_is_busy() {
+    ApiRig rig;
+    rig.fake.removeCassette();
+    printTape(rig);
+    rig.run(2000);
+
+    const auto download = rig.api.lastJob();
+
+    TEST_ASSERT_FALSE(download.has_value());
+    assertResponse(409, R"({"error":"busy"})", download.error());
+}
+
 void runDesignerApiTests() {
     RUN_TEST(test_a_valid_hostname_is_saved_announced_and_reported);
     RUN_TEST(test_the_hostname_may_come_json_escaped);
@@ -264,4 +313,8 @@ void runDesignerApiTests() {
     RUN_TEST(test_status_without_a_valid_printer_is_a_bad_request);
     RUN_TEST(test_status_ignores_other_parameters_however_they_are_written);
     RUN_TEST(test_device_reports_the_network_and_the_last_printed_media);
+    RUN_TEST(test_last_bin_is_one_copy_of_the_last_job_as_the_printer_received_it);
+    RUN_TEST(test_last_bin_before_any_job_this_boot_is_no_job);
+    RUN_TEST(test_last_bin_after_a_job_that_sent_no_copy_is_no_job);
+    RUN_TEST(test_last_bin_while_a_job_runs_is_busy);
 }

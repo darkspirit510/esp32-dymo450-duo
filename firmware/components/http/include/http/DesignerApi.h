@@ -1,9 +1,11 @@
 #pragma once
 
 #include <cstddef>
+#include <expected>
 #include <string>
 #include <string_view>
 
+#include "http/ApiDownload.h"
 #include "http/ApiError.h"
 #include "http/ApiResponse.h"
 #include "http/BodyReader.h"
@@ -42,6 +44,9 @@ public:
     ApiResponse putHostname(size_t contentLength, BodyReader& body);
     /// `202 {}`, then the Wi-Fi reset; the hostname stays. Locked while busy.
     ApiResponse forgetWifi();
+    /// `GET /api/print/last.bin`: one copy's DYMO bytes of the last job, as `job-<id>-<media>.bin`.
+    /// `busy` while a job runs, `no-job` unless the last job this boot sent a copy.
+    std::expected<ApiDownload, ApiResponse> lastJob();
 
     static ApiResponse error(ApiError error);
 

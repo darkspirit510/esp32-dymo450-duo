@@ -55,6 +55,31 @@ void test_smoke_a_print_is_accepted_over_http() {
     TEST_ASSERT_EQUAL_size_t(2 + 3 + 3 + 3 + 3 * 3 + 2, served.rig.fake.jobBytes(ApiRig::kTapeOut).size());
 }
 
+void test_smoke_the_last_job_downloads_as_a_named_binary_file() {
+    ServedRig served;
+    TEST_ASSERT_EQUAL_INT(202, served.client.exchange("POST", kPrint, kRows).status);
+    served.rig.run(2000);
+    const std::vector<uint8_t> sent = served.rig.fake.jobBytes(ApiRig::kTapeOut);
+
+    const auto response = served.client.exchange("GET", "/api/print/last.bin");
+
+    TEST_ASSERT_EQUAL_INT(200, response.status);
+    assertContains("Content-Type: application/octet-stream", response.headers);
+    assertContains(R"(Content-Disposition: attachment; filename="job-b7f2-1-tape-12.bin")", response.headers);
+    TEST_ASSERT_EQUAL_size_t(sent.size(), response.body.size());
+    TEST_ASSERT_EQUAL_HEX8_ARRAY(sent.data(), response.body.data(), sent.size());
+}
+
+void test_smoke_the_last_job_before_any_print_is_a_json_404() {
+    ServedRig served;
+
+    const auto response = served.client.exchange("GET", "/api/print/last.bin");
+
+    TEST_ASSERT_EQUAL_INT(404, response.status);
+    TEST_ASSERT_EQUAL_STRING(R"({"error":"no-job"})", response.body.c_str());
+    assertContains("Content-Type: application/json", response.headers);
+}
+
 void test_smoke_status_answers_json_over_http() {
     ServedRig served;
     served.rig.run(1500);
@@ -114,6 +139,8 @@ void runHttpServerTests() {
     RUN_TEST(test_smoke_forget_wifi_answers_202_over_http);
     RUN_TEST(test_smoke_a_print_is_accepted_over_http);
     RUN_TEST(test_smoke_status_answers_json_over_http);
+    RUN_TEST(test_smoke_the_last_job_downloads_as_a_named_binary_file);
+    RUN_TEST(test_smoke_the_last_job_before_any_print_is_a_json_404);
     RUN_TEST(test_smoke_a_second_print_while_busy_is_409);
     RUN_TEST(test_smoke_a_refused_large_upload_still_gets_its_409);
 }

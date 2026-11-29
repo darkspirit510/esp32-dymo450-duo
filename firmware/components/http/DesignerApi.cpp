@@ -180,6 +180,20 @@ ApiResponse DesignerApi::forgetWifi() {
     return {202, "{}"};
 }
 
+std::expected<ApiDownload, ApiResponse> DesignerApi::lastJob() {
+    const std::lock_guard<std::mutex> lock(core_.mutex());
+    auto& runner = core_.runner();
+    if (runner.busy()) {
+        return std::unexpected(error(ApiError::Busy));
+    }
+    auto copy = runner.lastCopy();
+    if (!copy) {
+        return std::unexpected(error(ApiError::NoJob));
+    }
+    const auto& job = *runner.job();
+    return ApiDownload{"job-" + job.id + "-" + job.media + ".bin", std::move(*copy)};
+}
+
 bool DesignerApi::busy() {
     const std::lock_guard<std::mutex> lock(core_.mutex());
     return core_.runner().busy();
