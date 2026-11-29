@@ -29,8 +29,8 @@ JobRunner::JobRunner(
     session_.setSessionListener(this);
 }
 
-void JobRunner::setObserver(JobObserver* observer) {
-    observer_ = observer;
+void JobRunner::addObserver(JobObserver* observer) {
+    observers_.push_back(observer);
 }
 
 std::expected<std::string, StartRefusal> JobRunner::start(PrintRequest request) {
@@ -194,8 +194,8 @@ void JobRunner::end(JobState state, JobError error) {
     copy_.shrink_to_fit();
     ESP_LOGI(kTag, "job %s ended: state %d, %u of %u sent", job_->id.c_str(), static_cast<int>(state),
              job_->copiesSent, job_->copies);
-    if (observer_ != nullptr) {
-        observer_->onJobEnded(*job_, *request_);
+    for (JobObserver* observer : observers_) {
+        observer->onJobEnded(*job_, *request_);
     }
 }
 

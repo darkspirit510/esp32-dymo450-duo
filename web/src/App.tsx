@@ -69,6 +69,8 @@ export function App({ version, fetch, settings, languages, pollMs = POLL_MS, pri
           fetch={fetch}
           api={api}
           busy={state.connection.value === 'printer.busy'}
+          poll={state.poll}
+          pollMs={pollMs}
         />
       )}
     </I18nContext.Provider>

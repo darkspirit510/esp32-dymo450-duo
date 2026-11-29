@@ -1,3 +1,4 @@
+import type { ReadonlySignal } from '@preact/signals';
 import { useEffect, useState } from 'preact/hooks';
 import { ApiError } from '../api/ApiError.ts';
 import type { DeviceApi } from '../api/DeviceApi.ts';
@@ -5,12 +6,18 @@ import type { DeviceInfo } from '../api/DeviceInfo.ts';
 import { useI18n } from '../i18n/I18nContext.ts';
 import type { MessageKey } from '../i18n/Messages.ts';
 import { en } from '../i18n/en.ts';
+import type { Translator } from '../i18n/Translator.ts';
+import type { PollResult } from '../workbench/PollResult.ts';
+import { agoText } from './deviceTime.ts';
+import { NtpServerField } from './NtpServerField.tsx';
 import { setupNetworkName, signalBars } from './signalBars.ts';
 
 interface DeviceSectionProps {
   api: DeviceApi;
   /** A job is waiting or running: hostname edits and Forget Wi-Fi are locked. */
   busy: boolean;
+  /** The latest status poll, for the Time row's time source. */
+  poll: ReadonlySignal<PollResult>;
 }
 
 type Load = { readonly kind: 'loading' } | { readonly kind: 'failed' } | { readonly kind: 'ok'; readonly info: DeviceInfo };
@@ -25,9 +32,9 @@ function codeKey(error: unknown): MessageKey {
 
 /**
  * Settings → Device, fetched each time the panel opens: the editable hostname, IP, Wi-Fi with its
- * signal, MAC, and Forget Wi-Fi behind a confirmation. NTP server and Time come with the Device clock.
+ * signal, MAC, the NTP server, the read-only Time row, and Forget Wi-Fi behind a confirmation.
  */
-export function DeviceSection({ api, busy }: DeviceSectionProps) {
+export function DeviceSection({ api, busy, poll }: DeviceSectionProps) {
   const t = useI18n();
   const [load, setLoad] = useState<Load>({ kind: 'loading' });
   const [hostname, setHostname] = useState('');
@@ -139,7 +146,10 @@ export function DeviceSection({ api, busy }: DeviceSectionProps) {
             </dd>
             <dt>{t.t('settings.mac')}</dt>
             <dd class="mono">{load.info.mac}</dd>
+            <dt>{t.t('settings.time')}</dt>
+            <dd>{timeText(t, poll.value, load.info.ntp)}</dd>
           </dl>
+          <NtpServerField api={api} ntp={load.info.ntp} />
           {busy && <p class="caption">{t.t('settings.busyLocked')}</p>}
           {forgotten ? (
             <p role="status">{t.t('settings.forgetWifiDone', { network: setupNetworkName(load.info.mac) })}</p>
@@ -170,6 +180,19 @@ export function DeviceSection({ api, busy }: DeviceSectionProps) {
       )}
     </section>
   );
+}
+
+/** "Synced via NTP (server) · 2 min ago", "From browser" or "Unknown". */
+function timeText(t: Translator, poll: PollResult, ntp: DeviceInfo['ntp']): string {
+  const source = poll.kind === 'ok' ? poll.status.timeSource : 'none';
+  if (source === 'ntp') {
+    const server = ntp.inUse ?? ntp.configured;
+    if (ntp.lastSyncAgoS === null) {
+      return t.t('settings.timeNtpPending', { server });
+    }
+    return t.t('settings.timeNtp', { server, ago: agoText(ntp.lastSyncAgoS, t.language) });
+  }
+  return t.t(source === 'browser' ? 'settings.timeBrowser' : 'settings.timeUnknown');
 }
 
 function SignalStrength({ rssi }: { rssi: number | null }) {

@@ -32,6 +32,11 @@ http::ApiResponse putHostname(ApiRig& rig, const std::string& json) {
     return rig.api.putHostname(json.size(), body);
 }
 
+http::ApiResponse putNtpServer(ApiRig& rig, const std::string& json) {
+    BytesBody body(std::vector<uint8_t>(json.begin(), json.end()));
+    return rig.api.putNtpServer(json.size(), body);
+}
+
 }  // namespace
 
 void test_a_print_is_accepted_with_its_job_id_and_sent_to_the_printer() {
@@ -180,6 +185,87 @@ void test_device_reports_the_network_and_the_last_printed_media() {
     TEST_ASSERT_EQUAL_STRING("tape-12", rig.store.stored.tape->media.c_str());
 }
 
+void test_status_has_no_time_until_a_browser_sends_now() {
+    ApiRig rig;
+
+    assertContains(R"("time":null,"timeSource":"none")", rig.api.status("printer=tape").body);
+}
+
+void test_the_browser_now_sets_the_device_clock_until_ntp_syncs() {
+    ApiRig rig;
+
+    rig.api.status("printer=tape&now=1795000000000");
+    rig.run(1000);
+
+    assertContains(R"("time":1795000001000,"timeSource":"browser")", rig.api.status("printer=tape").body);
+}
+
+void test_after_the_first_ntp_sync_the_browser_now_is_ignored() {
+    ApiRig rig;
+    rig.deviceClock.ntpTime(1795000500000);
+
+    const auto body = rig.api.status("printer=tape&now=1795000000000").body;
+
+    assertContains(R"("time":1795000500000,"timeSource":"ntp")", body);
+}
+
+void test_device_reports_the_ntp_server_setting_the_one_in_use_and_the_last_sync() {
+    ApiRig rig;
+    rig.ntpInfo.inUse = "pool.ntp.org";
+    rig.deviceClock.ntpTime(1795000500000);
+    rig.run(120000);
+
+    assertContains(R"("ntp":{"configured":"","inUse":"pool.ntp.org","lastSyncAgoS":120},)", rig.api.device().body);
+}
+
+void test_a_valid_ntp_server_is_saved_and_sntp_restarted() {
+    ApiRig rig;
+
+    assertResponse(200, "{}", putNtpServer(rig, R"({ "ntpServer": "192.0.2.123" })"));
+
+    TEST_ASSERT_EQUAL_STRING("192.0.2.123", rig.ntpStore.stored->c_str());
+    TEST_ASSERT_EQUAL_size_t(1, rig.sntp.changes.size());
+    assertContains(R"("configured":"192.0.2.123")", rig.api.device().body);
+}
+
+void test_an_empty_ntp_server_is_automatic() {
+    ApiRig rig;
+    putNtpServer(rig, R"({"ntpServer":"time.example.com"})");
+
+    assertResponse(200, "{}", putNtpServer(rig, R"({"ntpServer":""})"));
+
+    assertContains(R"("configured":"")", rig.api.device().body);
+}
+
+void test_an_ntp_server_that_is_no_hostname_or_ip_is_invalid_ntp_server() {
+    ApiRig rig;
+
+    assertResponse(400, R"({"error":"invalid-ntp-server"})", putNtpServer(rig, R"({"ntpServer":"pool ntp"})"));
+    assertResponse(400, R"({"error":"invalid-ntp-server"})", putNtpServer(rig, R"({"ntpServer":"192.0.2.300"})"));
+
+    TEST_ASSERT_EQUAL_INT(0, rig.ntpStore.saves);
+    TEST_ASSERT_EQUAL_size_t(0, rig.sntp.changes.size());
+}
+
+void test_an_ntp_server_body_that_is_not_the_expected_json_is_a_bad_request() {
+    ApiRig rig;
+
+    assertResponse(400, R"({"error":"bad-request"})", putNtpServer(rig, R"({"ntpServer":12})"));
+    assertResponse(400, R"({"error":"bad-request"})", putNtpServer(rig, R"({"server":"pool.ntp.org"})"));
+    assertResponse(400, R"({"error":"bad-request"})", putNtpServer(rig, "pool.ntp.org"));
+}
+
+void test_the_ntp_server_may_change_while_busy() {
+    ApiRig rig;
+    rig.fake.removeCassette();
+    rig.run(1000);
+    printTape(rig);
+    rig.run(1000);
+    assertContains(R"("busy":true)", rig.api.status("printer=tape").body);
+
+    assertResponse(200, "{}", putNtpServer(rig, R"({"ntpServer":"time.example.com"})"));
+}
+
 void test_a_valid_hostname_is_saved_announced_and_reported() {
     ApiRig rig;
 
@@ -313,6 +399,15 @@ void runDesignerApiTests() {
     RUN_TEST(test_status_without_a_valid_printer_is_a_bad_request);
     RUN_TEST(test_status_ignores_other_parameters_however_they_are_written);
     RUN_TEST(test_device_reports_the_network_and_the_last_printed_media);
+    RUN_TEST(test_status_has_no_time_until_a_browser_sends_now);
+    RUN_TEST(test_the_browser_now_sets_the_device_clock_until_ntp_syncs);
+    RUN_TEST(test_after_the_first_ntp_sync_the_browser_now_is_ignored);
+    RUN_TEST(test_device_reports_the_ntp_server_setting_the_one_in_use_and_the_last_sync);
+    RUN_TEST(test_a_valid_ntp_server_is_saved_and_sntp_restarted);
+    RUN_TEST(test_an_empty_ntp_server_is_automatic);
+    RUN_TEST(test_an_ntp_server_that_is_no_hostname_or_ip_is_invalid_ntp_server);
+    RUN_TEST(test_an_ntp_server_body_that_is_not_the_expected_json_is_a_bad_request);
+    RUN_TEST(test_the_ntp_server_may_change_while_busy);
     RUN_TEST(test_last_bin_is_one_copy_of_the_last_job_as_the_printer_received_it);
     RUN_TEST(test_last_bin_before_any_job_this_boot_is_no_job);
     RUN_TEST(test_last_bin_after_a_job_that_sent_no_copy_is_no_job);

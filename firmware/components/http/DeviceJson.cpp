@@ -50,11 +50,15 @@ std::string DeviceJson::build(const DeviceView& view) {
     }
     json.key("mac").string(view.network.mac);
 
-    // Empty until the Device clock slice: no NTP server configured, none in use, never synced.
     json.key("ntp").beginObject();
-    json.key("configured").string("");
-    json.key("inUse").null();
-    json.key("lastSyncAgoS").null();
+    json.key("configured").string(view.ntp.configured);
+    optionalString(json, "inUse", view.ntp.inUse);
+    json.key("lastSyncAgoS");
+    if (view.ntp.lastSyncAgoS) {
+        json.number(*view.ntp.lastSyncAgoS);
+    } else {
+        json.null();
+    }
     json.endObject();
 
     lastMedia(json, view.lastMedia);

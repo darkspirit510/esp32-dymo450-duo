@@ -16,6 +16,8 @@ public:
 
     /// The member's decoded text; nothing when it is missing or not a string.
     std::optional<std::string> string(std::string_view key) const;
+    /// The member's value when it is `true` or `false`; nothing otherwise.
+    std::optional<bool> boolean(std::string_view key) const;
 
 private:
     /// Walks the JSON text; defined in JsonFields.cpp.

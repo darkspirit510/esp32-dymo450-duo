@@ -47,9 +47,13 @@ std::string StatusJson::build(const StatusView& view) {
     json.key("version").string(view.version);
     json.key("uptimeMs").number(view.uptimeMs);
 
-    // Empty until the Device clock slice.
-    json.key("time").null();
-    json.key("timeSource").string("none");
+    json.key("time");
+    if (view.time) {
+        json.number(*view.time);
+    } else {
+        json.null();
+    }
+    json.key("timeSource").string(ApiNames::of(view.timeSource));
     // Empty until the OTA slice.
     json.key("update").beginObject();
     json.key("available").boolean(false);

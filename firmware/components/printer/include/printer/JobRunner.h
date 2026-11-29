@@ -41,7 +41,8 @@ public:
         JobIdGenerator& ids
     );
 
-    void setObserver(JobObserver* observer);
+    /// Each observer hears every job end, in the order added.
+    void addObserver(JobObserver* observer);
 
     /// Takes the job and returns its ID, or says why not. The job runs in the background.
     std::expected<std::string, StartRefusal> start(PrintRequest request);
@@ -84,7 +85,7 @@ private:
     const Clock& clock_;
     JobIdGenerator& ids_;
     DymoEncoder encoder_;
-    JobObserver* observer_ = nullptr;
+    std::vector<JobObserver*> observers_;
     std::optional<JobStatus> job_;
     std::optional<PrintRequest> request_;
     std::vector<uint8_t> copy_;

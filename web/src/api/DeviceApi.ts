@@ -1,6 +1,9 @@
 import { ApiError } from './ApiError.ts';
 import type { DeviceInfo } from './DeviceInfo.ts';
+import type { Diagnostics } from './Diagnostics.ts';
+import type { Download } from './Download.ts';
 import type { PrinterKind } from './Job.ts';
+import type { LogPage } from './LogPage.ts';
 import type { Status } from './Status.ts';
 
 /**
@@ -51,23 +54,72 @@ export class DeviceApi {
     });
   }
 
+  /** Saves the NTP server ("" for automatic); the device restarts SNTP with it. */
+  async setNtpServer(ntpServer: string): Promise<void> {
+    await this.call('/api/device/ntp-server', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ntpServer }),
+    });
+  }
+
   /** The device clears its Wi-Fi credentials and reboots into Setup mode. */
   async forgetWifi(): Promise<void> {
     await this.call('/api/device/forget-wifi', { method: 'POST' });
   }
 
+  /** Reset reason, uptime, boot and the Job history. */
+  async diagnostics(): Promise<Diagnostics> {
+    return (await this.call('/api/diagnostics', { method: 'GET', signal: AbortSignal.timeout(this.statusTimeoutMs) })) as Diagnostics;
+  }
+
+  /** The Device log lines after `after`. */
+  async logs(after: number): Promise<LogPage> {
+    return (await this.call(`/api/logs?after=${after}`, { method: 'GET', signal: AbortSignal.timeout(this.statusTimeoutMs) })) as LogPage;
+  }
+
+  /** Debug level in the Device log until turned off or the device restarts. */
+  async setVerbose(verbose: boolean): Promise<void> {
+    await this.call('/api/diagnostics/verbose', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ verbose }),
+    });
+  }
+
+  /** One copy's DYMO bytes of the last job, named as the device names it. */
+  async lastJob(): Promise<Download> {
+    const response = await this.fetch('/api/print/last.bin', { method: 'GET' });
+    if (!response.ok) {
+      throw await this.errorOf(response);
+    }
+    const disposition = response.headers.get('Content-Disposition') ?? '';
+    const fileName = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'last-job.bin';
+    return { fileName, bytes: await response.blob() };
+  }
+
   private async call(path: string, init: RequestInit): Promise<unknown> {
     const response = await this.fetch(path, init);
+    if (!response.ok) {
+      throw await this.errorOf(response);
+    }
+    try {
+      return await response.json();
+    } catch {
+      // An empty or non-JSON reply.
+      return null;
+    }
+  }
+
+  /** An error reply as its code; one without a readable code is `unknown-error`. */
+  private async errorOf(response: Response): Promise<ApiError> {
     let body: unknown = null;
     try {
       body = await response.json();
     } catch {
       // An empty or non-JSON reply: only the status code tells.
     }
-    if (!response.ok) {
-      const code = (body as { error?: unknown } | null)?.error;
-      throw new ApiError(typeof code === 'string' ? code : 'unknown-error');
-    }
-    return body;
+    const code = (body as { error?: unknown } | null)?.error;
+    return new ApiError(typeof code === 'string' ? code : 'unknown-error');
   }
 }

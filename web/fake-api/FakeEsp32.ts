@@ -8,8 +8,9 @@ const MAX_BODY_BYTES = 368_640;
 const HEAD_DOTS: Record<PrinterKind, number> = { label: 672, tape: 128 };
 /** ±3.0 mm in dots: 180 dpi tape, 300 dpi paper. */
 const MAX_OFFSET_DOTS = { tape: 21, paper: 35 } as const;
-const BOOT_ID = 'f4ke';
 const HISTORY_LENGTH = 20;
+/** About 1,000 lines fit the firmware's 64 KB ring. */
+const LOG_CAPACITY = 1000;
 const MAX_UINT32 = 4_294_967_295;
 const COMMON_PRINT_PARAMS = ['printer', 'bytesPerRow', 'rows', 'copies', 'media'];
 
@@ -32,6 +33,10 @@ type Options = {
   /** The label settle window before a job counts as done. */
   readonly settleMs?: number;
   readonly version?: string;
+  /** This boot's code; a new fake is a new boot. */
+  readonly bootId?: string;
+  /** How many Device log lines are kept before the oldest go. */
+  readonly logCapacity?: number;
 };
 
 /**
@@ -47,6 +52,8 @@ export class FakeEsp32 {
   private readonly settleMs: number;
   private readonly version: string;
   private readonly bootAt: number;
+  private readonly bootId: string;
+  private readonly logCapacity: number;
 
   private scenario: FakeScenario = 'ready';
   private job: MutableJob | null = null;
@@ -57,6 +64,9 @@ export class FakeEsp32 {
   private readonly calibration = new Map<string, { across: number; along: number }>();
   private labelPaperOut = false;
   private timeOffset: number | null = null;
+  /** Uptime of the last NTP sync; once set, browser time is ignored for the rest of the boot. */
+  private ntpSyncedAt: number | null = null;
+  private lastSeq = 0;
   private hostname = 'dymo';
   private ntpServer = '';
   private verbose = false;
@@ -68,6 +78,8 @@ export class FakeEsp32 {
     this.settleMs = options.settleMs ?? 3000;
     this.version = options.version ?? '0-gfake000';
     this.bootAt = this.now();
+    this.bootId = options.bootId ?? 'f4ke';
+    this.logCapacity = options.logCapacity ?? LOG_CAPACITY;
     this.log('info', 'main', 'fake ESP32 booted');
   }
 
@@ -75,6 +87,13 @@ export class FakeEsp32 {
     this.scenario = scenario;
     this.log('info', 'fake', `scenario ${scenario}`);
     this.advance();
+  }
+
+  /** NTP synced at `epochMs`: the clock follows it, and browser time is ignored from now on. */
+  syncNtp(epochMs: number): void {
+    this.timeOffset = epochMs - this.uptime();
+    this.ntpSyncedAt = this.uptime();
+    this.log('info', 'sntp', `time synced from ${this.ntpInUse()}`);
   }
 
   /** Answers one request. Rejects with a `TypeError`, like `fetch` does, for the API while offline. */
@@ -122,7 +141,7 @@ export class FakeEsp32 {
       case 'GET /api/diagnostics':
         return json(200, this.diagnostics());
       case 'GET /api/logs':
-        return this.logsAfter(Number(url.searchParams.get('after') ?? '0'));
+        return this.logsAfter(url.searchParams.get('after'));
       case 'PUT /api/diagnostics/verbose':
         return this.putVerbose(request);
       default:
@@ -138,6 +157,11 @@ export class FakeEsp32 {
         return json(400, { error: 'bad-request' });
       }
       this.setScenario(scenario);
+      return new Response(null, { status: 204 });
+    }
+    if (request.method === 'POST' && url.pathname === '/__fake/ntp-sync') {
+      const body = (await readJson(request)) as { time?: unknown } | null;
+      this.syncNtp(typeof body?.time === 'number' ? body.time : this.now());
       return new Response(null, { status: 204 });
     }
     if (request.method === 'GET' && url.pathname === '/__fake/jobs') {
@@ -188,7 +212,7 @@ export class FakeEsp32 {
     this.jobCounter += 1;
     this.received.push({ query: Object.fromEntries(params), bytes: body.length });
     this.job = {
-      id: `${BOOT_ID}-${this.jobCounter}`,
+      id: `${this.bootId}-${this.jobCounter}`,
       printer,
       media,
       state: 'waiting-for-media',
@@ -248,7 +272,7 @@ export class FakeEsp32 {
     if (rawNow !== null && now === null) {
       return error('bad-request');
     }
-    if (now !== null && now > 0) {
+    if (now !== null && now > 0 && this.ntpSyncedAt === null) {
       this.timeOffset = now - this.uptime();
     }
     // While a job waits or runs, the poller stays on the job's printer.
@@ -264,7 +288,7 @@ export class FakeEsp32 {
       version: this.version,
       uptimeMs: this.uptime(),
       time: this.timeOffset === null ? null : this.uptime() + this.timeOffset,
-      timeSource: this.timeOffset === null ? 'none' : 'browser',
+      timeSource: this.ntpSyncedAt !== null ? 'ntp' : this.timeOffset === null ? 'none' : 'browser',
       update: this.update(),
       ota: { state: 'idle', done: 0, total: 0 },
       lastUpdate: null,
@@ -280,7 +304,11 @@ export class FakeEsp32 {
       ssid: 'ExampleWifi',
       rssi: -58,
       mac: '00:00:5e:00:53:01',
-      ntp: { configured: this.ntpServer, inUse: this.ntpServer === '' ? 'pool.ntp.org' : this.ntpServer, lastSyncAgoS: null },
+      ntp: {
+        configured: this.ntpServer,
+        inUse: this.ntpInUse(),
+        lastSyncAgoS: this.ntpSyncedAt === null ? null : Math.floor((this.uptime() - this.ntpSyncedAt) / 1000),
+      },
       lastMedia: { ...this.lastMedia },
     };
   }
@@ -314,10 +342,14 @@ export class FakeEsp32 {
   private async putNtpServer(request: Request): Promise<Response> {
     const body = (await readJson(request)) as { ntpServer?: unknown } | null;
     const server = body?.ntpServer;
-    if (typeof server !== 'string' || (server !== '' && !/^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/.test(server))) {
+    if (typeof server !== 'string') {
+      return error('bad-request');
+    }
+    if (!isNtpServer(server)) {
       return error('invalid-ntp-server');
     }
     this.ntpServer = server;
+    this.log('info', 'sntp', `SNTP restarted with ${this.ntpInUse()}`);
     return json(200, {});
   }
 
@@ -353,17 +385,28 @@ export class FakeEsp32 {
       return error('bad-request');
     }
     this.verbose = body.verbose;
+    this.log('info', 'diag', `verbose logging ${body.verbose ? 'on' : 'off'}`);
     return json(200, {});
   }
 
   private diagnostics(): unknown {
-    return { resetReason: 'power-on', uptimeMs: this.uptime(), bootId: BOOT_ID, verbose: this.verbose, jobs: this.history };
+    return { resetReason: 'power-on', uptimeMs: this.uptime(), bootId: this.bootId, verbose: this.verbose, jobs: this.history };
   }
 
-  private logsAfter(after: number): Response {
+  /** As the firmware: lines after `after` (plain digits, 0 when missing), and how many it missed. */
+  private logsAfter(rawAfter: string | null): Response {
+    const after = rawAfter === null ? 0 : digits(rawAfter, 0, MAX_UINT32);
+    if (after === null) {
+      return error('bad-request');
+    }
+    const oldest = this.logs[0]?.seq ?? this.lastSeq + 1;
+    const dropped = after + 1 < oldest && after < this.lastSeq ? oldest - after - 1 : 0;
     const entries = this.logs.filter((entry) => entry.seq > after);
-    const next = this.logs.at(-1)?.seq ?? 0;
-    return json(200, { bootId: BOOT_ID, next, dropped: false, entries });
+    return json(200, { bootId: this.bootId, next: this.lastSeq, dropped, entries });
+  }
+
+  private ntpInUse(): string {
+    return this.ntpServer === '' ? 'pool.ntp.org' : this.ntpServer;
   }
 
   private update(): Status['update'] {
@@ -406,6 +449,9 @@ export class FakeEsp32 {
       }
       return;
     }
+    for (let copy = job.copiesSent + 1; copy <= sent; copy++) {
+      this.log('debug', 'job', `job ${job.id}: copy ${copy} sent`);
+    }
     job.copiesSent = sent;
     if (sent < limit) {
       return;
@@ -446,8 +492,14 @@ export class FakeEsp32 {
     return this.now() - this.bootAt;
   }
 
+  /** Debug lines are kept only while Verbose logging is on, as on the device. */
   private log(level: string, tag: string, msg: string): void {
-    this.logs.push({ seq: (this.logs.at(-1)?.seq ?? 0) + 1, uptimeMs: this.uptime(), level, tag, msg });
+    if (level === 'debug' && !this.verbose) {
+      return;
+    }
+    this.lastSeq += 1;
+    this.logs.push({ seq: this.lastSeq, uptimeMs: this.uptime(), level, tag, msg });
+    this.logs.splice(0, Math.max(0, this.logs.length - this.logCapacity));
   }
 }
 
@@ -512,6 +564,24 @@ function digits(value: string | null | undefined, min: number, max: number): num
   }
   const number = Number(value);
   return number >= min && number <= max ? number : null;
+}
+
+/**
+ * As the firmware's NtpServerSetting: empty (automatic), a dotted-quad IPv4 address, or a hostname of
+ * dot-separated DNS labels (letters in either case, at most 253 characters).
+ */
+function isNtpServer(server: string): boolean {
+  if (server === '') {
+    return true;
+  }
+  if (server.length > 253) {
+    return false;
+  }
+  const parts = server.split('.');
+  if (/^[0-9.]+$/.test(server)) {
+    return parts.length === 4 && parts.every((part) => /^(0|[1-9]\d{0,2})$/.test(part) && Number(part) <= 255);
+  }
+  return parts.every((label) => /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/.test(label));
 }
 
 /** A Media slug of `printer`: `tape-…` or `paper-…`, then `a–z 0–9 -`, at most 32 characters. */

@@ -1,1 +1,5 @@
 CONFIG_IDF_TARGET="linux"
+
+# As on the device: Info by default, Debug compiled in for Verbose logging.
+CONFIG_LOG_DEFAULT_LEVEL_INFO=y
+CONFIG_LOG_MAXIMUM_LEVEL_DEBUG=y

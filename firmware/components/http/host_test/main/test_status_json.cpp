@@ -15,7 +15,7 @@ using printer::PrinterState;
 
 namespace {
 
-/// Until the clock, update and OTA slices fill them, these fields carry their empty values.
+/// With no time source; until the update and OTA slices fill them, those fields carry their empty values.
 const std::string kEmptyTail =
     R"("time":null,"timeSource":"none",)"
     R"("update":{"available":false,"latest":null,"checkedAgoS":null},)"
@@ -93,9 +93,22 @@ void test_every_job_state_printer_state_and_error_is_kebab_case() {
     TEST_ASSERT_NOT_NULL(strstr(StatusJson::build(view).c_str(), R"("error":"printer-disconnected")"));
 }
 
+void test_status_with_a_time_source_reports_the_wall_time_and_where_it_came_from() {
+    StatusView view = idleTape();
+    view.time = 1795000000000;
+    view.timeSource = device_clock::TimeSource::Ntp;
+
+    TEST_ASSERT_NOT_NULL(strstr(StatusJson::build(view).c_str(), R"("time":1795000000000,"timeSource":"ntp",)"));
+
+    view.timeSource = device_clock::TimeSource::Browser;
+
+    TEST_ASSERT_NOT_NULL(strstr(StatusJson::build(view).c_str(), R"("time":1795000000000,"timeSource":"browser",)"));
+}
+
 void runStatusJsonTests() {
     RUN_TEST(test_status_before_any_job_has_a_null_job);
     RUN_TEST(test_status_of_the_spec_example_job_waiting_for_media);
     RUN_TEST(test_a_failed_label_job_names_its_error_and_the_printer_its_state);
     RUN_TEST(test_every_job_state_printer_state_and_error_is_kebab_case);
+    RUN_TEST(test_status_with_a_time_source_reports_the_wall_time_and_where_it_came_from);
 }

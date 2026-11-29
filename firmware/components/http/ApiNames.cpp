@@ -78,10 +78,80 @@ std::string_view ApiNames::of(ApiError error) {
             return "printer-disconnected";
         case ApiError::InvalidHostname:
             return "invalid-hostname";
+        case ApiError::InvalidNtpServer:
+            return "invalid-ntp-server";
         case ApiError::NoJob:
             return "no-job";
     }
     return "bad-request";
+}
+
+std::string_view ApiNames::of(device_clock::TimeSource source) {
+    switch (source) {
+        case device_clock::TimeSource::None:
+            return "none";
+        case device_clock::TimeSource::Browser:
+            return "browser";
+        case device_clock::TimeSource::Ntp:
+            return "ntp";
+    }
+    return "none";
+}
+
+std::string_view ApiNames::of(diagnostics::ResetReason reason) {
+    using diagnostics::ResetReason;
+    switch (reason) {
+        case ResetReason::Unknown:
+            return "unknown";
+        case ResetReason::PowerOn:
+            return "power-on";
+        case ResetReason::External:
+            return "external";
+        case ResetReason::Software:
+            return "software";
+        case ResetReason::Panic:
+            return "panic";
+        case ResetReason::InterruptWatchdog:
+            return "interrupt-watchdog";
+        case ResetReason::TaskWatchdog:
+            return "task-watchdog";
+        case ResetReason::Watchdog:
+            return "watchdog";
+        case ResetReason::DeepSleep:
+            return "deep-sleep";
+        case ResetReason::Brownout:
+            return "brownout";
+        case ResetReason::Sdio:
+            return "sdio";
+        case ResetReason::Usb:
+            return "usb";
+        case ResetReason::Jtag:
+            return "jtag";
+        case ResetReason::Efuse:
+            return "efuse";
+        case ResetReason::PowerGlitch:
+            return "power-glitch";
+        case ResetReason::CpuLockup:
+            return "cpu-lockup";
+    }
+    return "unknown";
+}
+
+std::string_view ApiNames::of(diagnostics::LogLevel level) {
+    using diagnostics::LogLevel;
+    switch (level) {
+        case LogLevel::Error:
+            return "error";
+        case LogLevel::Warn:
+            return "warn";
+        case LogLevel::Info:
+            return "info";
+        case LogLevel::Debug:
+            return "debug";
+        case LogLevel::Verbose:
+            return "verbose";
+    }
+    return "info";
 }
 
 int ApiNames::httpStatus(ApiError error) {
@@ -89,6 +159,7 @@ int ApiNames::httpStatus(ApiError error) {
         case ApiError::BadRequest:
         case ApiError::BadGeometry:
         case ApiError::InvalidHostname:
+        case ApiError::InvalidNtpServer:
             return 400;
         case ApiError::NoJob:
             return 404;

@@ -217,8 +217,11 @@ std::optional<JsonFields> JsonFields::parse(std::string_view json) {
             }
             member.isString = true;
             member.text = std::move(*text);
-        } else if (!cursor.takeWord("true") && !cursor.takeWord("false") && !cursor.takeWord("null") &&
-                   !cursor.number()) {
+        } else if (cursor.takeWord("true")) {
+            member.text = "true";
+        } else if (cursor.takeWord("false")) {
+            member.text = "false";
+        } else if (!cursor.takeWord("null") && !cursor.number()) {
             return std::nullopt;
         }
         fields.members_.push_back(std::move(member));
@@ -238,6 +241,18 @@ std::optional<std::string> JsonFields::string(std::string_view key) const {
                 return std::nullopt;
             }
             return member.text;
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<bool> JsonFields::boolean(std::string_view key) const {
+    for (const auto& member : members_) {
+        if (member.key == key) {
+            if (member.isString || (member.text != "true" && member.text != "false")) {
+                return std::nullopt;
+            }
+            return member.text == "true";
         }
     }
     return std::nullopt;
