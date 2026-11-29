@@ -1,7 +1,15 @@
-/** Room left around the label inside the work area, per side, in CSS px. */
-const WORK_PADDING_PX = 40;
-/** A long tape is never drawn thinner than this across, so it stays easy to type on; it scrolls sideways instead. */
-const MIN_ACROSS_PX = 96;
+/**
+ * Room left around the label inside the work area, per side, and the height across below which a long
+ * tape is not drawn, so it stays easy to type on (it scrolls sideways instead); both in CSS px.
+ */
+export type CanvasRoom = {
+  readonly paddingPx: number;
+  readonly minAcrossPx: number;
+};
+
+export const WORKBENCH_CANVAS: CanvasRoom = { paddingPx: 40, minAcrossPx: 96 };
+/** A phone has less room: a short tape fits across the screen, and a long one is still big enough to type on. */
+export const PHONE_CANVAS: CanvasRoom = { paddingPx: 16, minAcrossPx: 48 };
 const MAX_PX_PER_MM = 10;
 /** Ruler numbers need about this much room each. */
 const LABEL_ROOM_PX = 24;
@@ -39,9 +47,15 @@ export function rulerTicks(lengthMm: number, pxPerMm: number): RulerTick[] {
  * CSS px per mm for the label on the canvas: the whole label fits the work area, but a long tape keeps
  * a usable height (and scrolls sideways), and small labels stop growing at 10 px per mm.
  */
-export function canvasScale(alongMm: number, acrossMm: number, areaWidthPx: number, areaHeightPx: number): number {
-  const width = Math.max(0, areaWidthPx - 2 * WORK_PADDING_PX);
-  const height = Math.max(0, areaHeightPx - 2 * WORK_PADDING_PX);
+export function canvasScale(
+  alongMm: number,
+  acrossMm: number,
+  areaWidthPx: number,
+  areaHeightPx: number,
+  room: CanvasRoom = WORKBENCH_CANVAS,
+): number {
+  const width = Math.max(0, areaWidthPx - 2 * room.paddingPx);
+  const height = Math.max(0, areaHeightPx - 2 * room.paddingPx);
   const fits = Math.min(width / alongMm, height / acrossMm);
-  return Math.min(MAX_PX_PER_MM, Math.max(fits, MIN_ACROSS_PX / acrossMm));
+  return Math.min(MAX_PX_PER_MM, Math.max(fits, room.minAcrossPx / acrossMm));
 }

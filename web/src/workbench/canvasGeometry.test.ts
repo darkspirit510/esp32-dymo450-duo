@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canvasScale, rulerTicks } from './canvasGeometry.ts';
+import { canvasScale, PHONE_CANVAS, rulerTicks } from './canvasGeometry.ts';
 
 describe('rulerTicks', () => {
   it('ticks every mm and numbers every cm from 0 at the label edge when zoomed in', () => {
@@ -48,6 +48,18 @@ describe('canvasScale', () => {
 
   it('never zooms in beyond 10 px per mm', () => {
     expect(canvasScale(40, 12, 3000, 2000)).toBe(10);
+  });
+
+  it('fits a short 6 mm tape across a phone, with less room around it and a lower minimum height', () => {
+    // 4 cm of 6 mm tape in a 368 px wide phone work area (390 px minus the rulers).
+    const scale = canvasScale(40, 6, 368, 500, PHONE_CANVAS);
+
+    expect(scale * 40).toBeLessThanOrEqual(368 - 2 * PHONE_CANVAS.paddingPx);
+    expect(scale * 6).toBeGreaterThanOrEqual(PHONE_CANVAS.minAcrossPx);
+  });
+
+  it('still keeps a long tape tall enough to type on a phone', () => {
+    expect(canvasScale(1000, 12, 368, 500, PHONE_CANVAS) * 12).toBeCloseTo(PHONE_CANVAS.minAcrossPx, 5);
   });
 
   it('still gives a usable scale for an area not measured yet', () => {
