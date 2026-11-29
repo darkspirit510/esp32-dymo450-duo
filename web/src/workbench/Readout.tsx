@@ -1,12 +1,15 @@
 import { useI18n } from '../i18n/I18nContext.ts';
+import { FitChips } from './FitChips.tsx';
 import type { WorkbenchState } from './WorkbenchState.ts';
 
 interface ReadoutProps {
   state: WorkbenchState;
+  /** The phone shows the fit warnings as the amber chips here, since it has no footer for them. */
+  chips?: boolean;
 }
 
 /** The corner readout: label size in mm, the font size (and the fitted size) and the fit warnings. */
-export function Readout({ state }: ReadoutProps) {
+export function Readout({ state, chips = false }: ReadoutProps) {
   const t = useI18n();
   const media = state.media.value;
   const design = state.design.value;
@@ -23,11 +26,15 @@ export function Readout({ state }: ReadoutProps) {
     <div class="readout">
       <span>{size}</span>
       <span>{fontSize}</span>
-      {layout.warnings.map((warning) => (
-        <span key={warning} class="readout-warning">
-          {t.t(`warning.${warning}`)}
-        </span>
-      ))}
+      {chips ? (
+        <FitChips warnings={layout.warnings} />
+      ) : (
+        layout.warnings.map((warning) => (
+          <span key={warning} class="readout-warning">
+            {t.t(`warning.${warning}`)}
+          </span>
+        ))
+      )}
     </div>
   );
 }

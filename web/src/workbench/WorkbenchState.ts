@@ -83,6 +83,8 @@ export class WorkbenchState {
     const job = this.job.value;
     return job?.id === own.id ? { copiesSent: job.copiesSent, copies: job.copies } : { copiesSent: 0, copies: own.copies };
   });
+  /** Copies and Print stay greyed out from pressing Print until ✓ Printed is gone. */
+  readonly locked = computed(() => this.sending.value || this.progress.value !== null || this.outcome.value?.kind === 'printed');
   readonly updateAvailable = computed(() => {
     const poll = this.poll.value;
     return poll.kind === 'ok' && poll.status.update.available;

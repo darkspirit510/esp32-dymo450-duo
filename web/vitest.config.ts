@@ -28,6 +28,8 @@ export default mergeConfig(
               enabled: true,
               provider: playwright(),
               headless: true,
+              // A laptop-sized frame, so the Workbench renders; the phone tests set their own viewport.
+              viewport: { width: 1280, height: 800 },
               instances: [{ browser: 'chromium' }],
               commands: repoFileCommands,
             },

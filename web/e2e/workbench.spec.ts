@@ -1,20 +1,21 @@
 import { expect, test } from '@playwright/test';
+import { onPhone, pickMedia, typeLabel } from './designer.ts';
 
 /*
- * The core path against the fake ESP32 API, on iPad landscape, iPad portrait and laptop.
- * The dev server's fake records every job it accepts (`GET /__fake/jobs`).
+ * The core path against the fake ESP32 API, on iPad landscape, iPad portrait, laptop, and phone
+ * portrait and landscape. The dev server's fake records every job it accepts (`GET /__fake/jobs`).
  */
 
 test.beforeEach(async ({ request }) => {
   await request.post('/__fake/reset');
 });
 
-test('pick Media, type and print', async ({ page, request }) => {
+test('pick Media, type and print', async ({ page, request }, testInfo) => {
   await page.goto('/');
   await expect(page).toHaveTitle('DYMO Label Designer');
 
-  await page.getByRole('button', { name: /^12 mm tape/ }).click();
-  await page.getByRole('textbox', { name: 'Label text' }).fill('Test');
+  await pickMedia(page, testInfo, /^12 mm tape/);
+  await typeLabel(page, testInfo, 'Test');
   await expect(page.getByRole('status')).toContainText('Tape printer');
   await expect(page.getByRole('status')).toContainText('Ready');
   await page.getByRole('button', { name: 'More copies' }).click();
@@ -30,6 +31,7 @@ test('pick Media, type and print', async ({ page, request }) => {
 });
 
 test('lays the Workbench out for the viewport', async ({ page }, testInfo) => {
+  test.skip(onPhone(testInfo), 'phones get the phone layout');
   await page.goto('/');
   const viewport = page.viewportSize();
   const picker = await page.getByRole('complementary', { name: 'Media' }).boundingBox();
@@ -51,4 +53,32 @@ test('lays the Workbench out for the viewport', async ({ page }, testInfo) => {
   expect(toolbar.height).toBeLessThan(70);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
   await expect(page.getByRole('button', { name: 'Print', exact: true })).toBeInViewport();
+});
+
+test('lays the phone out for the viewport', async ({ page }, testInfo) => {
+  test.skip(!onPhone(testInfo), 'larger screens keep the Workbench');
+  await page.goto('/');
+  const viewport = page.viewportSize();
+  const media = await page.getByRole('button', { name: /^Media:/ }).boundingBox();
+  const label = await page.getByRole('textbox', { name: 'Label text' }).boundingBox();
+  const print = await page.getByRole('button', { name: 'Print', exact: true }).boundingBox();
+  if (viewport === null || media === null || label === null || print === null) {
+    throw new Error('layout not measurable');
+  }
+
+  await expect(page.getByRole('complementary', { name: 'Media' })).toHaveCount(0);
+  await expect(page.getByRole('toolbar')).toHaveCount(0);
+  expect(media.y).toBeLessThan(label.y);
+  if (testInfo.project.name === 'phone-landscape') {
+    // The Format side panel on the right, with a full-width Print at its foot.
+    await expect(page.getByRole('region', { name: 'Format' })).toBeInViewport();
+    expect(print.x).toBeGreaterThan(label.x + label.width);
+    expect(print.width).toBeGreaterThan(250);
+  } else {
+    // The bottom bar under the label, no sheet open.
+    await expect(page.getByRole('region', { name: 'Format' })).toHaveCount(0);
+    expect(print.y).toBeGreaterThan(label.y + label.height);
+  }
+  expect(print.y + print.height).toBeLessThanOrEqual(viewport.height);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
 });

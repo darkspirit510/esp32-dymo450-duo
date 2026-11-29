@@ -50,6 +50,7 @@ export const de: Messages = {
   'toolbar.italicShort': 'K',
   'toolbar.underline': 'Unterstrichen',
   'toolbar.underlineShort': 'U',
+  'toolbar.style': 'Stil',
   'toolbar.horizontalAlign': 'Horizontale Ausrichtung',
   'toolbar.left': 'Links',
   'toolbar.center': 'Zentriert',
@@ -111,6 +112,10 @@ export const de: Messages = {
   'banner.notPrinted': { one: '{missing} von {count} Etikett nicht gedruckt', other: '{missing} von {count} Etiketten nicht gedruckt' },
   'banner.retry': 'Erneut versuchen',
   'banner.dismiss': 'Schließen',
+
+  'phone.media': 'Medien: {media}',
+  'phone.done': 'Fertig',
+  'phone.closeSheet': 'Schließen',
 
   'unknown-error': 'Etwas ist schiefgelaufen',
   'busy': 'Drucker beschäftigt',

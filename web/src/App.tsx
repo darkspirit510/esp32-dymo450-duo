@@ -5,6 +5,8 @@ import { I18nContext } from './i18n/I18nContext.ts';
 import { messagesOf, pickLanguage, type LanguageCode } from './i18n/languages.ts';
 import { Translator } from './i18n/Translator.ts';
 import type { BrowserSettings } from './persistence/BrowserSettings.ts';
+import { Phone } from './phone/Phone.tsx';
+import { useScreenLayout } from './phone/useScreenLayout.ts';
 import { CanvasTextMeasure } from './render/CanvasTextMeasure.ts';
 import { SettingsPanel } from './settings/SettingsPanel.tsx';
 import { Workbench } from './workbench/Workbench.tsx';
@@ -27,7 +29,7 @@ interface AppProps {
   printedMs?: number;
 }
 
-/** The designer. The bundled fonts must be loaded before it renders, so text is measured in them. */
+/** The designer: the Workbench, or the phone layout on small screens. The bundled fonts must be loaded before it renders, so text is measured in them. */
 export function App({ version, fetch, settings, languages, pollMs = POLL_MS, printedMs = PRINTED_MS }: AppProps) {
   const [language, setLanguage] = useState<LanguageCode>(() => settings.language() ?? pickLanguage(languages));
   const [showRulers, setShowRulers] = useState(() => settings.showRulers());
@@ -48,10 +50,17 @@ export function App({ version, fetch, settings, languages, pollMs = POLL_MS, pri
     document.documentElement.lang = language;
   }, [language]);
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const openSettings = useCallback(() => setSettingsOpen(true), []);
+  // Phones get the Canvas + sheets layout; both layouts share one WorkbenchState, so turning keeps everything.
+  const layout = useScreenLayout();
 
   return (
     <I18nContext.Provider value={translator}>
-      <Workbench state={state} showRulers={showRulers} onOpenSettings={() => setSettingsOpen(true)} />
+      {layout === 'workbench' ? (
+        <Workbench state={state} showRulers={showRulers} onOpenSettings={openSettings} />
+      ) : (
+        <Phone state={state} showRulers={showRulers} landscape={layout === 'phone-landscape'} onOpenSettings={openSettings} />
+      )}
       {settingsOpen && (
         <SettingsPanel
           version={version}

@@ -1,0 +1,401 @@
+/* The phone layout, "Canvas + sheets": the shorter viewport side is below 600 px (chosen in App). Tokens from app.css. */
+.phone {
+  display: grid;
+  height: 100vh;
+  height: 100dvh;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: 'top' 'work' 'sheet' 'foot';
+}
+
+.phone > .top-bar {
+  grid-area: top;
+}
+
+.phone > .work {
+  grid-area: work;
+}
+
+.phone > .sheet {
+  grid-area: sheet;
+}
+
+.phone > .phone-foot {
+  grid-area: foot;
+}
+
+.phone-top-bar {
+  padding: 4px 8px;
+  min-height: 52px;
+}
+
+.media-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 80%;
+  min-height: 44px;
+  padding: 0 14px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+}
+
+.media-button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.media-button-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phone .gear,
+.btn.done {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.btn.done {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.phone .stage {
+  /* PHONE_CANVAS.paddingPx around the label; extra room below for the readout. */
+  padding: 16px 16px 56px;
+}
+
+/* ---------- sheets: above the bottom bar, at most half the screen, so the label stays visible ---------- */
+.sheet {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 50vh;
+  max-height: 50dvh;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -10px 24px rgba(0, 0, 0, 0.08);
+}
+
+.sheet-grab {
+  width: 36px;
+  height: 5px;
+  margin: 6px auto 0;
+  border-radius: 3px;
+  background: var(--line);
+  flex: none;
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 6px 0 16px;
+  flex: none;
+}
+
+.sheet-head h2 {
+  font-size: 15px;
+}
+
+.sheet-close {
+  min-height: 44px;
+  min-width: 44px;
+  border-color: transparent;
+}
+
+.sheet-body {
+  overflow: auto;
+  padding: 2px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Format: labelled rows with 44 px targets. */
+.format-rows {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.format-row {
+  display: contents;
+}
+
+.format-row > :not(.caption) {
+  justify-self: start;
+}
+
+.format-rows .btn,
+.format-rows select {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* Media: Tape and Paper as a 3-column grid of to-scale thumbnails. */
+.sheet-media .media-picker {
+  flex-direction: column;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  gap: 12px;
+}
+
+.sheet-media .media-group {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.sheet-media .media-group .caption {
+  writing-mode: horizontal-tb;
+  transform: none;
+}
+
+.sheet-media .media-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.sheet-media .media-entry {
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 4px 6px;
+  border-color: var(--line);
+  text-align: center;
+}
+
+.sheet-media .media-entry[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
+.sheet-media .media-thumb-box {
+  width: auto;
+}
+
+.sheet-media .media-meta {
+  align-items: center;
+}
+
+/* Tape: the length, then the Tape types as swatches with names. */
+.sheet-tape .tape-length .btn,
+.sheet-tape .length {
+  min-height: 44px;
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.swatch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px;
+  border: 1.5px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.swatch[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.swatch-colour {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 22px;
+  border: 1px solid #b9c3cd;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  flex: none;
+}
+
+/* ---------- status line and bottom bar ---------- */
+.phone-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px 8px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.sheet + .phone-foot {
+  border-top: 0;
+}
+
+.status-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.status-line > :last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bottom-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 54px;
+  min-height: 48px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.tab-glyph {
+  font-size: 17px;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.tab[aria-pressed='true'],
+.tab[aria-pressed='true'] .tab-glyph {
+  color: var(--accent);
+}
+
+.tab[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+
+.phone .copies-group {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+.phone .copies-group .caption {
+  display: none;
+}
+
+.phone .copies-group .btn {
+  min-height: 44px;
+  min-width: 40px;
+}
+
+.phone .copies {
+  width: 44px;
+  min-height: 44px;
+  padding: 0 2px;
+}
+
+.bottom-bar .print,
+.bottom-bar .print-progress {
+  flex: 1;
+  min-width: 0;
+  margin-left: 4px;
+}
+
+.bottom-bar .print-progress {
+  flex-wrap: nowrap;
+}
+
+/* While a job runs the greyed-out copies step aside in portrait, so progress and Cancel fit beside the tabs. */
+.phone.portrait .bottom-bar:has(.print-progress) .copies-group {
+  display: none;
+}
+
+.bottom-bar .print-progress .print {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-left: 0;
+  padding: 0 10px;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.bottom-bar .print-progress .btn {
+  min-height: 48px;
+}
+
+/* ---------- landscape: the sheet is a fixed side panel on the right; top bar and canvas fill the left ---------- */
+.phone.landscape {
+  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: 'top side' 'work side';
+}
+
+.side-panel {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.side-panel .sheet {
+  flex: 1;
+  max-height: none;
+  border-top: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.side-panel .phone-foot {
+  border-top: 1px solid var(--line);
+}
+
+.side-panel .status-line,
+.side-panel .bottom-bar {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.side-panel .bottom-bar .print,
+.side-panel .bottom-bar .print-progress {
+  flex-basis: 100%;
+  margin-left: 0;
+}
+
+.side-panel .format-rows {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.phone.landscape.typing {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'top' 'work';
+}

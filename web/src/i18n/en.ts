@@ -54,6 +54,7 @@ export const en = {
   'toolbar.italicShort': 'I',
   'toolbar.underline': 'Underline',
   'toolbar.underlineShort': 'U',
+  'toolbar.style': 'Style',
   'toolbar.horizontalAlign': 'Horizontal alignment',
   'toolbar.left': 'Left',
   'toolbar.center': 'Centre',
@@ -115,6 +116,10 @@ export const en = {
   'banner.notPrinted': { one: '{missing} of {count} label not printed', other: '{missing} of {count} labels not printed' },
   'banner.retry': 'Retry',
   'banner.dismiss': 'Dismiss',
+
+  'phone.media': 'Media: {media}',
+  'phone.done': 'Done',
+  'phone.closeSheet': 'Close',
 
   'unknown-error': 'Something went wrong',
   'busy': 'Printer busy',

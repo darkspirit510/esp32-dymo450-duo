@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { HorizontalAlign } from '../design/Design.ts';
 import { LINE_BOX_EM } from '../design/FitModel.ts';
 import { useI18n } from '../i18n/I18nContext.ts';
-import { canvasScale } from './canvasGeometry.ts';
+import { canvasScale, PHONE_CANVAS, WORKBENCH_CANVAS } from './canvasGeometry.ts';
 import { Ruler, RULER_PX } from './Ruler.tsx';
 import { Readout } from './Readout.tsx';
 import { labelColours } from './tapeColours.ts';
@@ -15,6 +15,11 @@ const CARET_PX = 2;
 interface LabelCanvasProps {
   state: WorkbenchState;
   showRulers: boolean;
+  /** The phone layout: fit chips in the readout, and typing reported as it starts and ends. */
+  phone?: {
+    onTypingStart: () => void;
+    onTypingEnd: () => void;
+  };
 }
 
 /**
@@ -22,9 +27,10 @@ interface LabelCanvasProps {
  * top and left edges. You type directly on the label: a textarea sits over the text frame in the
  * FitModel's size, line box and position, clipped at the frame like the print. Long tape scrolls sideways.
  */
-export function LabelCanvas({ state, showRulers }: LabelCanvasProps) {
+export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
   const t = useI18n();
   const work = useRef<HTMLDivElement>(null);
+  const text = useRef<HTMLTextAreaElement>(null);
   const [area, setArea] = useState({ width: 0, height: 0 });
   useEffect(() => {
     const element = work.current;
@@ -47,7 +53,8 @@ export function LabelCanvas({ state, showRulers }: LabelCanvasProps) {
   const acrossMm = media.ppd.pageSize[0] * MM_PER_PT;
   const alongMm = layout.length;
   const rulerRoom = showRulers ? RULER_PX : 0;
-  const s = canvasScale(alongMm, acrossMm, area.width - rulerRoom, area.height - rulerRoom);
+  const room = phone === undefined ? WORKBENCH_CANVAS : PHONE_CANVAS;
+  const s = canvasScale(alongMm, acrossMm, area.width - rulerRoom, area.height - rulerRoom, room);
 
   const frameWidth = (layout.frame[1] - layout.frame[0]) * s;
   const blockWidth = layout.blockWidth * s;
@@ -73,6 +80,7 @@ export function LabelCanvas({ state, showRulers }: LabelCanvasProps) {
         }}
       >
         <textarea
+          ref={text}
           class="label-text"
           aria-label={t.t('canvas.text')}
           placeholder={t.t('canvas.placeholder')}
@@ -80,6 +88,8 @@ export function LabelCanvas({ state, showRulers }: LabelCanvasProps) {
           wrap="off"
           value={design.text}
           onInput={(event) => state.edit({ text: event.currentTarget.value })}
+          onFocus={phone?.onTypingStart}
+          onBlur={phone?.onTypingEnd}
           style={{
             left: `${left - CARET_PX}px`,
             width: `${width + 2 * CARET_PX}px`,
@@ -101,7 +111,16 @@ export function LabelCanvas({ state, showRulers }: LabelCanvasProps) {
   );
 
   return (
-    <div class="work" ref={work}>
+    <div
+      class="work"
+      ref={work}
+      onPointerDown={(event) => {
+        // A tap beside the label ends typing; touch browsers keep the keyboard up otherwise.
+        if (phone !== undefined && event.target instanceof Element && event.target.closest('.label') === null) {
+          text.current?.blur();
+        }
+      }}
+    >
       <div class="stage">
         {showRulers ? (
           <div class="ruled">
@@ -114,7 +133,7 @@ export function LabelCanvas({ state, showRulers }: LabelCanvasProps) {
           label
         )}
       </div>
-      <Readout state={state} />
+      <Readout state={state} chips={phone !== undefined} />
     </div>
   );
 }

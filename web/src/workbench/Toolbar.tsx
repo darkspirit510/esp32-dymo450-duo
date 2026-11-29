@@ -1,3 +1,4 @@
+import { Fragment, type JSX } from 'preact';
 import type { FitMode, HorizontalAlign, VerticalAlign } from '../design/Design.ts';
 import { FONT_FAMILIES, type FontFamily } from '../design/FontFamily.ts';
 import { FONT_SIZES_PT, stepFontSize } from '../design/fontSizes.ts';
@@ -25,13 +26,15 @@ const FIT: readonly [FitMode, MessageKey][] = [
 
 interface ToolbarProps {
   state: WorkbenchState;
+  /** The phone's Format sheet: each control on a row of its own under a caption, with 44 px targets (CSS). */
+  labelled?: boolean;
 }
 
 /**
  * One row above the canvas, wrapping when narrow: font · size with A−/A+ · B/I/U · horizontal
  * alignment · vertical alignment · text fit. Everything formats the whole text block.
  */
-export function Toolbar({ state }: ToolbarProps) {
+export function Toolbar({ state, labelled = false }: ToolbarProps) {
   const t = useI18n();
   const design = state.design.value;
   const layout = state.layout.value;
@@ -45,16 +48,19 @@ export function Toolbar({ state }: ToolbarProps) {
   // Under Fit a chosen size would have no effect, so choosing one turns fitting off.
   const chooseSize = (sizePt: number) => state.edit({ sizePt, ...(design.fit === 'fit' ? { fit: 'none' as const } : {}) });
 
-  return (
-    <div class="toolbar" role="toolbar" aria-label={t.t('toolbar.label')}>
+  const controls: readonly (readonly [MessageKey, JSX.Element])[] = [
+    [
+      'toolbar.font',
       <select aria-label={t.t('toolbar.font')} value={design.font} onChange={(event) => state.edit({ font: event.currentTarget.value as FontFamily })}>
         {FONT_FAMILIES.map((family) => (
           <option key={family} value={family}>
             {family}
           </option>
         ))}
-      </select>
-
+      </select>,
+    ],
+    [
+      'toolbar.size',
       <span class="group">
         <button type="button" class="btn" aria-label={t.t('toolbar.smaller')} onClick={() => chooseSize(stepFontSize(stepFrom, -1))}>
           A−
@@ -69,8 +75,10 @@ export function Toolbar({ state }: ToolbarProps) {
         <button type="button" class="btn" aria-label={t.t('toolbar.larger')} onClick={() => chooseSize(stepFontSize(stepFrom, 1))}>
           A+
         </button>
-      </span>
-
+      </span>,
+    ],
+    [
+      'toolbar.style',
       <span class="segmented">
         <button type="button" class="btn bold" aria-label={t.t('toolbar.bold')} aria-pressed={design.bold} onClick={() => state.edit({ bold: !design.bold })}>
           {t.t('toolbar.boldShort')}
@@ -87,8 +95,10 @@ export function Toolbar({ state }: ToolbarProps) {
         >
           {t.t('toolbar.underlineShort')}
         </button>
-      </span>
-
+      </span>,
+    ],
+    [
+      'toolbar.horizontalAlign',
       <span class="segmented" role="group" aria-label={t.t('toolbar.horizontalAlign')}>
         {HORIZONTAL.map(([align, key, icon]) => (
           <button
@@ -103,8 +113,10 @@ export function Toolbar({ state }: ToolbarProps) {
             <Icon name={icon} />
           </button>
         ))}
-      </span>
-
+      </span>,
+    ],
+    [
+      'toolbar.verticalAlign',
       <span class="segmented" role="group" aria-label={t.t('toolbar.verticalAlign')}>
         {VERTICAL.map(([align, key, icon]) => (
           <button
@@ -119,15 +131,37 @@ export function Toolbar({ state }: ToolbarProps) {
             <Icon name={icon} />
           </button>
         ))}
-      </span>
-
+      </span>,
+    ],
+    [
+      'toolbar.fit',
       <span class="segmented" role="group" aria-label={t.t('toolbar.fit')}>
         {FIT.map(([fit, key]) => (
           <button key={fit} type="button" class="btn" aria-pressed={design.fit === fit} onClick={() => state.edit({ fit })}>
             {t.t(key)}
           </button>
         ))}
-      </span>
+      </span>,
+    ],
+  ];
+
+  if (labelled) {
+    return (
+      <div class="format-rows">
+        {controls.map(([caption, control]) => (
+          <div key={caption} class="format-row">
+            <span class="caption">{t.t(caption)}</span>
+            {control}
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div class="toolbar" role="toolbar" aria-label={t.t('toolbar.label')}>
+      {controls.map(([caption, control]) => (
+        <Fragment key={caption}>{control}</Fragment>
+      ))}
     </div>
   );
 }
