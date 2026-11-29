@@ -21,6 +21,7 @@ Copy this block into the release PR and tick it:
 - [ ] Paper-out
 - [ ] Unplug
 - [ ] OTA
+- [ ] Clock and Diagnostics
 - [ ] Last-job bytes match the approved goldens
 ```
 
@@ -65,6 +66,15 @@ Copy this block into the release PR and tick it:
 ### OTA
 
 Not built yet (OTA slice). Until then, mark it "n/a: OTA not in this build" in the release PR. Once it ships: upload the next `firmware.bin` from Updates, expect the overlay through the reboot and "Updated to <n>"; then upload the release `full-flash.bin` and expect `ota-wrong-image` with the running app untouched.
+
+### Clock and Diagnostics
+
+1. Settings → Device: Time reads "Synced via NTP (…)" within a minute of joining. With the NTP server field empty, the server is the router's (DHCP option 42) if it sends one, else `pool.ntp.org`.
+2. Enter a reachable NTP server (e.g. the router's IP) and Apply: no reboot, Time shows that server after the next sync. Enter `not a server`: "Not a valid NTP server". Clear it again.
+3. Settings → Diagnostics: the reset reason matches how the board started (power cycle → Power on, `esp_restart` → Software restart), the Device log shows the boot lines with real times, and `scripts/monitor` still prints every line.
+4. Turn on Verbose logging: Debug lines appear; reboot: Verbose is off again.
+5. Join Setup mode once (Forget Wi-Fi) and set up Wi-Fi again: neither `scripts/monitor` nor Download log contains the Wi-Fi password.
+6. Download last print job is disabled while a job prints; afterwards it saves `job-<id>-<media>.bin`.
 
 ### Last-job bytes match the approved goldens
 

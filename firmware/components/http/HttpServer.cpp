@@ -48,16 +48,17 @@ std::string query(httpd_req_t* request) {
 
 HttpServer::HttpServer(
     const assets::AssetResponder& assets,
-    DesignerApi& api
+    DesignerApi& api,
+    DiagnosticsApi& diagnostics
 )
-    : assets_(assets), api_(api) {}
+    : assets_(assets), api_(api), diagnostics_(diagnostics) {}
 
 esp_err_t HttpServer::start(uint16_t port) {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.server_port = port;
     config.stack_size = kStackBytes;
     config.uri_match_fn = httpd_uri_match_wildcard;
-    // Room for the routes of the later slices (calibration, OTA, diagnostics) too; the default is 8.
+    // Room for the routes of the later slices (calibration, OTA) too; the default is 8.
     config.max_uri_handlers = 24;
     // Several open pages poll every second; drop the least recently used socket rather than refuse a new one.
     config.lru_purge_enable = true;
@@ -74,10 +75,14 @@ esp_err_t HttpServer::start(uint16_t port) {
         {.uri = "/api/status", .method = HTTP_GET, .handler = &HttpServer::handleStatus, .user_ctx = this},
         {.uri = "/api/device", .method = HTTP_GET, .handler = &HttpServer::handleDevice, .user_ctx = this},
         {.uri = "/api/device/hostname", .method = HTTP_PUT, .handler = &HttpServer::handleHostname, .user_ctx = this},
+        {.uri = "/api/device/ntp-server", .method = HTTP_PUT, .handler = &HttpServer::handleNtpServer, .user_ctx = this},
         {.uri = "/api/device/forget-wifi",
          .method = HTTP_POST,
          .handler = &HttpServer::handleForgetWifi,
          .user_ctx = this},
+        {.uri = "/api/diagnostics", .method = HTTP_GET, .handler = &HttpServer::handleDiagnostics, .user_ctx = this},
+        {.uri = "/api/diagnostics/verbose", .method = HTTP_PUT, .handler = &HttpServer::handleVerbose, .user_ctx = this},
+        {.uri = "/api/logs", .method = HTTP_GET, .handler = &HttpServer::handleLogs, .user_ctx = this},
         {.uri = "/*", .method = HTTP_GET, .handler = &HttpServer::handleAsset, .user_ctx = this},
     };
     for (const auto& route : routes) {
@@ -138,6 +143,30 @@ esp_err_t HttpServer::handleHostname(httpd_req_t* request) {
 esp_err_t HttpServer::handleForgetWifi(httpd_req_t* request) {
     auto* self = static_cast<HttpServer*>(request->user_ctx);
     return send(request, self->api_.forgetWifi());
+}
+
+esp_err_t HttpServer::handleNtpServer(httpd_req_t* request) {
+    auto* self = static_cast<HttpServer*>(request->user_ctx);
+    HttpdBodyReader body(request);
+    const ApiResponse response = self->api_.putNtpServer(request->content_len, body);
+    return sendAfterBody(request, response, body.bytesRead());
+}
+
+esp_err_t HttpServer::handleDiagnostics(httpd_req_t* request) {
+    auto* self = static_cast<HttpServer*>(request->user_ctx);
+    return send(request, self->diagnostics_.diagnostics());
+}
+
+esp_err_t HttpServer::handleLogs(httpd_req_t* request) {
+    auto* self = static_cast<HttpServer*>(request->user_ctx);
+    return send(request, self->diagnostics_.logs(query(request)));
+}
+
+esp_err_t HttpServer::handleVerbose(httpd_req_t* request) {
+    auto* self = static_cast<HttpServer*>(request->user_ctx);
+    HttpdBodyReader body(request);
+    const ApiResponse response = self->diagnostics_.putVerbose(request->content_len, body);
+    return sendAfterBody(request, response, body.bytesRead());
 }
 
 esp_err_t HttpServer::sendAfterBody(httpd_req_t* request, const ApiResponse& response, size_t bytesRead) {

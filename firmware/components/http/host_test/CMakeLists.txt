@@ -7,6 +7,8 @@ set(EXTRA_COMPONENT_DIRS
     "${CMAKE_CURRENT_LIST_DIR}/../../printer"
     "${CMAKE_CURRENT_LIST_DIR}/../../assets"
     "${CMAKE_CURRENT_LIST_DIR}/../../settings"
+    "${CMAKE_CURRENT_LIST_DIR}/../../device_clock"
+    "${CMAKE_CURRENT_LIST_DIR}/../../diagnostics"
 )
 set(COMPONENTS main)
 

@@ -11,6 +11,7 @@
 #include "http/JsonWriter.h"
 #include "http/PrintQueryParser.h"
 #include "http/QueryParams.h"
+#include "http/RequestBody.h"
 #include "http/StatusJson.h"
 
 namespace http {
@@ -18,8 +19,6 @@ namespace http {
 namespace {
 
 constexpr const char* kTag = "api";
-/// Far more than any Device setting body needs; a longer one is refused unread.
-constexpr size_t kMaxSettingBody = 512;
 
 ApiError errorOf(printer::StartRefusal refusal) {
     switch (refusal) {
@@ -33,24 +32,10 @@ ApiError errorOf(printer::StartRefusal refusal) {
     return ApiError::BadRequest;
 }
 
-/// Fills `into` from the body; false if it ended or broke off first.
-bool readAll(BodyReader& body, std::span<uint8_t> into) {
-    size_t filled = 0;
-    while (filled < into.size()) {
-        const size_t count = body.read(into.subspan(filled));
-        if (count == 0) {
-            return false;
-        }
-        filled += count;
-    }
-    return true;
-}
-
 /// Only `printer` and `now` are read; anything else in the query is ignored, however it is written.
-std::optional<printer::Printer> statusPrinter(std::string_view query) {
-    const auto params = QueryParams::lenient(query);
-    // `now` (browser epoch ms) feeds the Device clock in a later slice; it must already be well-formed.
-    if (params.text("now") && !params.number("now", 0, UINT64_MAX)) {
+std::optional<printer::Printer> statusPrinter(const QueryParams& params) {
+    // `now` is the browser's epoch ms; it must be plain digits when it is there.
+    if (params.text("now") && !params.number("now", 0, INT64_MAX)) {
         return std::nullopt;
     }
     return ApiNames::printerFrom(params.text("printer"));
@@ -62,6 +47,9 @@ DesignerApi::DesignerApi(
     printer::PrinterCore& core,
     const settings::LastMediaRecorder& lastMedia,
     settings::HostnameSetting& hostname,
+    settings::NtpServerSetting& ntpServer,
+    NtpInfoSource& ntp,
+    device_clock::DeviceClock& deviceClock,
     NetworkInfoSource& network,
     WifiReset& wifiReset,
     std::string version
@@ -69,6 +57,9 @@ DesignerApi::DesignerApi(
     : core_(core),
       lastMedia_(lastMedia),
       hostname_(hostname),
+      ntpServer_(ntpServer),
+      ntp_(ntp),
+      deviceClock_(deviceClock),
       network_(network),
       wifiReset_(wifiReset),
       version_(std::move(version)) {}
@@ -90,7 +81,7 @@ ApiResponse DesignerApi::print(std::string_view query, size_t contentLength, Bod
     }
     // Above 16 KB malloc lands in PSRAM (CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL), and the body is never logged.
     request->raster.resize(contentLength);
-    if (!readAll(body, request->raster)) {
+    if (!RequestBody::readAll(body, request->raster)) {
         ESP_LOGW(kTag, "print body broke off before %u bytes", static_cast<unsigned>(contentLength));
         return error(ApiError::BadRequest);
     }
@@ -114,9 +105,15 @@ ApiResponse DesignerApi::cancel() {
 }
 
 ApiResponse DesignerApi::status(std::string_view query) {
-    const auto asked = statusPrinter(query);
+    const auto params = QueryParams::lenient(query);
+    const auto asked = statusPrinter(params);
     if (!asked) {
         return error(ApiError::BadRequest);
+    }
+    // Zero is no time anyone means; the clock itself ignores browser time once NTP synced.
+    const auto now = params.number("now", 1, INT64_MAX);
+    if (now) {
+        deviceClock_.browserTime(static_cast<int64_t>(*now));
     }
     StatusView view;
     {
@@ -132,6 +129,8 @@ ApiResponse DesignerApi::status(std::string_view query) {
         view.uptimeMs = core_.clock().nowMs();
     }
     view.version = version_;
+    view.time = deviceClock_.wallMs(view.uptimeMs);
+    view.timeSource = deviceClock_.source();
     return {200, StatusJson::build(view)};
 }
 
@@ -140,6 +139,11 @@ ApiResponse DesignerApi::device() {
     view.version = version_;
     view.hostname = hostname_.current();
     view.network = network_.read();
+    view.ntp.configured = ntpServer_.configured();
+    view.ntp.inUse = ntp_.serverInUse();
+    if (const auto sinceSync = deviceClock_.msSinceNtpSync()) {
+        view.ntp.lastSyncAgoS = *sinceSync / 1000;
+    }
     {
         // The job runner writes the Last printed Media from the printer task, under the same mutex.
         const std::lock_guard<std::mutex> lock(core_.mutex());
@@ -152,14 +156,7 @@ ApiResponse DesignerApi::putHostname(size_t contentLength, BodyReader& body) {
     if (busy()) {
         return error(ApiError::Busy);
     }
-    if (contentLength > kMaxSettingBody) {
-        return error(ApiError::BadRequest);
-    }
-    std::vector<uint8_t> bytes(contentLength);
-    if (!readAll(body, bytes)) {
-        return error(ApiError::BadRequest);
-    }
-    const auto fields = JsonFields::parse(std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size()));
+    const auto fields = RequestBody::setting(contentLength, body);
     const auto hostname = fields ? fields->string("hostname") : std::nullopt;
     if (!hostname) {
         return error(ApiError::BadRequest);
@@ -168,6 +165,19 @@ ApiResponse DesignerApi::putHostname(size_t contentLength, BodyReader& body) {
         return error(ApiError::InvalidHostname);
     }
     ESP_LOGI(kTag, "hostname is now %s", hostname->c_str());
+    return {200, "{}"};
+}
+
+ApiResponse DesignerApi::putNtpServer(size_t contentLength, BodyReader& body) {
+    const auto fields = RequestBody::setting(contentLength, body);
+    const auto server = fields ? fields->string("ntpServer") : std::nullopt;
+    if (!server) {
+        return error(ApiError::BadRequest);
+    }
+    if (!ntpServer_.set(*server)) {
+        return error(ApiError::InvalidNtpServer);
+    }
+    ESP_LOGI(kTag, "NTP server is now %s", server->empty() ? "automatic" : server->c_str());
     return {200, "{}"};
 }
 

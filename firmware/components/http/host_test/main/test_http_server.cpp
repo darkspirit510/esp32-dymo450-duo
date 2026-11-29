@@ -28,7 +28,7 @@ void assertContains(const char* expected, const std::string& text) {
 /// A rig with the server started on it; stopped again at the end of the test.
 class ServedRig {
 public:
-    ServedRig() : server(kNoAssets, rig.api) {
+    ServedRig() : server(kNoAssets, rig.api, rig.diagnosticsApi) {
         TEST_ASSERT_EQUAL_INT(ESP_OK, server.start(kPort));
     }
 
@@ -134,7 +134,35 @@ void test_smoke_forget_wifi_answers_202_over_http() {
     TEST_ASSERT_EQUAL_INT(1, served.rig.wifiReset.requests);
 }
 
+void test_smoke_the_ntp_server_is_set_over_http() {
+    ServedRig served;
+    const std::string json = R"({"ntpServer":"time.example.com"})";
+
+    const auto response = served.client.exchange("PUT", "/api/device/ntp-server", {json.begin(), json.end()});
+
+    TEST_ASSERT_EQUAL_INT(200, response.status);
+    assertContains(R"("configured":"time.example.com")", served.client.exchange("GET", "/api/device").body);
+}
+
+void test_smoke_diagnostics_logs_and_verbose_answer_over_http() {
+    ServedRig served;
+    const std::string json = R"({"verbose":true})";
+
+    const auto verbose = served.client.exchange("PUT", "/api/diagnostics/verbose", {json.begin(), json.end()});
+    const auto diagnostics = served.client.exchange("GET", "/api/diagnostics");
+    const auto logs = served.client.exchange("GET", "/api/logs?after=0");
+
+    TEST_ASSERT_EQUAL_INT(200, verbose.status);
+    TEST_ASSERT_EQUAL_INT(200, diagnostics.status);
+    assertContains(R"("verbose":true)", diagnostics.body);
+    assertContains("Content-Type: application/json", logs.headers);
+    assertContains(R"({"bootId":"b7f2","entries":[)", logs.body);
+    served.rig.log.setVerbose(false);
+}
+
 void runHttpServerTests() {
+    RUN_TEST(test_smoke_the_ntp_server_is_set_over_http);
+    RUN_TEST(test_smoke_diagnostics_logs_and_verbose_answer_over_http);
     RUN_TEST(test_smoke_the_hostname_is_set_over_http);
     RUN_TEST(test_smoke_forget_wifi_answers_202_over_http);
     RUN_TEST(test_smoke_a_print_is_accepted_over_http);

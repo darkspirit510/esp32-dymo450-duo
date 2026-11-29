@@ -55,6 +55,25 @@ describe('status', () => {
   it('takes the browser time while it has no other time source', async () => {
     expect(await status()).toMatchObject({ time: 1795000000000, timeSource: 'browser' });
   });
+
+  it('has no time before the first browser time', async () => {
+    expect(await (await call('GET', '/api/status?printer=tape')).json()).toMatchObject({ time: null, timeSource: 'none' });
+  });
+
+  it('ignores the browser time once NTP synced, and counts the time since the sync', async () => {
+    fake.syncNtp(1795000500000);
+    clock += 120_000;
+
+    expect(await status()).toMatchObject({ time: 1795000620000, timeSource: 'ntp' });
+    const device = (await (await call('GET', '/api/device')).json()) as DeviceInfo;
+    expect(device.ntp).toEqual({ configured: '', inUse: 'pool.ntp.org', lastSyncAgoS: 120 });
+  });
+
+  it('can be told over HTTP that NTP synced', async () => {
+    expect((await call('POST', '/__fake/ntp-sync', JSON.stringify({ time: 1795000500000 }))).status).toBe(204);
+
+    expect(await status()).toMatchObject({ time: 1795000500000, timeSource: 'ntp' });
+  });
 });
 
 describe('printing', () => {
@@ -293,9 +312,24 @@ describe('device, calibration and diagnostics', () => {
     expect(((await (await call('GET', '/api/device')).json()) as DeviceInfo).hostname).toBe('shelf-printer');
   });
 
-  it('validates the NTP server', async () => {
-    expect((await call('PUT', '/api/device/ntp-server', JSON.stringify({ ntpServer: '' }))).status).toBe(200);
-    expect(await errorOf(await call('PUT', '/api/device/ntp-server', JSON.stringify({ ntpServer: 'no spaces' })))).toEqual([400, 'invalid-ntp-server']);
+  it('validates the NTP server as the firmware does: a hostname or an IPv4 address, or empty', async () => {
+    const put = (ntpServer: unknown) => call('PUT', '/api/device/ntp-server', JSON.stringify({ ntpServer }));
+    expect((await put('')).status).toBe(200);
+    expect((await put('Time-A.Example.COM')).status).toBe(200);
+    expect((await put('192.0.2.1')).status).toBe(200);
+    for (const bad of ['no spaces', 'pool..ntp.org', '-pool.ntp.org', 'pool.ntp.org.', '192.0.2', '192.0.2.256', '192.0.2.01', 'pool.ntp.org:123']) {
+      expect(await errorOf(await put(bad))).toEqual([400, 'invalid-ntp-server']);
+    }
+    expect(await errorOf(await put(12))).toEqual([400, 'bad-request']);
+  });
+
+  it('saves the NTP server and uses it, even while busy', async () => {
+    fake.setScenario('busy');
+
+    expect((await call('PUT', '/api/device/ntp-server', JSON.stringify({ ntpServer: 'time.example.com' }))).status).toBe(200);
+
+    const device = (await (await call('GET', '/api/device')).json()) as DeviceInfo;
+    expect(device.ntp).toEqual({ configured: 'time.example.com', inUse: 'time.example.com', lastSyncAgoS: null });
   });
 
   it('stores calibration offsets in range, per printer', async () => {
@@ -329,6 +363,71 @@ describe('device, calibration and diagnostics', () => {
     const logs = (await (await call('GET', '/api/logs?after=0')).json()) as { entries: { seq: number }[]; next: number };
     expect(logs.entries.length).toBeGreaterThan(0);
     expect(((await (await call('GET', `/api/logs?after=${logs.next}`)).json()) as { entries: unknown[] }).entries).toEqual([]);
+  });
+
+  it('reports the reset reason, uptime, boot, verbose flag and each ended job', async () => {
+    await printTape(1);
+    clock += COPY_MS;
+    await status();
+
+    expect(await (await call('GET', '/api/diagnostics')).json()).toEqual({
+      resetReason: 'power-on',
+      uptimeMs: COPY_MS,
+      bootId: 'f4ke',
+      verbose: false,
+      jobs: [{ id: 'f4ke-1', printer: 'tape', media: 'tape-12', copies: 1, copiesSent: 1, state: 'done', error: null, uptimeMs: COPY_MS }],
+    });
+  });
+
+  it('keeps only the last 20 jobs', async () => {
+    for (let n = 0; n < 22; n++) {
+      await printTape(1);
+      clock += COPY_MS;
+      await status();
+    }
+
+    const jobs = ((await (await call('GET', '/api/diagnostics')).json()) as { jobs: { id: string }[] }).jobs;
+    expect(jobs).toHaveLength(20);
+    expect(jobs[0]?.id).toBe('f4ke-3');
+  });
+
+  it('switches Verbose logging, which adds Debug lines', async () => {
+    expect((await call('PUT', '/api/diagnostics/verbose', JSON.stringify({ verbose: true }))).status).toBe(200);
+    await printTape(1);
+    clock += COPY_MS;
+    await status();
+
+    expect(((await (await call('GET', '/api/diagnostics')).json()) as { verbose: boolean }).verbose).toBe(true);
+    const logs = (await (await call('GET', '/api/logs?after=0')).json()) as { entries: { level: string }[] };
+    expect(logs.entries.some((entry) => entry.level === 'debug')).toBe(true);
+    expect(await errorOf(await call('PUT', '/api/diagnostics/verbose', JSON.stringify({ verbose: 'yes' })))).toEqual([400, 'bad-request']);
+  });
+
+  it('drops the oldest log lines past its capacity and says how many a reader missed', async () => {
+    const small = new FakeEsp32({ now: () => clock, logCapacity: 5 });
+    for (let n = 0; n < 10; n++) {
+      small.setScenario('ready');
+    }
+
+    const logs = (await (await small.handle(new Request('http://dymo.local/api/logs?after=2'))).json()) as {
+      bootId: string;
+      next: number;
+      dropped: number;
+      entries: { seq: number }[];
+    };
+    expect(logs).toMatchObject({ bootId: 'f4ke', next: 11, dropped: 4 });
+    expect(logs.entries.map((entry) => entry.seq)).toEqual([7, 8, 9, 10, 11]);
+  });
+
+  it('reads the log from the start without after, and refuses an after that is not plain digits', async () => {
+    expect(((await (await call('GET', '/api/logs')).json()) as { entries: { seq: number }[] }).entries[0]?.seq).toBe(1);
+    expect(await errorOf(await call('GET', '/api/logs?after=-1'))).toEqual([400, 'bad-request']);
+  });
+
+  it('gets a new bootId with each boot', async () => {
+    const rebooted = new FakeEsp32({ now: () => clock, bootId: 'b00t' });
+
+    expect(((await (await rebooted.handle(new Request('http://dymo.local/api/logs?after=0'))).json()) as { bootId: string }).bootId).toBe('b00t');
   });
 
   it('answers unknown endpoints with 404', async () => {

@@ -43,6 +43,47 @@ describe('DeviceApi', () => {
     await expect(api.setHostname('-bad-')).rejects.toEqual(new ApiError('invalid-hostname'));
   });
 
+  it('sets the NTP server, and says why one is refused', async () => {
+    const api = new DeviceApi(fakeFetch(new FakeEsp32()));
+
+    await api.setNtpServer('time.example.com');
+
+    expect((await api.device()).ntp).toMatchObject({ configured: 'time.example.com', inUse: 'time.example.com' });
+    await expect(api.setNtpServer('no spaces')).rejects.toEqual(new ApiError('invalid-ntp-server'));
+  });
+
+  it('reads the diagnostics and switches Verbose logging', async () => {
+    const api = new DeviceApi(fakeFetch(new FakeEsp32()));
+
+    await api.setVerbose(true);
+
+    expect(await api.diagnostics()).toMatchObject({ resetReason: 'power-on', bootId: 'f4ke', verbose: true, jobs: [] });
+  });
+
+  it('reads the Device log after a sequence number', async () => {
+    const api = new DeviceApi(fakeFetch(new FakeEsp32()));
+
+    const first = await api.logs(0);
+    const none = await api.logs(first.next);
+
+    expect(first.entries[0]).toMatchObject({ seq: 1, level: 'info', tag: 'main', msg: 'fake ESP32 booted' });
+    expect(none).toMatchObject({ bootId: 'f4ke', next: first.next, dropped: 0, entries: [] });
+  });
+
+  it('downloads the last print job under its own file name', async () => {
+    let now = 1_000_000;
+    const fake = new FakeEsp32({ now: () => now, copyMs: 10 });
+    const api = new DeviceApi(fakeFetch(fake));
+    await expect(api.lastJob()).rejects.toEqual(new ApiError('no-job'));
+    await api.print('printer=tape&bytesPerRow=8&rows=2&copies=1&media=tape-12&tapeType=0', new Uint8Array(16));
+    now += 10;
+
+    const job = await api.lastJob();
+
+    expect(job.fileName).toBe('job-f4ke-1-tape-12.bin');
+    expect(job.bytes.size).toBe(16);
+  });
+
   it('forgets the Wi-Fi, after which the device is gone from the network', async () => {
     const api = new DeviceApi(fakeFetch(new FakeEsp32()));
 

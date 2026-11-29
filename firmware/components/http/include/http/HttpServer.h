@@ -8,6 +8,7 @@
 #include "http/ApiDownload.h"
 #include "http/ApiResponse.h"
 #include "http/DesignerApi.h"
+#include "http/DiagnosticsApi.h"
 
 namespace http {
 
@@ -17,7 +18,8 @@ class HttpServer {
 public:
     HttpServer(
         const assets::AssetResponder& assets,
-        DesignerApi& api
+        DesignerApi& api,
+        DiagnosticsApi& diagnostics
     );
 
     esp_err_t start(uint16_t port = 80);
@@ -32,6 +34,10 @@ private:
     static esp_err_t handleDevice(httpd_req_t* request);
     static esp_err_t handleHostname(httpd_req_t* request);
     static esp_err_t handleForgetWifi(httpd_req_t* request);
+    static esp_err_t handleNtpServer(httpd_req_t* request);
+    static esp_err_t handleDiagnostics(httpd_req_t* request);
+    static esp_err_t handleLogs(httpd_req_t* request);
+    static esp_err_t handleVerbose(httpd_req_t* request);
     static esp_err_t send(httpd_req_t* request, const ApiResponse& response);
     static esp_err_t sendDownload(httpd_req_t* request, const ApiDownload& download);
     /// Sends the reply to a request with a body; closes the connection if much of the body was left unread.
@@ -39,6 +45,7 @@ private:
 
     const assets::AssetResponder& assets_;
     DesignerApi& api_;
+    DiagnosticsApi& diagnostics_;
     httpd_handle_t handle_ = nullptr;
 };
 

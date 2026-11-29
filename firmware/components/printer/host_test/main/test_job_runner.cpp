@@ -373,7 +373,7 @@ void test_the_rows_are_kept_until_the_next_job() {
 void test_the_observer_hears_each_job_end_once() {
     PrinterRig rig;
     RecordingObserver observer;
-    rig.runner.setObserver(&observer);
+    rig.runner.addObserver(&observer);
     rig.runner.start(tapeJob(2));
     rig.run(5000);
     rig.fake.removeCassette();
@@ -387,6 +387,20 @@ void test_the_observer_hears_each_job_end_once() {
     TEST_ASSERT_EQUAL_UINT8(2, observer.ended[0].copiesSent);
     assertState(JobState::Cancelled, observer.ended[1].state);
     TEST_ASSERT_EQUAL_STRING("tape-12", observer.media[1].c_str());
+}
+
+void test_every_observer_hears_the_job_end_in_the_order_added() {
+    PrinterRig rig;
+    RecordingObserver lastMedia;
+    RecordingObserver history;
+    rig.runner.addObserver(&lastMedia);
+    rig.runner.addObserver(&history);
+    rig.runner.start(tapeJob(1));
+    rig.run(5000);
+
+    TEST_ASSERT_EQUAL_size_t(1, lastMedia.ended.size());
+    TEST_ASSERT_EQUAL_size_t(1, history.ended.size());
+    assertState(JobState::Done, history.ended[0].state);
 }
 
 void assertRefused(PrinterRig& rig, PrintRequest request) {
@@ -462,6 +476,7 @@ void runJobRunnerTests() {
     RUN_TEST(test_unplugging_mid_job_fails_with_the_copies_sent_so_far);
     RUN_TEST(test_the_rows_are_kept_until_the_next_job);
     RUN_TEST(test_the_observer_hears_each_job_end_once);
+    RUN_TEST(test_every_observer_hears_the_job_end_in_the_order_added);
     RUN_TEST(test_malformed_jobs_are_refused_before_anything_is_sent);
     RUN_TEST(test_a_job_whose_status_channel_dies_fails_instead_of_waiting_forever);
 }

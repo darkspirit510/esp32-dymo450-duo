@@ -3,6 +3,7 @@
 #include <string>
 
 #include "http/NetworkInfo.h"
+#include "http/NtpView.h"
 #include "settings/LastMedia.h"
 
 namespace http {
@@ -13,6 +14,7 @@ struct DeviceView {
     /// The hostname Device setting, which mDNS announces as `<hostname>.local`.
     std::string hostname;
     NetworkInfo network;
+    NtpView ntp;
     settings::LastMedia lastMedia;
 };
 

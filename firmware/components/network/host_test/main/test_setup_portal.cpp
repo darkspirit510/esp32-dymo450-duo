@@ -4,9 +4,12 @@
 #include <vector>
 
 #include "LogCapture.h"
+#include "ManualClock.h"
 #include "MemoryHostnameStore.h"
 #include "RecordingSetupStation.h"
 #include "network/PortalReply.h"
+#include "diagnostics/DeviceLog.h"
+#include "diagnostics/LogEntry.h"
 #include "network/SetupPortal.h"
 #include "settings/HostnameSetting.h"
 #include "unity.h"
@@ -265,6 +268,32 @@ void test_the_wi_fi_password_is_never_logged_or_echoed() {
     assertLacks(kPassword, success);
 }
 
+void test_the_wi_fi_password_never_reaches_the_device_log_even_with_verbose_logging() {
+    ManualClock clock;
+    std::vector<uint8_t> storage(16384);
+    diagnostics::DeviceLog deviceLog(storage, clock);
+    deviceLog.install();
+    deviceLog.setVerbose(true);
+    PortalRig rig;
+
+    rig.portal.submit("ssid=ExampleWifi&password=dummy-secret-1234&hostname=-bad-");
+    rig.portal.submit("ssid=ExampleWifi&password=dummy-secret-1234");
+    rig.portal.onConnectFailed();
+    rig.portal.submit("ssid=ExampleWifi&password=dummy-secret-1234");
+    rig.portal.onConnected("192.0.2.10", 0);
+    rig.portal.result(0);
+
+    std::string kept;
+    deviceLog.readAfter(0, [&](const diagnostics::LogEntry& entry) {
+        kept += std::string(entry.tag) + ": " + std::string(entry.msg) + "\n";
+    });
+    deviceLog.uninstall();
+    esp_log_level_set("*", ESP_LOG_VERBOSE);
+
+    assertContains("ExampleWifi", kept);
+    assertLacks(kPassword, kept);
+}
+
 void runSetupPortalTests() {
     RUN_TEST(test_the_access_point_is_named_after_the_last_mac_bytes);
     RUN_TEST(test_the_form_lists_the_scanned_networks_strongest_first_with_bars_and_locks);
@@ -285,4 +314,5 @@ void runSetupPortalTests() {
     RUN_TEST(test_the_access_point_stays_up_until_the_success_page_had_time_to_show);
     RUN_TEST(test_the_access_point_stops_after_a_while_even_if_nobody_looks);
     RUN_TEST(test_the_wi_fi_password_is_never_logged_or_echoed);
+    RUN_TEST(test_the_wi_fi_password_never_reaches_the_device_log_even_with_verbose_logging);
 }

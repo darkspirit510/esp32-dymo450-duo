@@ -3,6 +3,9 @@
 #include <optional>
 #include <string_view>
 
+#include "device_clock/TimeSource.h"
+#include "diagnostics/LogLevel.h"
+#include "diagnostics/ResetReason.h"
 #include "http/ApiError.h"
 #include "printer/JobError.h"
 #include "printer/JobState.h"
@@ -22,6 +25,9 @@ public:
     /// Empty for `JobError::None`, which is sent as `null`.
     static std::string_view of(printer::JobError error);
     static std::string_view of(ApiError error);
+    static std::string_view of(device_clock::TimeSource source);
+    static std::string_view of(diagnostics::ResetReason reason);
+    static std::string_view of(diagnostics::LogLevel level);
     static int httpStatus(ApiError error);
 };
 

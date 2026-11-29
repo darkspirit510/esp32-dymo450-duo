@@ -573,7 +573,7 @@ Query: `printer=tape|label` (the printer the selected Media needs), `now=<browse
 `ntp` shape [Default]: `configured` is the stored field ("" = automatic), `inUse` the server picked (`null` while SNTP isn't running), `lastSyncAgoS` `null` if never synced. `ip`, `ssid` and `rssi` are `null` while the station isn't connected [Default]. `lastMedia` fields are absent when nothing was recorded (`{}` before the first print).
 
 - `PUT /api/device/hostname` `{ "hostname": "…" }`: validated as a DNS label (`a–z 0–9 -`, at most 63 characters, no leading or trailing `-`), else `invalid-hostname`. mDNS re-announces without a reboot; the panel shows the new `http://<name>.local` link. The open page keeps working on the old name or the IP until reload.
-- `PUT /api/device/ntp-server` `{ "ntpServer": "…" }` [Default path]: a hostname or IP, or "" for automatic; else `invalid-ntp-server` [Default]. Restarts SNTP.
+- `PUT /api/device/ntp-server` `{ "ntpServer": "…" }` [Default path]: a hostname (dot-separated DNS labels, letters in either case, at most 253 characters) or a dotted-quad IPv4 address, or "" for automatic; else `invalid-ntp-server` [Default]. An all-numeric name must be a whole IPv4 address. A body without a string `ntpServer` is `bad-request`. Saved to NVS and SNTP restarted without a reboot; not locked while busy.
 - `POST /api/device/forget-wifi` → `202`, then clears the credentials and reboots into Setup mode (same as the BOOT-button Wi-Fi reset).
 
 ### Calibration
@@ -584,10 +584,10 @@ Query: `printer=tape|label` (the printer the selected Media needs), `now=<browse
 
 ### Diagnostics and logs
 
-- `GET /api/diagnostics` → `{ resetReason, uptimeMs, bootId, verbose, jobs: [ { id, printer, media, copies, copiesSent, state, error, uptimeMs } ] }` (last 20).
+- `GET /api/diagnostics` → `{ resetReason, uptimeMs, bootId, verbose, jobs: [ { id, printer, media, copies, copiesSent, state, error, uptimeMs } ] }` (last 20, oldest first; a job's `uptimeMs` is when it ended [Default]).
 - `resetReason`: the firmware maps `esp_reset_reason()` to a fixed list and never sends the raw `ESP_RST_*` name. The list is `power-on`, `software`, `panic`, `task-watchdog` and `brownout` (#35), plus `unknown`, `external`, `interrupt-watchdog`, `watchdog`, `deep-sleep`, `sdio`, `usb`, `jtag`, `efuse`, `power-glitch` and `cpu-lockup` for the rest of ESP-IDF's reasons [Default]. Any reason added by a later IDF maps to `unknown` until it gets a name.
-- `GET /api/logs?after=<seq>` → `{ bootId, next, dropped, entries: [ { seq, uptimeMs, level, tag, msg } ] }`. Only lines after `seq`. `dropped` is set when lines were lost before `after`. `level` is `error`, `warn`, `info`, `debug` or `verbose` [Default], the `ESP_LOG` levels E/W/I/D/V.
-- `PUT /api/diagnostics/verbose` `{ "verbose": true }`.
+- `GET /api/logs?after=<seq>` → `{ bootId, next, dropped, entries: [ { seq, uptimeMs, level, tag, msg } ] }`. Only lines after `seq`. A missing `after` is 0; one that isn't plain digits is `bad-request`. `next` is the newest line's `seq` (0 before the first), the `after` for the next read. `dropped` is how many lines after `after` were lost before they were read, 0 if none [Default: a count]. Member order is not significant (the firmware writes `next` and `dropped` after the entries, from the same read). `level` is `error`, `warn`, `info`, `debug` or `verbose` [Default], the `ESP_LOG` levels E/W/I/D/V.
+- `PUT /api/diagnostics/verbose` `{ "verbose": true }`; a body without a boolean `verbose` is `bad-request`. Not locked while busy.
 - `GET /api/print/last.bin`: the DYMO byte stream for **one copy** of the last job (`ESC @` … rows … form feed/cut, offsets applied), rebuilt by the same encoder from the rows still kept. `Content-Disposition` gives a file name like `job-b7f2-12-tape-12.bin`. `409 busy` while busy, `404 no-job` if nothing printed this boot.
 
 ### OTA
@@ -646,7 +646,7 @@ Each concern gets a class behind seams, so tests drive them without hardware:
 
 ### Device log
 
-- Every `ESP_LOG*` line is captured via `esp_log_set_vprintf` and still passed on to UART (so `scripts/monitor` works). Captured at Info and above; Verbose logging switches to Debug until reboot.
+- Every `ESP_LOG*` line is captured via `esp_log_set_vprintf` and still passed on to UART (so `scripts/monitor` works). Captured at Info and above; Verbose logging switches to Debug until reboot. The Wi-Fi stack's own tags (`wifi`, `wifi_init`, `wpa`, `net80211`, `pp`) stay at Info under Verbose logging [Default].
 - A ring buffer in **PSRAM, about 64 KB** (about 1,000 lines), oldest dropped first. Entries store `uptimeMs` only.
 - Device log and Job history are **lost on reboot**: no boot counter, no flash writes.
 - **Never logged:** the Wi-Fi password and full request bodies. A firmware unit test checks the password stays out. SSID, hostname, IP and MAC may be logged. Label text never reaches the ESP32.

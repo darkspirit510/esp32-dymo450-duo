@@ -4,6 +4,7 @@
 #include <optional>
 #include <string>
 
+#include "device_clock/TimeSource.h"
 #include "printer/JobStatus.h"
 #include "printer/Printer.h"
 #include "printer/PrinterState.h"
@@ -21,6 +22,9 @@ struct StatusView {
     std::optional<printer::JobStatus> job;
     std::string version;
     int64_t uptimeMs = 0;
+    /// Wall-clock UTC in epoch ms; nothing with no time source.
+    std::optional<int64_t> time;
+    device_clock::TimeSource timeSource = device_clock::TimeSource::None;
 };
 
 }  // namespace http

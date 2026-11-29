@@ -9,10 +9,12 @@ idf_component_register(
          "ApiNames.cpp"
          "DeviceJson.cpp"
          "DesignerApi.cpp"
+         "DiagnosticsApi.cpp"
          "QueryParams.cpp"
+         "RequestBody.cpp"
          "JsonFields.cpp"
          "StatusLine.cpp"
     INCLUDE_DIRS "include"
-    REQUIRES assets esp_http_server printer settings
+    REQUIRES assets device_clock diagnostics esp_http_server printer settings
     PRIV_REQUIRES log
 )

@@ -35,7 +35,7 @@ Scripts are plain bash and need nothing else on macOS or Linux (Windows via WSL)
 | `scripts/flash [--erase] [--port P] [--monitor] [--no-build]` | build, then `idf.py flash` over the UART bridge (keeps NVS; `--erase` wipes the chip) |
 | `scripts/monitor [--port P]` | `idf.py monitor` with backtrace decoding |
 | `scripts/test [web\|browser\|e2e\|firmware\|all]` | test suites, default `all` |
-| `scripts/dev [--device H]` | Vite dev server with the fake ESP32 API (script it with `POST /__fake/scenario`), or proxying `/api/*` to a real device at `H` |
+| `scripts/dev [--device H]` | Vite dev server with the fake ESP32 API (script it with `POST /__fake/scenario`; `POST /__fake/ntp-sync` stands in for an NTP sync), or proxying `/api/*` to a real device at `H` |
 | `scripts/version` | prints the Version, `<count>-g<shorthash>[-dirty]` |
 | `scripts/subset-fonts` | maintenance only, needs [uv](https://docs.astral.sh/uv/): regenerates the bundled WOFF2 subsets and `OFL.txt` files from pinned google/fonts sources; the build never runs it |
 

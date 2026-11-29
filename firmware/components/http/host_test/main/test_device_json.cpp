@@ -12,7 +12,7 @@ using settings::LastMedia;
 
 namespace {
 
-/// Empty until the Device clock slice fills it.
+/// Automatic, SNTP not running, never synced.
 const std::string kEmptyNtp = R"("ntp":{"configured":"","inUse":null,"lastSyncAgoS":null},)";
 
 DeviceView onTheNetwork() {
@@ -82,10 +82,33 @@ void test_an_ssid_is_escaped() {
     TEST_ASSERT_NOT_NULL(strstr(json.c_str(), R"("ssid":"say \"hi\"\\\u0001",)"));
 }
 
+void test_the_ntp_object_of_the_spec_example() {
+    DeviceView view = onTheNetwork();
+    view.ntp.inUse = "pool.ntp.org";
+    view.ntp.lastSyncAgoS = 120;
+
+    const std::string json = DeviceJson::build(view);
+
+    TEST_ASSERT_NOT_NULL(strstr(json.c_str(), R"("ntp":{"configured":"","inUse":"pool.ntp.org","lastSyncAgoS":120},)"));
+}
+
+void test_a_configured_ntp_server_is_reported_as_stored() {
+    DeviceView view = onTheNetwork();
+    view.ntp.configured = "time.example.com";
+    view.ntp.inUse = "time.example.com";
+
+    const std::string json = DeviceJson::build(view);
+
+    TEST_ASSERT_NOT_NULL(strstr(
+        json.c_str(), R"("ntp":{"configured":"time.example.com","inUse":"time.example.com","lastSyncAgoS":null},)"));
+}
+
 void runDeviceJsonTests() {
     RUN_TEST(test_device_of_the_spec_example);
     RUN_TEST(test_last_media_fields_are_absent_when_nothing_was_recorded);
     RUN_TEST(test_only_the_label_printer_recorded);
     RUN_TEST(test_off_the_network_ip_ssid_and_rssi_are_null);
     RUN_TEST(test_an_ssid_is_escaped);
+    RUN_TEST(test_the_ntp_object_of_the_spec_example);
+    RUN_TEST(test_a_configured_ntp_server_is_reported_as_stored);
 }
