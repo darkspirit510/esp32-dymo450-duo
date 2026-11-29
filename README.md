@@ -8,7 +8,7 @@ A web label designer for the DYMO LabelWriter 450 Duo, served by an ESP32-S3 (N1
 firmware/            ESP-IDF project: main/ + components/, host tests in each component's host_test/
 web/                 Preact app (src/), build tooling (build/), tests, e2e/
 scripts/             one bash script per verb
-docs/                spec and research
+docs/                spec, research and the manual hardware smoke checklist
 .github/workflows/   ci
 ```
 

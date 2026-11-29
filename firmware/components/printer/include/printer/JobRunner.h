@@ -56,6 +56,9 @@ public:
     const std::optional<JobStatus>& job() const;
     /// The most recent job's request, rows included, kept until the next job starts.
     const std::optional<PrintRequest>& lastRequest() const;
+    /// One copy of the most recent job, rebuilt by the encoder that printed it; empty unless that job sent
+    /// at least one copy.
+    std::optional<std::vector<uint8_t>> lastCopy() const;
 
     // SessionListener
     void onSendDone(Printer printer, bool ok) override;

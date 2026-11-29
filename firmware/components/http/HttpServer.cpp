@@ -70,6 +70,7 @@ esp_err_t HttpServer::start(uint16_t port) {
     const httpd_uri_t routes[] = {
         {.uri = "/api/print", .method = HTTP_POST, .handler = &HttpServer::handlePrint, .user_ctx = this},
         {.uri = "/api/print/cancel", .method = HTTP_POST, .handler = &HttpServer::handleCancel, .user_ctx = this},
+        {.uri = "/api/print/last.bin", .method = HTTP_GET, .handler = &HttpServer::handleLastJob, .user_ctx = this},
         {.uri = "/api/status", .method = HTTP_GET, .handler = &HttpServer::handleStatus, .user_ctx = this},
         {.uri = "/api/device", .method = HTTP_GET, .handler = &HttpServer::handleDevice, .user_ctx = this},
         {.uri = "/api/device/hostname", .method = HTTP_PUT, .handler = &HttpServer::handleHostname, .user_ctx = this},
@@ -106,6 +107,15 @@ esp_err_t HttpServer::handlePrint(httpd_req_t* request) {
 esp_err_t HttpServer::handleCancel(httpd_req_t* request) {
     auto* self = static_cast<HttpServer*>(request->user_ctx);
     return send(request, self->api_.cancel());
+}
+
+esp_err_t HttpServer::handleLastJob(httpd_req_t* request) {
+    auto* self = static_cast<HttpServer*>(request->user_ctx);
+    const auto download = self->api_.lastJob();
+    if (!download) {
+        return send(request, download.error());
+    }
+    return sendDownload(request, *download);
 }
 
 esp_err_t HttpServer::handleStatus(httpd_req_t* request) {
@@ -145,6 +155,17 @@ esp_err_t HttpServer::send(httpd_req_t* request, const ApiResponse& response) {
     httpd_resp_set_type(request, "application/json");
     httpd_resp_set_hdr(request, "Cache-Control", "no-store");
     return httpd_resp_send(request, response.body.data(), static_cast<ssize_t>(response.body.size()));
+}
+
+esp_err_t HttpServer::sendDownload(httpd_req_t* request, const ApiDownload& download) {
+    // httpd keeps the header pointer until the response is sent.
+    const std::string disposition = "attachment; filename=\"" + download.fileName + "\"";
+    httpd_resp_set_status(request, StatusLine::of(200));
+    httpd_resp_set_type(request, "application/octet-stream");
+    httpd_resp_set_hdr(request, "Content-Disposition", disposition.c_str());
+    httpd_resp_set_hdr(request, "Cache-Control", "no-store");
+    return httpd_resp_send(
+        request, reinterpret_cast<const char*>(download.bytes.data()), static_cast<ssize_t>(download.bytes.size()));
 }
 
 esp_err_t HttpServer::handleAsset(httpd_req_t* request) {
