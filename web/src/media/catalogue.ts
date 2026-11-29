@@ -103,6 +103,14 @@ export const MEDIA = [
     sizeMm: [59, 190],
     ppd: { pageSize: [167, 539], imageableArea: [4.08, 4.32, 163.68, 522.72] },
   },
+  {
+    // 30365 Name Badge Card, non-adhesive. lw450dl.ppd:184 *PageSize w168h252, :314 *ImageableArea w168h252
+    id: 'paper-57x89',
+    kind: 'paper',
+    name: { en: 'Name badge card', de: 'Namensschildkarte' },
+    sizeMm: [57, 89],
+    ppd: { pageSize: [168, 252], imageableArea: [0.0, 4.32, 161.28, 225.12] },
+  },
 ] as const satisfies readonly Media[];
 
 /** The Media with this slug; throws for one the catalogue doesn't have. */

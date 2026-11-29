@@ -44,7 +44,7 @@ How to read it:
 
 - **Platforms:** iPad 13" and laptop are primary. A phone is a fast backup ("works without frustration", not parity). Every screen works in both device orientations.
 - **Print orientation:** landscape only.
-- **Media picker:** 5 tape widths and 6 paper sizes (see [Media catalogue](#4-media-catalogue)). Choosing a Media picks the Label printer or the Tape printer.
+- **Media picker:** 5 tape widths and 7 paper sizes (see [Media catalogue](#4-media-catalogue)). Choosing a Media picks the Label printer or the Tape printer.
 - **One multi-line text block per Design**, formatted as a whole: font, size, bold/italic/underline, horizontal and vertical alignment, text fit.
 - **Tape:** Auto length or Fixed length, and a Tape type picker (default black on white).
 - **Printer status** and **copies + Print**. Only hard blockers stop printing (see [What blocks Print](#what-blocks-print)).
@@ -169,6 +169,7 @@ Not in the catalogue: Calibration offsets, tape length limits (a global rule), t
 | `paper-54x101` | Shipping / Versand | 99014 |
 | `paper-59x102` | Large shipping / Versand (groß) | 30256 |
 | `paper-59x190` | Lever arch / Bestätigung | 99019 |
+| `paper-57x89` | Name badge card / Namensschildkarte | 30365 |
 
 Each paper SKU is confirmed against its `*PageSize` line in `lw450dl.ppd` (FileVersion 3.1); the catalogue module names the lines.
 

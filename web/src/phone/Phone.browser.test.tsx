@@ -170,8 +170,8 @@ describe('Sheets', () => {
     const screen = await renderApp();
     await screen.getByRole('button', { name: 'Media: 6 mm tape' }).click();
     const sheet = screen.getByRole('region', { name: 'Media' });
-    expect(sheet.getByRole('button', { name: /mm/ }).elements()).toHaveLength(11);
-    expect(sheet.element().querySelectorAll('.media-thumb')).toHaveLength(11);
+    expect(sheet.getByRole('button', { name: /mm/ }).elements()).toHaveLength(12);
+    expect(sheet.element().querySelectorAll('.media-thumb')).toHaveLength(12);
 
     await sheet.getByRole('button', { name: /Address · 28 × 89 mm/ }).click();
 

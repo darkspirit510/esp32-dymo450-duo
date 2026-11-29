@@ -12,7 +12,7 @@ describe('mediaById', () => {
 });
 
 describe('Media catalogue', () => {
-  it('lists the 5 tapes and 6 paper sizes in picker order, under their stable slugs', () => {
+  it('lists the 5 tapes and 7 paper sizes in picker order, under their stable slugs', () => {
     expect(MEDIA.map((media) => media.id)).toEqual([
       'tape-6',
       'tape-9',
@@ -25,6 +25,7 @@ describe('Media catalogue', () => {
       'paper-54x101',
       'paper-59x102',
       'paper-59x190',
+      'paper-57x89',
     ]);
   });
 
@@ -45,6 +46,7 @@ describe('Media catalogue', () => {
       ['paper-54x101', 'Shipping', 'Versand'],
       ['paper-59x102', 'Large shipping', 'Versand (groß)'],
       ['paper-59x190', 'Lever arch', 'Bestätigung'],
+      ['paper-57x89', 'Name badge card', 'Namensschildkarte'],
     ]);
   });
 
