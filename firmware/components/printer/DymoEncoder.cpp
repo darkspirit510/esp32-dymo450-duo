@@ -43,8 +43,8 @@ std::vector<uint8_t> DymoEncoder::encodeCopy(const PrintRequest& request, Calibr
     const int32_t sentEnd = sentStart + request.bytesPerRow * 8;
     const int32_t across = offset.across;
     // The whole bytes of the head that hold the moved dots; with no offset, exactly the dots sent.
-    const int32_t windowStart = std::max(0, sentStart + std::min(0, across)) / 8 * 8;
-    const int32_t windowEnd = std::min(headDots, (sentEnd + std::max(0, across) + 7) / 8 * 8);
+    const int32_t windowStart = std::max<int32_t>(0, sentStart + std::min<int32_t>(0, across)) / 8 * 8;
+    const int32_t windowEnd = std::min<int32_t>(headDots, (sentEnd + std::max<int32_t>(0, across) + 7) / 8 * 8);
     const auto windowBytes = static_cast<uint8_t>((windowEnd - windowStart) / 8);
 
     std::vector<uint8_t> out;
@@ -69,16 +69,18 @@ std::vector<uint8_t> DymoEncoder::encodeCopy(const PrintRequest& request, Calibr
             first++;
         }
     } else if (offset.along > 0) {
-        blankLead = static_cast<uint32_t>(offset.along);
+        blankLead = std::min(request.rows, static_cast<uint32_t>(offset.along));
     } else {
         first = std::min(request.rows, static_cast<uint32_t>(-offset.along));
     }
+    // A paper copy never grows: rows pushed past the imageable area they were drawn for are clipped.
+    const uint32_t end = request.rows - blankLead;
     const std::vector<uint8_t> blank(windowBytes, 0);
     for (uint32_t index = 0; index < blankLead; index++) {
         row(out, request.printer, blank);
     }
     std::vector<uint8_t> moved(windowBytes, 0);
-    for (uint32_t index = first; index < request.rows; index++) {
+    for (uint32_t index = first; index < end; index++) {
         if (across == 0 && windowBytes == request.bytesPerRow) {
             row(out, request.printer, rowAt(index));
         } else {

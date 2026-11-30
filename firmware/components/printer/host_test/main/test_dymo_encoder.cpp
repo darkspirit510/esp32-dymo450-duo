@@ -305,11 +305,18 @@ void test_a_full_width_tape_row_is_clipped_at_both_head_edges() {
     assertBytes(on, rowsOf(encoder.encodeCopy(request, offset(2, 0)), kTapeHeaderBytes, 16));
 }
 
-void test_a_positive_along_offset_adds_blank_leading_rows_on_paper() {
-    const auto bytes =
-        DymoEncoder(RowOrder::AsSent, RowOrder::AsSent).encodeCopy(labelRows(1, {0xff, 0x81}), offset(0, 2));
+void test_a_positive_along_offset_adds_blank_leading_rows_on_paper_and_clips_as_many_at_the_end() {
+    const auto bytes = DymoEncoder(RowOrder::AsSent, RowOrder::AsSent)
+                           .encodeCopy(labelRows(1, {0xff, 0x81, 0x18, 0x24}), offset(0, 2));
 
+    // The copy keeps its length, so nothing prints past the imageable area the rows were drawn for.
     assertBytes({0x00, 0x00, 0xff, 0x81}, rowsOf(bytes, kLabelHeaderBytes, 1));
+}
+
+void test_an_along_offset_beyond_the_rows_leaves_them_all_blank() {
+    const auto bytes = DymoEncoder(RowOrder::AsSent, RowOrder::AsSent).encodeCopy(labelRows(1, {0xff, 0x81}), offset(0, 5));
+
+    assertBytes({0x00, 0x00}, rowsOf(bytes, kLabelHeaderBytes, 1));
 }
 
 void test_a_negative_along_offset_drops_leading_rows_on_paper() {
@@ -348,7 +355,8 @@ void runDymoEncoderTests() {
     RUN_TEST(test_a_full_width_label_row_is_clipped_at_dot_672);
     RUN_TEST(test_an_across_offset_moves_a_tape_row_and_its_dot_tab_within_the_head);
     RUN_TEST(test_a_full_width_tape_row_is_clipped_at_both_head_edges);
-    RUN_TEST(test_a_positive_along_offset_adds_blank_leading_rows_on_paper);
+    RUN_TEST(test_a_positive_along_offset_adds_blank_leading_rows_on_paper_and_clips_as_many_at_the_end);
+    RUN_TEST(test_an_along_offset_beyond_the_rows_leaves_them_all_blank);
     RUN_TEST(test_a_negative_along_offset_drops_leading_rows_on_paper);
     RUN_TEST(test_an_along_offset_beyond_the_rows_leaves_no_row);
     RUN_TEST(test_an_along_offset_never_moves_tape);

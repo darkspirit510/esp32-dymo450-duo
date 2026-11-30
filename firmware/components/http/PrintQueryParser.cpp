@@ -8,26 +8,17 @@
 #include "http/ApiNames.h"
 #include "http/QueryParams.h"
 #include "printer/DymoEncoder.h"
+#include "printer/MediaSlug.h"
 
 namespace http {
 
 namespace {
 
 constexpr uint64_t kMaxCopies = 99;
-constexpr size_t kMaxSlugLength = 32;
-
-/// A Media slug of `printer`: `tape-…` or `paper-…`, then `a–z 0–9 -`. The ESP32 has no catalogue, so this
-/// is all it can check; it keeps junk out of NVS and the `last.bin` file name.
+/// The `media` slug, when it is one of `printer`'s (see MediaSlug).
 std::optional<std::string> mediaOf(const QueryParams& params, printer::Printer printer) {
     const auto slug = params.text("media");
-    const std::string_view prefix = printer == printer::Printer::Tape ? "tape-" : "paper-";
-    if (!slug || slug->size() <= prefix.size() || slug->size() > kMaxSlugLength || !slug->starts_with(prefix)) {
-        return std::nullopt;
-    }
-    const bool plain = std::all_of(slug->begin(), slug->end(), [](char c) {
-        return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-';
-    });
-    if (!plain) {
+    if (!slug || printer::MediaSlug::printerOf(*slug) != printer) {
         return std::nullopt;
     }
     return std::string(*slug);

@@ -30,9 +30,6 @@ public:
         CalibrationStore& store
     );
 
-    /// The printer of a well-formed slug: `tape-` or `paper-`, then `a–z 0–9 -`, at most 32 characters.
-    static std::optional<printer::Printer> printerOf(std::string_view media);
-
     /// Saves one Media's offset; 0/0 resets it. Nothing changes when it is refused.
     std::expected<void, CalibrationRefusal> set(const std::string& media, printer::CalibrationOffset offset);
     /// Every calibrated Media.

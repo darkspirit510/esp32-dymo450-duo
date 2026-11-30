@@ -10,6 +10,7 @@
 #include "http/DesignerApi.h"
 #include "http/JsonWriter.h"
 #include "http/RequestBody.h"
+#include "printer/MediaSlug.h"
 
 namespace http {
 
@@ -64,7 +65,7 @@ ApiResponse CalibrationApi::put(std::string_view media, size_t contentLength, Bo
     }
     if (!fitsOffset(*across) || !fitsOffset(*along)) {
         // Far beyond ±3.0 mm, whichever printer; the slug still decides unknown-media first.
-        if (!settings::CalibrationTable::printerOf(media)) {
+        if (!printer::MediaSlug::printerOf(media)) {
             return DesignerApi::error(ApiError::UnknownMedia);
         }
         return DesignerApi::error(ApiError::OutOfRange);

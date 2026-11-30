@@ -20,7 +20,8 @@ namespace printer {
 /// The Calibration offset is applied here, not in the browser raster:
 /// - across, each row moves by whole dots. The row sent widens by whole bytes to keep the moved dots (on tape
 ///   `ESC B` moves with it) and is clipped silently at the head edges, dot 0 and dot 672 / 128;
-/// - along, paper only, blank leading rows are added (positive) or leading rows dropped (negative).
+/// - along, paper only, blank leading rows are added (positive, clipping as many at the end) or leading rows
+///   dropped (negative).
 class DymoEncoder {
 public:
     static constexpr uint8_t kLabelHeadBytes = 84;  // 672 dots at 300 dpi
