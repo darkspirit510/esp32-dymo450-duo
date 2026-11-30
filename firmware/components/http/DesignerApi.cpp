@@ -52,6 +52,7 @@ DesignerApi::DesignerApi(
     device_clock::DeviceClock& deviceClock,
     NetworkInfoSource& network,
     WifiReset& wifiReset,
+    const UpdateStatusSource& updates,
     std::string version
 )
     : core_(core),
@@ -62,6 +63,7 @@ DesignerApi::DesignerApi(
       deviceClock_(deviceClock),
       network_(network),
       wifiReset_(wifiReset),
+      updates_(updates),
       version_(std::move(version)) {}
 
 ApiResponse DesignerApi::print(std::string_view query, size_t contentLength, BodyReader& body) {
@@ -72,7 +74,7 @@ ApiResponse DesignerApi::print(std::string_view query, size_t contentLength, Bod
     {
         // Checked before the upload is taken, so a busy or unplugged printer never costs a 368 KB read.
         const std::lock_guard<std::mutex> lock(core_.mutex());
-        if (core_.runner().busy()) {
+        if (core_.busy()) {
             return error(ApiError::Busy);
         }
         if (!core_.session().connected()) {
@@ -86,7 +88,10 @@ ApiResponse DesignerApi::print(std::string_view query, size_t contentLength, Bod
         return error(ApiError::BadRequest);
     }
     const std::lock_guard<std::mutex> lock(core_.mutex());
-    // Another print may have started while this body was read; the runner refuses it then.
+    // Another print or an update may have started while this body was read.
+    if (core_.busy()) {
+        return error(ApiError::Busy);
+    }
     const auto id = core_.runner().start(std::move(*request));
     if (!id) {
         return error(errorOf(id.error()));
@@ -124,13 +129,16 @@ ApiResponse DesignerApi::status(std::string_view query) {
         view.checked = poller.checked();
         view.label = poller.state(printer::Printer::Label);
         view.tape = poller.state(printer::Printer::Tape);
-        view.busy = core_.runner().busy();
+        view.busy = core_.busy();
         view.job = core_.runner().job();
         view.uptimeMs = core_.clock().nowMs();
     }
     view.version = version_;
     view.time = deviceClock_.wallMs(view.uptimeMs);
     view.timeSource = deviceClock_.source();
+    view.update = updates_.update();
+    view.ota = updates_.progress();
+    view.lastUpdate = updates_.lastUpdate();
     return {200, StatusJson::build(view)};
 }
 
@@ -193,7 +201,7 @@ ApiResponse DesignerApi::forgetWifi() {
 std::expected<ApiDownload, ApiResponse> DesignerApi::lastJob() {
     const std::lock_guard<std::mutex> lock(core_.mutex());
     auto& runner = core_.runner();
-    if (runner.busy()) {
+    if (core_.busy()) {
         return std::unexpected(error(ApiError::Busy));
     }
     auto copy = runner.lastCopy();
@@ -206,7 +214,7 @@ std::expected<ApiDownload, ApiResponse> DesignerApi::lastJob() {
 
 bool DesignerApi::busy() {
     const std::lock_guard<std::mutex> lock(core_.mutex());
-    return core_.runner().busy();
+    return core_.busy();
 }
 
 ApiResponse DesignerApi::error(ApiError error) {

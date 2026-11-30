@@ -15,7 +15,10 @@ idf_component_register(
          "RequestBody.cpp"
          "JsonFields.cpp"
          "StatusLine.cpp"
+         "OtaApi.cpp"
+         "CoreUpdateGate.cpp"
+         "UploadImageStream.cpp"
     INCLUDE_DIRS "include"
-    REQUIRES assets device_clock diagnostics esp_http_server printer settings
+    REQUIRES assets device_clock diagnostics esp_http_server ota printer settings
     PRIV_REQUIRES log
 )

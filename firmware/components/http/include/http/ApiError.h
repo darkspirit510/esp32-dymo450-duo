@@ -14,6 +14,10 @@ enum class ApiError {
     NoJob,
     UnknownMedia,
     OutOfRange,
+    OtaWrongImage,
+    OtaNoInternet,
+    OtaDownloadFailed,
+    OtaVerifyFailed,
 };
 
 }  // namespace http

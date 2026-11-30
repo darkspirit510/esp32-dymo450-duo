@@ -28,7 +28,45 @@ void job(JsonWriter& json, const printer::JobStatus& job) {
     json.endObject();
 }
 
+void updateCheck(JsonWriter& json, const ota::UpdateInfo& update) {
+    json.beginObject();
+    json.key("available").boolean(update.available);
+    json.key("latest");
+    if (update.latest) {
+        json.string(*update.latest);
+    } else {
+        json.null();
+    }
+    json.key("checkedAgoS");
+    if (update.checkedAgoS) {
+        json.number(*update.checkedAgoS);
+    } else {
+        json.null();
+    }
+    json.endObject();
+}
+
+void otaProgress(JsonWriter& json, const ota::OtaProgress& progress) {
+    json.key("ota").beginObject();
+    json.key("state").string(ApiNames::of(progress.state));
+    json.key("done").number(static_cast<int64_t>(progress.done));
+    json.key("total").number(static_cast<int64_t>(progress.total));
+    json.key("error");
+    if (progress.error) {
+        json.string(ApiNames::of(ApiNames::errorOf(*progress.error)));
+    } else {
+        json.null();
+    }
+    json.endObject();
+}
+
 }  // namespace
+
+std::string StatusJson::update(const ota::UpdateInfo& update) {
+    JsonWriter json;
+    updateCheck(json, update);
+    return json.text();
+}
 
 std::string StatusJson::build(const StatusView& view) {
     JsonWriter json;
@@ -54,18 +92,18 @@ std::string StatusJson::build(const StatusView& view) {
         json.null();
     }
     json.key("timeSource").string(ApiNames::of(view.timeSource));
-    // Empty until the OTA slice.
-    json.key("update").beginObject();
-    json.key("available").boolean(false);
-    json.key("latest").null();
-    json.key("checkedAgoS").null();
-    json.endObject();
-    json.key("ota").beginObject();
-    json.key("state").string("idle");
-    json.key("done").number(0);
-    json.key("total").number(0);
-    json.endObject();
-    json.key("lastUpdate").null();
+    json.key("update");
+    updateCheck(json, view.update);
+    otaProgress(json, view.ota);
+    json.key("lastUpdate");
+    if (view.lastUpdate) {
+        json.beginObject();
+        json.key("result").string(ApiNames::of(view.lastUpdate->result));
+        json.key("version").string(view.lastUpdate->version);
+        json.endObject();
+    } else {
+        json.null();
+    }
 
     json.endObject();
     return json.text();

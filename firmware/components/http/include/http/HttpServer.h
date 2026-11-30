@@ -10,6 +10,7 @@
 #include "http/CalibrationApi.h"
 #include "http/DesignerApi.h"
 #include "http/DiagnosticsApi.h"
+#include "http/OtaApi.h"
 
 namespace http {
 
@@ -21,11 +22,14 @@ public:
         const assets::AssetResponder& assets,
         DesignerApi& api,
         DiagnosticsApi& diagnostics,
-        CalibrationApi& calibration
+        CalibrationApi& calibration,
+        OtaApi& ota
     );
 
     esp_err_t start(uint16_t port = 80);
     void stop();
+    /// Started and not stopped: one of the new app's self-test checks.
+    bool running() const;
 
 private:
     static esp_err_t handleAsset(httpd_req_t* request);
@@ -42,6 +46,10 @@ private:
     static esp_err_t handleVerbose(httpd_req_t* request);
     static esp_err_t handleCalibration(httpd_req_t* request);
     static esp_err_t handlePutCalibration(httpd_req_t* request);
+    static esp_err_t handleOtaUpload(httpd_req_t* request);
+    static esp_err_t handleOtaCheck(httpd_req_t* request);
+    static esp_err_t handleOtaInstall(httpd_req_t* request);
+    static esp_err_t handleOtaAck(httpd_req_t* request);
     static esp_err_t send(httpd_req_t* request, const ApiResponse& response);
     static esp_err_t sendDownload(httpd_req_t* request, const ApiDownload& download);
     /// Sends the reply to a request with a body; closes the connection if much of the body was left unread.
@@ -51,6 +59,7 @@ private:
     DesignerApi& api_;
     DiagnosticsApi& diagnostics_;
     CalibrationApi& calibration_;
+    OtaApi& ota_;
     httpd_handle_t handle_ = nullptr;
 };
 

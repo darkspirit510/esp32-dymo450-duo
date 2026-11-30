@@ -7,6 +7,9 @@
 #include "diagnostics/LogLevel.h"
 #include "diagnostics/ResetReason.h"
 #include "http/ApiError.h"
+#include "ota/OtaError.h"
+#include "ota/OtaState.h"
+#include "ota/UpdateResult.h"
 #include "printer/JobError.h"
 #include "printer/JobState.h"
 #include "printer/Printer.h"
@@ -28,6 +31,10 @@ public:
     static std::string_view of(device_clock::TimeSource source);
     static std::string_view of(diagnostics::ResetReason reason);
     static std::string_view of(diagnostics::LogLevel level);
+    static std::string_view of(ota::OtaState state);
+    static std::string_view of(ota::UpdateResult result);
+    /// The API error each update failure is sent as.
+    static ApiError errorOf(ota::OtaError error);
     static int httpStatus(ApiError error);
 };
 

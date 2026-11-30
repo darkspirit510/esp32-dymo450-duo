@@ -11,6 +11,7 @@ void runDeviceJsonTests();
 void runDesignerApiTests();
 void runDiagnosticsApiTests();
 void runCalibrationApiTests();
+void runOtaApiTests();
 void runContractFixtureTests();
 void runApprovalGoldenTests();
 void runHttpServerTests();
@@ -31,6 +32,7 @@ extern "C" void app_main(void) {
     runDesignerApiTests();
     runDiagnosticsApiTests();
     runCalibrationApiTests();
+    runOtaApiTests();
     runContractFixtureTests();
     runApprovalGoldenTests();
     runHttpServerTests();

@@ -13,8 +13,9 @@ namespace {
 
 constexpr const char* kTag = "http";
 constexpr const char* kCalibrationPrefix = "/api/calibration/";
-/// Handlers run the job runner, JSON building and, via cancel, NVS writes; the 4 KB default is too tight.
-constexpr size_t kStackBytes = 8192;
+/// Handlers run the job runner, JSON building, NVS writes and, for Check now, a TLS request to GitHub; the 4 KB
+/// default is far too tight.
+constexpr size_t kStackBytes = 12288;
 /// A refused upload (print, or an oversized setting body) leaving more unread than this closes the connection: httpd would otherwise drain the whole
 /// body (up to the claimed Content-Length) on its only task before serving anyone else.
 constexpr size_t kMaxDrainBytes = 16 * 1024;
@@ -52,16 +53,17 @@ HttpServer::HttpServer(
     const assets::AssetResponder& assets,
     DesignerApi& api,
     DiagnosticsApi& diagnostics,
-    CalibrationApi& calibration
+    CalibrationApi& calibration,
+    OtaApi& ota
 )
-    : assets_(assets), api_(api), diagnostics_(diagnostics), calibration_(calibration) {}
+    : assets_(assets), api_(api), diagnostics_(diagnostics), calibration_(calibration), ota_(ota) {}
 
 esp_err_t HttpServer::start(uint16_t port) {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.server_port = port;
     config.stack_size = kStackBytes;
     config.uri_match_fn = httpd_uri_match_wildcard;
-    // Room for the routes of the later slices (OTA) too; the default is 8.
+    // The default is 8.
     config.max_uri_handlers = 24;
     // Several open pages poll every second; drop the least recently used socket rather than refuse a new one.
     config.lru_purge_enable = true;
@@ -91,6 +93,10 @@ esp_err_t HttpServer::start(uint16_t port) {
          .method = HTTP_PUT,
          .handler = &HttpServer::handlePutCalibration,
          .user_ctx = this},
+        {.uri = "/api/ota/upload", .method = HTTP_POST, .handler = &HttpServer::handleOtaUpload, .user_ctx = this},
+        {.uri = "/api/ota/check", .method = HTTP_POST, .handler = &HttpServer::handleOtaCheck, .user_ctx = this},
+        {.uri = "/api/ota/install", .method = HTTP_POST, .handler = &HttpServer::handleOtaInstall, .user_ctx = this},
+        {.uri = "/api/ota/ack", .method = HTTP_POST, .handler = &HttpServer::handleOtaAck, .user_ctx = this},
         {.uri = "/*", .method = HTTP_GET, .handler = &HttpServer::handleAsset, .user_ctx = this},
     };
     for (const auto& route : routes) {
@@ -108,6 +114,10 @@ void HttpServer::stop() {
         httpd_stop(handle_);
         handle_ = nullptr;
     }
+}
+
+bool HttpServer::running() const {
+    return handle_ != nullptr;
 }
 
 esp_err_t HttpServer::handlePrint(httpd_req_t* request) {
@@ -191,6 +201,28 @@ esp_err_t HttpServer::handlePutCalibration(httpd_req_t* request) {
     HttpdBodyReader body(request);
     const ApiResponse response = self->calibration_.put(slug, request->content_len, body);
     return sendAfterBody(request, response, body.bytesRead());
+}
+
+esp_err_t HttpServer::handleOtaUpload(httpd_req_t* request) {
+    auto* self = static_cast<HttpServer*>(request->user_ctx);
+    HttpdBodyReader body(request);
+    const ApiResponse response = self->ota_.upload(request->content_len, body);
+    return sendAfterBody(request, response, body.bytesRead());
+}
+
+esp_err_t HttpServer::handleOtaCheck(httpd_req_t* request) {
+    auto* self = static_cast<HttpServer*>(request->user_ctx);
+    return send(request, self->ota_.check());
+}
+
+esp_err_t HttpServer::handleOtaInstall(httpd_req_t* request) {
+    auto* self = static_cast<HttpServer*>(request->user_ctx);
+    return send(request, self->ota_.install());
+}
+
+esp_err_t HttpServer::handleOtaAck(httpd_req_t* request) {
+    auto* self = static_cast<HttpServer*>(request->user_ctx);
+    return send(request, self->ota_.ack());
 }
 
 esp_err_t HttpServer::sendAfterBody(httpd_req_t* request, const ApiResponse& response, size_t bytesRead) {
