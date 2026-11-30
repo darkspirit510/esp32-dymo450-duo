@@ -34,6 +34,11 @@ public:
     void removeCassette();
     void insertCassette();
     void setMaxOutTransfer(size_t bytes);
+    /// The printer keeps taking `ESC A` on this IN's printer but holds back the replies, as the real Tape
+    /// printer does for about 10 s after its last `ESC A` once both printers were polled (#65).
+    void holdReplies(uint8_t endpoint);
+    /// Delivers the held replies, all at once.
+    void releaseReplies(uint8_t endpoint);
     /// The IN endpoint stalls: its pending transfer completes Failed and it takes no new one.
     void stallIn(uint8_t endpoint);
 
@@ -83,6 +88,7 @@ private:
     std::optional<uint8_t> controlPending_;
     std::map<uint8_t, bool> inPending_;
     std::map<uint8_t, bool> inStalled_;
+    std::map<uint8_t, bool> repliesHeld_;
     std::map<uint8_t, std::deque<std::vector<uint8_t>>> outQueue_;
     std::map<uint8_t, std::deque<uint8_t>> replies_;
     std::map<uint8_t, std::vector<std::vector<uint8_t>>> taken_;

@@ -14,7 +14,7 @@ namespace printer {
 ///
 /// Label copy: `ESC @`, `ESC D`, `ESC L`, rows, form feed.
 /// Tape copy:  `ESC @`, `ESC C`, `ESC B` (centres the row on the head), `ESC D`, rows, cut.
-/// Never the 156×`ESC` resync burst: it stops label `ESC A` from answering (driver rule 3).
+/// Never the 156×`ESC` resync burst: it stops label `ESC A` from answering (driver rule 4).
 ///
 /// Calibration offsets (a later slice) shift the rows here, in `encodeCopy`.
 class DymoEncoder {
