@@ -7,11 +7,13 @@
 
 using printer::Printer;
 using printer::PrinterState;
+using printer::StatusPoller;
 
 namespace {
 
 constexpr uint8_t kLabelOut = PrinterRig::kLabelOut;
 constexpr uint8_t kTapeOut = PrinterRig::kTapeOut;
+constexpr uint8_t kTapeIn = 0x85;
 
 void assertState(PrinterState expected, PrinterState actual) {
     TEST_ASSERT_EQUAL_INT(static_cast<int>(expected), static_cast<int>(actual));
@@ -183,6 +185,67 @@ void test_nothing_is_checked_while_unplugged() {
     TEST_ASSERT_FALSE(rig.poller.reading(Printer::Tape).has_value());
 }
 
+void test_an_unanswered_status_request_is_not_repeated_until_answered() {
+    PrinterRig rig;
+    rig.fake.holdReplies(kTapeIn);
+    rig.poller.request(Printer::Tape);
+    rig.tick();
+
+    rig.run(5000);
+    TEST_ASSERT_EQUAL_size_t(1, rig.fake.statusRequests(kTapeOut));
+    assertState(PrinterState::NotChecked, rig.poller.state(Printer::Tape));
+
+    rig.fake.releaseReplies(kTapeIn);
+    rig.tick();
+    assertState(PrinterState::Ready, rig.poller.state(Printer::Tape));
+    TEST_ASSERT_EQUAL_size_t(2, rig.fake.statusRequests(kTapeOut));
+
+    rig.run(1000);
+    TEST_ASSERT_EQUAL_size_t(3, rig.fake.statusRequests(kTapeOut));
+}
+
+void test_an_unanswered_status_request_is_repeated_after_fifteen_seconds() {
+    PrinterRig rig;
+    rig.fake.holdReplies(kTapeIn);
+    rig.poller.request(Printer::Tape);
+    rig.tick();
+
+    rig.run(StatusPoller::kUnansweredRetryMs - 100);
+    TEST_ASSERT_EQUAL_size_t(1, rig.fake.statusRequests(kTapeOut));
+
+    rig.run(100);
+    TEST_ASSERT_EQUAL_size_t(2, rig.fake.statusRequests(kTapeOut));
+}
+
+void test_a_switch_does_not_wait_for_the_other_printers_answer() {
+    PrinterRig rig;
+    rig.fake.holdReplies(kTapeIn);
+    rig.poller.request(Printer::Tape);
+    rig.run(6000);
+
+    rig.poller.request(Printer::Label);
+    rig.tick();
+
+    TEST_ASSERT_EQUAL_size_t(1, rig.fake.statusRequests(kLabelOut));
+    assertState(PrinterState::Ready, rig.poller.state(Printer::Label));
+}
+
+void test_switching_back_asks_at_once_although_an_older_request_went_unanswered() {
+    PrinterRig rig;
+    rig.fake.holdReplies(kTapeIn);
+    rig.poller.request(Printer::Tape);
+    rig.run(6000);
+    rig.poller.request(Printer::Label);
+    rig.run(6000);
+
+    rig.poller.request(Printer::Tape);
+    rig.tick();
+    TEST_ASSERT_EQUAL_size_t(2, rig.fake.statusRequests(kTapeOut));
+
+    rig.run(3000);
+    TEST_ASSERT_EQUAL_size_t(2, rig.fake.statusRequests(kTapeOut));
+}
+
 }  // namespace
 
 void runStatusPollerTests() {
@@ -197,4 +260,8 @@ void runStatusPollerTests() {
     RUN_TEST(test_a_pin_holds_the_job_printer_against_requests);
     RUN_TEST(test_no_status_request_goes_out_while_the_job_holds_the_pipe);
     RUN_TEST(test_nothing_is_checked_while_unplugged);
+    RUN_TEST(test_an_unanswered_status_request_is_not_repeated_until_answered);
+    RUN_TEST(test_an_unanswered_status_request_is_repeated_after_fifteen_seconds);
+    RUN_TEST(test_a_switch_does_not_wait_for_the_other_printers_answer);
+    RUN_TEST(test_switching_back_asks_at_once_although_an_older_request_went_unanswered);
 }

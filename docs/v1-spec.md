@@ -127,9 +127,10 @@ USB 2.0 full speed, one configuration, self-powered.
 
 1. **Never cancel a pending bulk IN transfer.** It desyncs the data toggle, and every later reply is silently dropped. Keep one IN transfer pending per printer at all times and resubmit it from its callback. Send `CLEAR_FEATURE(ENDPOINT_HALT)` on all four bulk endpoints once at attach, before any bulk traffic.
 2. **Poll the status of one printer only.** Alternating `ESC A` between the two stalls the tape replies for about 10 s and loses most of them. Polling one printer was 3569/3569 over 1 h.
-3. **Start every job with `ESC @`**, never the 156×`ESC` resync burst. The burst stops label `ESC A` from answering until a reset.
-4. `ESC A` shares the bulk OUT pipe with job data, so a printer's status can't be read while its job is blocked. `GET_PORT_STATUS` on EP0 still answers, but only flags label paper-out, never a missing cassette.
-5. **No USB transfer is ever aborted**, including by Cancel ([Cancel](#cancel)).
+3. **Keep at most one `ESC A` unanswered.** After both printers were polled, the Tape printer holds its next reply until about 10 s after the last `ESC A` it got. Asking again every second restarts that wait, so the tape stayed silent for up to about 100 s, until its input buffer filled (#65). The next `ESC A` goes out after the reply, or after 15 s without one.
+4. **Start every job with `ESC @`**, never the 156×`ESC` resync burst. The burst stops label `ESC A` from answering until a reset.
+5. `ESC A` shares the bulk OUT pipe with job data, so a printer's status can't be read while its job is blocked. `GET_PORT_STATUS` on EP0 still answers, but only flags label paper-out, never a missing cassette.
+6. **No USB transfer is ever aborted**, including by Cancel ([Cancel](#cancel)).
 
 ## 4. Media catalogue
 
@@ -629,7 +630,7 @@ Each concern gets a class behind seams, so tests drive them without hardware:
 
 - **`UsbTransport`** interface, with a thin real adapter over `usb_host` and a FakePrinter for tests.
 - **Printer session:** attach, endpoints from the descriptor, the always-pending IN transfer, `CLEAR_FEATURE(ENDPOINT_HALT)` at attach.
-- **Status poller:** `ESC A` on one printer about every 1 s, the 5 s switch rule, staying on a job's printer.
+- **Status poller:** `ESC A` on one printer about every 1 s, at most one unanswered (asked again after 15 s), the 5 s switch rule, staying on a job's printer.
 - **Job queue / runner:** one job for both printers combined, the states above, copy loop with stop flag, settle window, waiting-for-media.
 - **DYMO encoder:** `ESC @`, `ESC D` (bytes per row), `ESC L` / `ESC C`, the row prefix, Calibration offset shifts, form feed and cut.
 - **HTTP request parsing and validation**, **status JSON building**: pure classes. `esp_http_server` handlers are thin glue.

@@ -82,6 +82,14 @@ void FakePrinter::setMaxOutTransfer(size_t bytes) {
     maxOutTransfer_ = bytes;
 }
 
+void FakePrinter::holdReplies(uint8_t endpoint) {
+    repliesHeld_[endpoint] = true;
+}
+
+void FakePrinter::releaseReplies(uint8_t endpoint) {
+    repliesHeld_[endpoint] = false;
+}
+
 void FakePrinter::stallIn(uint8_t endpoint) {
     inStalled_[endpoint] = true;
 }
@@ -178,7 +186,7 @@ bool FakePrinter::deliverIn() {
         }
     }
     for (auto& [endpoint, queue] : replies_) {
-        if (queue.empty() || !inPending_[endpoint]) {
+        if (queue.empty() || !inPending_[endpoint] || repliesHeld_[endpoint]) {
             continue;
         }
         const uint8_t in = endpoint;

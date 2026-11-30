@@ -86,6 +86,8 @@ The LabelWriter 450 Duo is two printers in one box: the Label printer and the Ta
 
 So the ESP32 checks only the printer that the selected Media needs, as named in the status request (`GET /api/status?printer=tape|label`). The other printer is reported as `not-checked`. When two devices ask for different printers, the ESP32 keeps checking one for at least about 5 s before it switches. The shared print state (`busy` and the current job) doesn't depend on this and is always reported for both.
 
+After both printers were polled, the Tape printer may hold back its next reply until about **10 s after the last `ESC A`** it got. So the ESP32 keeps at most one `ESC A` unanswered and asks again only after the reply, or after 15 s without one. Asking every second restarted the Tape printer's wait each time: it stayed silent for about 100 s, until its input buffer filled, and a tape job meanwhile waited without a word ([#65](https://github.com/darkspirit510/esp32-dymo450-duo/issues/65)). Now a held reply costs about 10 s, and a plain switch from label to tape still answers at once.
+
 This is a v1 compromise, kept for now. Revisit it if two devices regularly work on different printers at the same time.
 
 Source: the resolutions of *Native ESP-IDF driver spike on the real printer* ([#7](https://github.com/darkspirit510/esp32-dymo450-duo/issues/7)) and *Browser to ESP32 API contract* ([#11](https://github.com/darkspirit510/esp32-dymo450-duo/issues/11)).

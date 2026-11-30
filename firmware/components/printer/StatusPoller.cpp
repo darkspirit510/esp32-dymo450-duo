@@ -1,12 +1,22 @@
 #include "printer/StatusPoller.h"
 
+#include "esp_log.h"
+
 namespace printer {
 
 namespace {
 
+constexpr const char* kTag = "printer";
+
 // ESC A bits, from the DYMO Tech Ref and confirmed by the driver spike (#7).
 constexpr uint8_t kLabelNoPaper = 0x20;
 constexpr uint8_t kTapeCassettePresent = 0x40;
+/// A reply this late is logged: the printer held it back.
+constexpr int64_t kLateReplyMs = 2000;
+
+const char* nameOf(Printer printer) {
+    return printer == Printer::Label ? "label" : "tape";
+}
 
 }  // namespace
 
@@ -37,6 +47,7 @@ void StatusPoller::tick() {
     if (!session_.connected()) {
         readings_ = {};
         polledAt_.reset();
+        unansweredSince_.reset();
         return;
     }
     const int64_t now = clock_.nowMs();
@@ -49,8 +60,16 @@ void StatusPoller::tick() {
     if (polledAt_ && now - *polledAt_ < kPollIntervalMs) {
         return;
     }
+    if (unansweredSince_ && now - *unansweredSince_ < kUnansweredRetryMs) {
+        return;
+    }
+    if (unansweredSince_) {
+        ESP_LOGD(kTag, "no status reply from the %s printer for %lld ms, asking again", nameOf(checked_),
+                 static_cast<long long>(now - *unansweredSince_));
+    }
     if (session_.requestStatus(checked_)) {
         polledAt_ = now;
+        unansweredSince_ = now;
     }
 }
 
@@ -78,7 +97,13 @@ void StatusPoller::onStatusByte(Printer printer, uint8_t status) {
     if (printer != checked_) {
         return;
     }
-    readings_[index(printer)] = StatusReading{decode(printer, status), clock_.nowMs()};
+    const int64_t now = clock_.nowMs();
+    if (unansweredSince_ && now - *unansweredSince_ >= kLateReplyMs) {
+        ESP_LOGI(kTag, "the %s printer answered ESC A after %lld ms", nameOf(printer),
+                 static_cast<long long>(now - *unansweredSince_));
+    }
+    readings_[index(printer)] = StatusReading{decode(printer, status), now};
+    unansweredSince_.reset();
 }
 
 PrinterState StatusPoller::decode(Printer printer, uint8_t status) {
@@ -97,9 +122,11 @@ Printer StatusPoller::other(Printer printer) {
 }
 
 void StatusPoller::switchTo(Printer printer) {
+    ESP_LOGD(kTag, "status poller switches to %s", nameOf(printer));
     checked_ = printer;
     switchedAt_ = clock_.nowMs();
     polledAt_.reset();
+    unansweredSince_.reset();
     readings_ = {};
 }
 
