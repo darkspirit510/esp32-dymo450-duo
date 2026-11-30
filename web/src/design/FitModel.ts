@@ -64,6 +64,8 @@ export class FitModel {
     };
 
     const endSpace = TAPE_END_PADDING_MM + TEXT_FRAME_INSET_MM;
+    // Paper: the frame keeps the larger unprintable end at both ends, so Centre centres on the label.
+    const paperEnd = Math.max(alongStart, media.ppd.pageSize[1] - alongEnd) * MM_PER_PT + TEXT_FRAME_INSET_MM;
     let length: number;
     let sizeMm: number;
     let hitMaximum = false;
@@ -81,11 +83,9 @@ export class FitModel {
       sizeMm = sizeFor(length - 2 * endSpace);
     } else {
       length = media.ppd.pageSize[1] * MM_PER_PT;
-      sizeMm = sizeFor((alongEnd - alongStart) * MM_PER_PT - 2 * TEXT_FRAME_INSET_MM);
+      sizeMm = sizeFor(length - 2 * paperEnd);
     }
-    const frame = isTape
-      ? ([endSpace, length - endSpace] as const)
-      : ([alongStart * MM_PER_PT + TEXT_FRAME_INSET_MM, alongEnd * MM_PER_PT - TEXT_FRAME_INSET_MM] as const);
+    const frame = isTape ? ([endSpace, length - endSpace] as const) : ([paperEnd, length - paperEnd] as const);
     const frameWidth = frame[1] - frame[0];
 
     const lineHeight = LINE_BOX_EM * sizeMm;

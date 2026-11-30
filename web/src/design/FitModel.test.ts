@@ -169,16 +169,24 @@ describe('FitModel at the 325.12 cm maximum', () => {
 
 describe('FitModel on paper', () => {
   it('uses the page length and limits Fit by the frame width', () => {
-    // Address: imageable 4.32–235.44 pt, PostScript y from the far end, so along 16.56–247.68 pt
-    // = 5.842–87.376 mm from the leading edge, frame 8.442–84.776 mm (76.334 mm).
-    // 16 characters = 8 em: 9.542 mm = 27.05 pt, below the 62.4 pt that fills the band height.
+    // Address: imageable 4.32–235.44 pt, PostScript y from the far end, so 5.842 mm blank at the leading
+    // edge and 1.524 mm at the far end. The frame keeps 5.842 + 2.6 mm at both: 8.442–80.458 mm (72.016 mm).
+    // 16 characters = 8 em: 9.002 mm = 25.52 pt, below the 62.4 pt that fills the band height.
     const layout = model.layout(design({ text: 'Musterfirma GmbH' }), media('paper-28x89'));
 
     expect(layout.length).toBeCloseTo(88.9, 9);
     expect(layout.lengthDots).toBe(1050);
     expect(layout.frame[0]).toBeCloseTo(8.442, 3);
-    expect(layout.frame[1]).toBeCloseTo(84.776, 3);
-    expect(layout.drawnSizePt).toBe(27);
+    expect(layout.frame[1]).toBeCloseTo(80.458, 3);
+    expect(layout.drawnSizePt).toBe(25.5);
+  });
+
+  it('centres the frame on the label, keeping the larger unprintable end at both ends', () => {
+    // Business card: 26.88 pt = 9.483 mm can't print at the leading edge, 4.32 pt = 1.524 mm at the far end.
+    const layout = model.layout(design({ text: 'Test' }), media('paper-51x89'));
+
+    expect(layout.frame[0]).toBeCloseTo(9.483 + 2.6, 3);
+    expect(layout.frame[1]).toBeCloseTo(88.9 - 9.483 - 2.6, 3);
   });
 
   it('ignores the tape length setting', () => {
