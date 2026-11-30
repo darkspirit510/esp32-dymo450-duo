@@ -25,7 +25,7 @@ describe('Media catalogue', () => {
       'paper-54x101',
       'paper-59x102',
       'paper-59x190',
-      'paper-57x89',
+      'paper-51x89',
     ]);
   });
 
@@ -46,7 +46,7 @@ describe('Media catalogue', () => {
       ['paper-54x101', 'Shipping', 'Versand'],
       ['paper-59x102', 'Large shipping', 'Versand (groß)'],
       ['paper-59x190', 'Lever arch', 'Bestätigung'],
-      ['paper-57x89', 'Name badge card', 'Namensschildkarte'],
+      ['paper-51x89', 'Business card', 'Visitenkarte'],
     ]);
   });
 

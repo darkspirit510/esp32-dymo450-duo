@@ -104,12 +104,12 @@ export const MEDIA = [
     ppd: { pageSize: [167, 539], imageableArea: [4.08, 4.32, 163.68, 522.72] },
   },
   {
-    // 30365 Name Badge Card, non-adhesive. lw450dl.ppd:184 *PageSize w168h252, :314 *ImageableArea w168h252
-    id: 'paper-57x89',
+    // 30374 / S0929100 Appointment Card, non-adhesive. lw450dl.ppd:187 *PageSize w144h252, :317 *ImageableArea w144h252
+    id: 'paper-51x89',
     kind: 'paper',
-    name: { en: 'Name badge card', de: 'Namensschildkarte' },
-    sizeMm: [57, 89],
-    ppd: { pageSize: [168, 252], imageableArea: [0.0, 4.32, 161.28, 225.12] },
+    name: { en: 'Business card', de: 'Visitenkarte' },
+    sizeMm: [51, 89],
+    ppd: { pageSize: [144, 252], imageableArea: [8.64, 4.32, 141.12, 225.12] },
   },
 ] as const satisfies readonly Media[];
 

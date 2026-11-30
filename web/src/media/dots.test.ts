@@ -29,7 +29,7 @@ describe('mediaDots', () => {
     ['paper-54x101', { dpi: 300, bandStart: 18, band: 608, pageLength: 1192 }],
     ['paper-59x102', { dpi: 300, bandStart: 17, band: 665, pageLength: 1200 }],
     ['paper-59x190', { dpi: 300, bandStart: 17, band: 665, pageLength: 2246 }],
-    ['paper-57x89', { dpi: 300, bandStart: 0, band: 672, pageLength: 1050 }],
+    ['paper-51x89', { dpi: 300, bandStart: 36, band: 552, pageLength: 1050 }],
   ] as const)('%s', (id, expected) => {
     expect(mediaDots(byId(id))).toEqual(expected);
   });
