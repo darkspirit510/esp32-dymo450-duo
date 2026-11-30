@@ -10,6 +10,7 @@ idf_component_register(
          "DeviceJson.cpp"
          "DesignerApi.cpp"
          "DiagnosticsApi.cpp"
+         "CalibrationApi.cpp"
          "QueryParams.cpp"
          "RequestBody.cpp"
          "JsonFields.cpp"

@@ -356,8 +356,8 @@ Source: *Calibrating and storing per-media alignment offsets* (#16).
 
 **Where it's applied: in the ESP32 encoder**, not the browser raster. The preview and the PBM goldens stay ideal, and the print API doesn't change.
 
-- Across: each row shifts by whole dots, padded with blank bits on one side and **clipped silently at the head edge** (672 dots label, 128 dots tape).
-- Along (paper only): blank leading rows are added or dropped.
+- Across: each row shifts by whole dots, padded with blank bits on one side and **clipped silently at the head edge** (672 dots label, 128 dots tape). Positive is towards the head's higher dots. The row sent widens by whole bytes to keep the moved dots (on tape `ESC B` moves with it); a zero offset sends exactly the bytes it always did.
+- Along (paper only): blank leading rows are added (positive) or leading rows dropped (negative).
 - A job reads its offset when it starts.
 
 **Test pattern.** For each Media the browser rasterizes a Test pattern like any Design and sends it as a normal Print job, with the current offset applied. It has:
@@ -367,7 +367,9 @@ Source: *Calibrating and storing per-media alignment offsets* (#16).
 - an asymmetric marker ("F↑ +" in one corner), which also settles label bit order and mirror direction;
 - on paper, a matching scale along the feed near the top edge.
 
-The value read off is entered as a **correction added to the stored offset**; then print again to check. Test-pattern jobs are ordinary jobs (they count for Last printed Media and the Job history).
+On tape it is 6 cm long. The scales count from the centre line ("+" towards the marked side) and, on paper, from the middle of the label ("+" towards the trailing end). Folded in half, the Media shows the value to read off at the fold. That value is entered as a **correction added to the stored offset**; then print again to check.
+
+NVS keeps all offsets as one blob in the `calibration` namespace (a slug can be longer than a 15-character NVS key). Test-pattern jobs are ordinary jobs (they count for Last printed Media and the Job history).
 
 **The section:** the Media catalogue as a list with each Media's offsets in mm (across, plus along for paper). Selecting a Media shows **Print test pattern**, the correction field(s) with **Apply**, and **Reset to 0**. The whole section is **disabled while `busy`**.
 

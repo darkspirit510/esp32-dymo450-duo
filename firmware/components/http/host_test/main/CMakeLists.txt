@@ -11,6 +11,7 @@ idf_component_register(
          "test_device_json.cpp"
          "test_designer_api.cpp"
          "test_diagnostics_api.cpp"
+         "test_calibration_api.cpp"
          "test_contract_fixture.cpp"
          "test_approval_goldens.cpp"
          "test_http_server.cpp"

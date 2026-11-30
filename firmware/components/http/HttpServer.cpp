@@ -1,6 +1,7 @@
 #include "http/HttpServer.h"
 
 #include <string>
+#include <string_view>
 
 #include "HttpdBodyReader.h"
 #include "esp_log.h"
@@ -11,6 +12,7 @@ namespace http {
 namespace {
 
 constexpr const char* kTag = "http";
+constexpr const char* kCalibrationPrefix = "/api/calibration/";
 /// Handlers run the job runner, JSON building and, via cancel, NVS writes; the 4 KB default is too tight.
 constexpr size_t kStackBytes = 8192;
 /// A refused upload (print, or an oversized setting body) leaving more unread than this closes the connection: httpd would otherwise drain the whole
@@ -49,16 +51,17 @@ std::string query(httpd_req_t* request) {
 HttpServer::HttpServer(
     const assets::AssetResponder& assets,
     DesignerApi& api,
-    DiagnosticsApi& diagnostics
+    DiagnosticsApi& diagnostics,
+    CalibrationApi& calibration
 )
-    : assets_(assets), api_(api), diagnostics_(diagnostics) {}
+    : assets_(assets), api_(api), diagnostics_(diagnostics), calibration_(calibration) {}
 
 esp_err_t HttpServer::start(uint16_t port) {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.server_port = port;
     config.stack_size = kStackBytes;
     config.uri_match_fn = httpd_uri_match_wildcard;
-    // Room for the routes of the later slices (calibration, OTA) too; the default is 8.
+    // Room for the routes of the later slices (OTA) too; the default is 8.
     config.max_uri_handlers = 24;
     // Several open pages poll every second; drop the least recently used socket rather than refuse a new one.
     config.lru_purge_enable = true;
@@ -83,6 +86,11 @@ esp_err_t HttpServer::start(uint16_t port) {
         {.uri = "/api/diagnostics", .method = HTTP_GET, .handler = &HttpServer::handleDiagnostics, .user_ctx = this},
         {.uri = "/api/diagnostics/verbose", .method = HTTP_PUT, .handler = &HttpServer::handleVerbose, .user_ctx = this},
         {.uri = "/api/logs", .method = HTTP_GET, .handler = &HttpServer::handleLogs, .user_ctx = this},
+        {.uri = "/api/calibration", .method = HTTP_GET, .handler = &HttpServer::handleCalibration, .user_ctx = this},
+        {.uri = "/api/calibration/*",
+         .method = HTTP_PUT,
+         .handler = &HttpServer::handlePutCalibration,
+         .user_ctx = this},
         {.uri = "/*", .method = HTTP_GET, .handler = &HttpServer::handleAsset, .user_ctx = this},
     };
     for (const auto& route : routes) {
@@ -166,6 +174,22 @@ esp_err_t HttpServer::handleVerbose(httpd_req_t* request) {
     auto* self = static_cast<HttpServer*>(request->user_ctx);
     HttpdBodyReader body(request);
     const ApiResponse response = self->diagnostics_.putVerbose(request->content_len, body);
+    return sendAfterBody(request, response, body.bytesRead());
+}
+
+esp_err_t HttpServer::handleCalibration(httpd_req_t* request) {
+    auto* self = static_cast<HttpServer*>(request->user_ctx);
+    return send(request, self->calibration_.all());
+}
+
+esp_err_t HttpServer::handlePutCalibration(httpd_req_t* request) {
+    auto* self = static_cast<HttpServer*>(request->user_ctx);
+    // The slug is the rest of the path, without the query; the API checks it, a further `/` included.
+    std::string_view slug(request->uri);
+    slug.remove_prefix(std::string_view(kCalibrationPrefix).size());
+    slug = slug.substr(0, slug.find('?'));
+    HttpdBodyReader body(request);
+    const ApiResponse response = self->calibration_.put(slug, request->content_len, body);
     return sendAfterBody(request, response, body.bytesRead());
 }
 

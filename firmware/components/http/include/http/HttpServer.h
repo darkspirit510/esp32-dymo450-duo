@@ -7,6 +7,7 @@
 #include "esp_http_server.h"
 #include "http/ApiDownload.h"
 #include "http/ApiResponse.h"
+#include "http/CalibrationApi.h"
 #include "http/DesignerApi.h"
 #include "http/DiagnosticsApi.h"
 
@@ -19,7 +20,8 @@ public:
     HttpServer(
         const assets::AssetResponder& assets,
         DesignerApi& api,
-        DiagnosticsApi& diagnostics
+        DiagnosticsApi& diagnostics,
+        CalibrationApi& calibration
     );
 
     esp_err_t start(uint16_t port = 80);
@@ -38,6 +40,8 @@ private:
     static esp_err_t handleDiagnostics(httpd_req_t* request);
     static esp_err_t handleLogs(httpd_req_t* request);
     static esp_err_t handleVerbose(httpd_req_t* request);
+    static esp_err_t handleCalibration(httpd_req_t* request);
+    static esp_err_t handlePutCalibration(httpd_req_t* request);
     static esp_err_t send(httpd_req_t* request, const ApiResponse& response);
     static esp_err_t sendDownload(httpd_req_t* request, const ApiDownload& download);
     /// Sends the reply to a request with a body; closes the connection if much of the body was left unread.
@@ -46,6 +50,7 @@ private:
     const assets::AssetResponder& assets_;
     DesignerApi& api_;
     DiagnosticsApi& diagnostics_;
+    CalibrationApi& calibration_;
     httpd_handle_t handle_ = nullptr;
 };
 

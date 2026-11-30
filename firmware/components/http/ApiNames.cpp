@@ -82,6 +82,10 @@ std::string_view ApiNames::of(ApiError error) {
             return "invalid-ntp-server";
         case ApiError::NoJob:
             return "no-job";
+        case ApiError::UnknownMedia:
+            return "unknown-media";
+        case ApiError::OutOfRange:
+            return "out-of-range";
     }
     return "bad-request";
 }
@@ -160,6 +164,8 @@ int ApiNames::httpStatus(ApiError error) {
         case ApiError::BadGeometry:
         case ApiError::InvalidHostname:
         case ApiError::InvalidNtpServer:
+        case ApiError::UnknownMedia:
+        case ApiError::OutOfRange:
             return 400;
         case ApiError::NoJob:
             return 404;

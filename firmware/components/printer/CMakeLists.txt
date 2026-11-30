@@ -8,6 +8,7 @@ idf_component_register(
          "JobIdGenerator.cpp"
          "JobRunner.cpp"
          "PrinterCore.cpp"
+         "MediaSlug.cpp"
     INCLUDE_DIRS "include"
     PRIV_REQUIRES log
 )

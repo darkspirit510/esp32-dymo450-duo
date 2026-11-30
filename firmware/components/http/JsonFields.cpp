@@ -94,15 +94,15 @@ public:
         return std::nullopt;
     }
 
-    /// A number's text: optional minus, digits, optional fraction and exponent.
-    bool number() {
+    /// A number's text: optional minus, digits, optional fraction and exponent; nothing if it is none.
+    std::optional<std::string_view> number() {
         const size_t start = at_;
         take('-');
         if (!digits()) {
-            return false;
+            return std::nullopt;
         }
         if (take('.') && !digits()) {
-            return false;
+            return std::nullopt;
         }
         if (peek() == 'e' || peek() == 'E') {
             at_++;
@@ -110,10 +110,10 @@ public:
                 take('-');
             }
             if (!digits()) {
-                return false;
+                return std::nullopt;
             }
         }
-        return at_ > start;
+        return text_.substr(start, at_ - start);
     }
 
 private:
@@ -221,8 +221,12 @@ std::optional<JsonFields> JsonFields::parse(std::string_view json) {
             member.text = "true";
         } else if (cursor.takeWord("false")) {
             member.text = "false";
-        } else if (!cursor.takeWord("null") && !cursor.number()) {
-            return std::nullopt;
+        } else if (!cursor.takeWord("null")) {
+            const auto number = cursor.number();
+            if (!number) {
+                return std::nullopt;
+            }
+            member.text = std::string(*number);
         }
         fields.members_.push_back(std::move(member));
         cursor.skipSpace();
@@ -242,6 +246,35 @@ std::optional<std::string> JsonFields::string(std::string_view key) const {
             }
             return member.text;
         }
+    }
+    return std::nullopt;
+}
+
+std::optional<int64_t> JsonFields::integer(std::string_view key) const {
+    constexpr size_t kMaxDigits = 18;
+    for (const auto& member : members_) {
+        if (member.key != key) {
+            continue;
+        }
+        if (member.isString) {
+            return std::nullopt;
+        }
+        std::string_view text = member.text;
+        const bool negative = !text.empty() && text.front() == '-';
+        if (negative) {
+            text.remove_prefix(1);
+        }
+        if (text.empty() || text.size() > kMaxDigits) {
+            return std::nullopt;
+        }
+        int64_t value = 0;
+        for (const char c : text) {
+            if (c < '0' || c > '9') {
+                return std::nullopt;
+            }
+            value = value * 10 + (c - '0');
+        }
+        return negative ? -value : value;
     }
     return std::nullopt;
 }

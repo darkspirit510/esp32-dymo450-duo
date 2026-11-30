@@ -5,6 +5,8 @@ import { useI18n } from '../i18n/I18nContext.ts';
 import { LANGUAGES, type LanguageCode } from '../i18n/languages.ts';
 import { Icon } from '../workbench/Icon.tsx';
 import type { PollResult } from '../workbench/PollResult.ts';
+import type { Media } from '../media/Media.ts';
+import { CalibrationSection } from './CalibrationSection.tsx';
 import { DeviceSection } from './DeviceSection.tsx';
 import { DiagnosticsView } from './DiagnosticsView.tsx';
 import { FontLicence } from './FontLicence.tsx';
@@ -25,13 +27,15 @@ interface SettingsPanelProps {
   poll: ReadonlySignal<PollResult>;
   /** The status poll interval; the Diagnostics view reads the device half as often. */
   pollMs: number;
+  /** Sends a Media's Test pattern as a Print job; resolves to why it was refused, or `null`. */
+  onPrintTestPattern: (media: Media) => Promise<string | null>;
 }
 
 /**
  * Slides in from the right over the Design and closes with ✕, Escape or a tap outside.
- * This slice has Language, Editor, Device, Diagnostics (a sub-view) and About; Calibration and Updates follow.
+ * This slice has Language, Editor, Device, Printer calibration, Diagnostics (a sub-view) and About; Updates follows.
  */
-export function SettingsPanel({ version, language, onLanguage, showRulers, onShowRulers, onClose, fetch, api, busy, poll, pollMs }: SettingsPanelProps) {
+export function SettingsPanel({ version, language, onLanguage, showRulers, onShowRulers, onClose, fetch, api, busy, poll, pollMs, onPrintTestPattern }: SettingsPanelProps) {
   const t = useI18n();
   const close = useRef<HTMLButtonElement>(null);
   const [diagnostics, setDiagnostics] = useState(false);
@@ -91,6 +95,8 @@ export function SettingsPanel({ version, language, onLanguage, showRulers, onSho
           </section>
 
           <DeviceSection api={api} busy={busy} poll={poll} />
+
+          <CalibrationSection api={api} busy={busy} onPrintTestPattern={onPrintTestPattern} />
 
           <section class="settings-section">
             <h3>{t.t('settings.diagnostics')}</h3>

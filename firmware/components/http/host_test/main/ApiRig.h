@@ -8,6 +8,7 @@
 #include "FixedNetworkInfo.h"
 #include "FixedNtpInfo.h"
 #include "ManualClock.h"
+#include "MemoryCalibrationStore.h"
 #include "MemoryHostnameStore.h"
 #include "MemoryLastMediaStore.h"
 #include "MemoryNtpServerStore.h"
@@ -18,14 +19,16 @@
 #include "diagnostics/DeviceLog.h"
 #include "diagnostics/JobHistory.h"
 #include "diagnostics/ResetReason.h"
+#include "http/CalibrationApi.h"
 #include "http/DesignerApi.h"
 #include "http/DiagnosticsApi.h"
 #include "printer/PrinterCore.h"
+#include "settings/CalibrationTable.h"
 #include "settings/HostnameSetting.h"
 #include "settings/LastMediaRecorder.h"
 #include "settings/NtpServerSetting.h"
 
-/// The designer and diagnostics APIs over the real printer core on a plugged-in fake 450 Duo, driven by a
+/// The designer, calibration and diagnostics APIs over the real printer core on a plugged-in fake 450 Duo, driven by a
 /// manual clock. The Device log is not installed as the ESP_LOG output unless a test does so.
 class ApiRig {
 public:
@@ -44,7 +47,10 @@ public:
           log(logStorage, clock),
           history(clock),
           api(core, recorder, hostname, ntp, ntpInfo, deviceClock, network, wifiReset, "142-gabc1234"),
-          diagnosticsApi(core, history, log, diagnostics::ResetReason::PowerOn, "b7f2") {
+          diagnosticsApi(core, history, log, diagnostics::ResetReason::PowerOn, "b7f2"),
+          calibration(calibrationStore),
+          calibrationApi(core, calibration) {
+        core.runner().setCalibration(&calibration);
         core.runner().addObserver(&recorder);
         core.runner().addObserver(&history);
         hostname.setListener(&announcer);
@@ -84,4 +90,7 @@ public:
     RecordingWifiReset wifiReset;
     http::DesignerApi api;
     http::DiagnosticsApi diagnosticsApi;
+    MemoryCalibrationStore calibrationStore;
+    settings::CalibrationTable calibration;
+    http::CalibrationApi calibrationApi;
 };

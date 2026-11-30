@@ -80,6 +80,7 @@ export function App({ version, fetch, settings, languages, pollMs = POLL_MS, pri
           busy={state.connection.value === 'printer.busy'}
           poll={state.poll}
           pollMs={pollMs}
+          onPrintTestPattern={(media) => state.printTestPattern(media)}
         />
       )}
     </I18nContext.Provider>

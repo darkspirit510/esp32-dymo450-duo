@@ -76,7 +76,19 @@ Not built yet (OTA slice). Until then, mark it "n/a: OTA not in this build" in t
 5. Join Setup mode once (Forget Wi-Fi) and set up Wi-Fi again: neither `scripts/monitor` nor Download log contains the Wi-Fi password.
 6. Download last print job is disabled while a job prints; afterwards it saves `job-<id>-<media>.bin`.
 
+### Printer calibration
+
+Two prints per Media at most: one Test pattern, one after the correction.
+
+1. Settings → Printer calibration lists every Media at 0.0 mm. Select 12 mm tape and Print test pattern. Expect: a 6 cm tape with "F↑ +" upright at the leading end, the arrow pointing to the tape edge the scale counts "+" towards, and the centre line along the middle.
+2. Fold the tape in half lengthwise and read the scale at the fold. Enter it as the correction and Apply; print the Test pattern again. Expect: the centre line now on the fold (within one tick).
+3. Deliberate offset: Apply +1.0 and print again. Expect: the whole print moved about 1 mm towards the "+" edge. Reset to 0.
+4. Same on paper (Appointment cards): fold crosswise too for the along scale; Apply +1.0 along. Expect: the print about 1 mm further from the leading edge. Reset to 0.
+5. While a job runs the section is greyed out; offsets survive a reboot and Forget Wi-Fi.
+
 ### Last-job bytes match the approved goldens
+
+With every Calibration offset at 0 (`curl http://<hostname>.local/api/calibration` answers `{}`): `last.bin` carries the offsets.
 
 Send the committed golden rows, not a Workbench print: each browser antialiases text a little differently, so only the pinned container reproduces the golden rows exactly (see *Approval goldens* below). From the repo root, with `F=firmware/components/http/host_test/fixtures`:
 

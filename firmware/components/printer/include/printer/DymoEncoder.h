@@ -4,6 +4,7 @@
 #include <span>
 #include <vector>
 
+#include "printer/CalibrationOffset.h"
 #include "printer/PrintRequest.h"
 #include "printer/Printer.h"
 #include "printer/RowOrder.h"
@@ -16,7 +17,11 @@ namespace printer {
 /// Tape copy:  `ESC @`, `ESC C`, `ESC B` (centres the row on the head), `ESC D`, rows, cut.
 /// Never the 156×`ESC` resync burst: it stops label `ESC A` from answering (driver rule 4).
 ///
-/// Calibration offsets (a later slice) shift the rows here, in `encodeCopy`.
+/// The Calibration offset is applied here, not in the browser raster:
+/// - across, each row moves by whole dots. The row sent widens by whole bytes to keep the moved dots (on tape
+///   `ESC B` moves with it) and is clipped silently at the head edges, dot 0 and dot 672 / 128;
+/// - along, paper only, blank leading rows are added (positive, clipping as many at the end) or leading rows
+///   dropped (negative).
 class DymoEncoder {
 public:
     static constexpr uint8_t kLabelHeadBytes = 84;  // 672 dots at 300 dpi
@@ -36,8 +41,8 @@ public:
         uint32_t tapeLeadShiftRows = kTapeLeadShiftRows
     );
 
-    /// One whole copy of `request`, ready for the printer's bulk OUT.
-    std::vector<uint8_t> encodeCopy(const PrintRequest& request) const;
+    /// One whole copy of `request`, moved by `offset`, ready for the printer's bulk OUT.
+    std::vector<uint8_t> encodeCopy(const PrintRequest& request, CalibrationOffset offset = {}) const;
 
     /// `ESC @`: reset.
     static void reset(std::vector<uint8_t>& out);
@@ -57,6 +62,9 @@ public:
     void row(std::vector<uint8_t>& out, Printer printer, std::span<const uint8_t> bytes) const;
 
 private:
+    /// Writes `row`'s dots `by` dots further into `into` (cleared first); dots outside `into` are dropped.
+    static void moveDots(std::span<const uint8_t> row, int32_t by, std::vector<uint8_t>& into);
+
     RowOrder labelOrder_;
     RowOrder tapeOrder_;
     uint32_t tapeLeadShiftRows_;
