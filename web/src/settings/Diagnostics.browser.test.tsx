@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { page } from 'vitest/browser';
 import { FakeEsp32 } from '../../fake-api/FakeEsp32.ts';
 import { loadBundledFonts } from '../fonts/loadBundledFonts.ts';
 import { fakeFetch, harness, renderApp } from '../testing/appHarness.tsx';
@@ -135,6 +136,22 @@ describe('Settings: Diagnostics', () => {
     await view.getByRole('button', { name: 'Back to Settings' }).click();
 
     await expect.element(screen.getByRole('region', { name: 'Device' })).toBeVisible();
+  });
+
+  it.each([
+    ['the default viewport', null],
+    ['a phone', [390, 844]],
+  ] as const)('keeps a long tag from squeezing the message into one letter per line on %s', async (_, viewport) => {
+    if (viewport !== null) {
+      await page.viewport(...viewport);
+    }
+    harness.fake.log('info', 'wifi:Init management short buff', 'a message long enough to wrap normally across the width that is left');
+    const screen = await renderApp();
+    const view = await openDiagnostics(screen);
+
+    const message = view.getByText('a message long enough to wrap normally across the width that is left');
+    await expect.element(message).toBeVisible();
+    expect(message.element().getBoundingClientRect().width).toBeGreaterThanOrEqual(120);
   });
 
   it('lists the Job history in a table and keeps the log polling while open', async () => {

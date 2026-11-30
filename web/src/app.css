@@ -946,9 +946,17 @@ input[readonly] {
   white-space: nowrap;
 }
 
+/* The tag stays short, so a long one can't squeeze the message into one letter per line. */
+.device-log td:nth-child(3) {
+  max-width: 12ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .device-log td:last-child {
+  min-width: 20ch;
   white-space: pre-wrap;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .device-log .level-error td {

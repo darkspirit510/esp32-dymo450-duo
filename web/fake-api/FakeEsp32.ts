@@ -492,8 +492,8 @@ export class FakeEsp32 {
     return this.now() - this.bootAt;
   }
 
-  /** Debug lines are kept only while Verbose logging is on, as on the device. */
-  private log(level: string, tag: string, msg: string): void {
+  /** Adds a Device log line; tests use it for lines the fake doesn't write itself. Debug lines are kept only while Verbose logging is on, as on the device. */
+  log(level: string, tag: string, msg: string): void {
     if (level === 'debug' && !this.verbose) {
       return;
     }
