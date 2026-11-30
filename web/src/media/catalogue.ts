@@ -103,6 +103,14 @@ export const MEDIA = [
     sizeMm: [59, 190],
     ppd: { pageSize: [167, 539], imageableArea: [4.08, 4.32, 163.68, 522.72] },
   },
+  {
+    // 30374 Appointment Card (EU S0929100), non-adhesive. lw450dl.ppd:187 *PageSize w144h252, :317 *ImageableArea w144h252
+    id: 'paper-51x89',
+    kind: 'paper',
+    name: { en: 'Appointment card', de: 'Bestell-/Visitenkarte' },
+    sizeMm: [51, 89],
+    ppd: { pageSize: [144, 252], imageableArea: [8.64, 4.32, 141.12, 225.12] },
+  },
 ] as const satisfies readonly Media[];
 
 /** The Media with this slug; throws for one the catalogue doesn't have. */

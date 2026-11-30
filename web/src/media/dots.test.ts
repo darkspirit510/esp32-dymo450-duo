@@ -29,12 +29,13 @@ describe('mediaDots', () => {
     ['paper-54x101', { dpi: 300, bandStart: 18, band: 608, pageLength: 1192 }],
     ['paper-59x102', { dpi: 300, bandStart: 17, band: 665, pageLength: 1200 }],
     ['paper-59x190', { dpi: 300, bandStart: 17, band: 665, pageLength: 2246 }],
+    ['paper-51x89', { dpi: 300, bandStart: 36, band: 552, pageLength: 1050 }],
   ] as const)('%s', (id, expected) => {
     expect(mediaDots(byId(id))).toEqual(expected);
   });
 
   it('covers every catalogue entry above', () => {
-    expect(MEDIA).toHaveLength(11);
+    expect(MEDIA).toHaveLength(12);
   });
 
   it('keeps every band within the print head width: 128 dots on tape, 672 on paper', () => {
