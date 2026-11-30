@@ -178,18 +178,19 @@ export function DiagnosticsView({ api, busy, poll, pollMs, onBack }: Diagnostics
             {log.entries.length === 0 ? (
               <p class="caption">{t.t('diagnostics.logEmpty')}</p>
             ) : (
-              <table class="mono" aria-label={t.t('diagnostics.log')}>
-                <tbody>
-                  {log.entries.map((entry) => (
-                    <tr key={entry.seq} class={`level-${entry.level}`}>
-                      <td>{time(entry.uptimeMs)}</td>
-                      <td>{t.t(logLevelKey(entry.level))}</td>
-                      <td>{entry.tag}</td>
-                      <td>{entry.msg}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              // Two lines per entry, so the message gets the whole width; Copy and Download stay one line each.
+              <ol class="mono" aria-label={t.t('diagnostics.log')}>
+                {log.entries.map((entry) => (
+                  <li key={entry.seq} class={`level-${entry.level}`}>
+                    <span class="log-head">
+                      <span>{time(entry.uptimeMs)}</span>
+                      <span>{t.t(logLevelKey(entry.level))}</span>
+                      <span>{entry.tag}</span>
+                    </span>
+                    <span class="log-msg">{entry.msg}</span>
+                  </li>
+                ))}
+              </ol>
             )}
           </div>
           <div class="diagnostics-actions">

@@ -942,33 +942,50 @@ input[readonly] {
   padding: 6px 8px;
 }
 
-.device-log td {
-  white-space: nowrap;
+.device-log ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
 }
 
-/* The tag stays short, so a long one can't squeeze the message into one letter per line. */
-.device-log td:nth-child(3) {
-  max-width: 12ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.device-log li {
+  padding: 3px 0;
 }
 
-.device-log td:last-child {
-  min-width: 20ch;
+.device-log li + li {
+  border-top: 1px solid var(--line);
+}
+
+/* First line: time, level and tag, small and muted. */
+.device-log .log-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* Second line: the message across the whole width, slightly indented. */
+.device-log .log-msg {
+  display: block;
+  padding-left: 12px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.device-log .level-error td {
+.device-log .level-error .log-msg,
+.device-log .level-error .log-head {
   color: var(--err);
 }
 
-.device-log .level-warn td {
+.device-log .level-warn .log-msg,
+.device-log .level-warn .log-head {
   color: var(--warn);
 }
 
-.device-log .level-debug td,
-.device-log .level-verbose td {
+.device-log .level-debug .log-msg,
+.device-log .level-verbose .log-msg {
   color: var(--muted);
 }
 

@@ -378,7 +378,7 @@ A full-height sub-view inside the panel:
 
 - this boot's **reset reason** (`esp_reset_reason()` mapped to a fixed kebab-case name, see [Diagnostics and logs](#diagnostics-and-logs), and translated) and uptime;
 - **Job history** as a table (last 20 Print jobs);
-- the **Device log**, newest at the bottom, polled about every 2 s only while the view is open. Times follow the [clock rules](#15-device-clock). "… earlier lines discarded" shows when lines were dropped; a changed `bootId` clears the view;
+- the **Device log**, newest at the bottom, polled about every 2 s only while the view is open. Each entry takes two lines: time, level and tag small on the first, the message slightly indented across the whole width on the second (#43: one row per entry was unreadable in the panel). Copy log and Download log keep one line per entry. Times follow the [clock rules](#15-device-clock). "… earlier lines discarded" shows when lines were dropped; a changed `bootId` clears the view;
 - **Verbose logging** toggle (Debug level until the next reboot, never saved);
 - buttons **Copy log**, **Download log (.txt)** (built in the browser from the fetched entries) and **Download last print job**.
 

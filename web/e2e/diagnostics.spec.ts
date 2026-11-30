@@ -36,5 +36,5 @@ test('a print shows up in the Job history and the Device log', async ({ page }, 
 
   await expect(view.getByText('Power on')).toBeVisible();
   await expect(view.getByRole('table', { name: 'Job history' }).getByText('Done')).toBeVisible();
-  await expect(view.getByRole('table', { name: 'Device log' }).getByText(/job f4ke-1 done/)).toBeVisible();
+  await expect(view.getByRole('list', { name: 'Device log' }).getByText(/job f4ke-1 done/)).toBeVisible();
 });

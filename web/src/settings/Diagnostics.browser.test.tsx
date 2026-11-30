@@ -154,6 +154,20 @@ describe('Settings: Diagnostics', () => {
     expect(message.element().getBoundingClientRect().width).toBeGreaterThanOrEqual(120);
   });
 
+  it('shows each Device log line as time, level and tag, with the message below it across the width', async () => {
+    await page.viewport(390, 844);
+    harness.fake.log('info', 'wifi', 'a message long enough to wrap normally across the width that is left');
+    const screen = await renderApp();
+    const view = await openDiagnostics(screen);
+
+    const entry = view.getByRole('list', { name: 'Device log' }).getByRole('listitem').filter({ hasText: 'a message long enough' });
+    const head = entry.getByText('wifi', { exact: true });
+    const message = entry.getByText('a message long enough to wrap normally across the width that is left');
+    await expect.element(message).toBeVisible();
+    expect(message.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(head.element().getBoundingClientRect().bottom);
+    expect(message.element().getBoundingClientRect().width).toBeGreaterThanOrEqual(250);
+  });
+
   it('lists the Job history in a table and keeps the log polling while open', async () => {
     const screen = await renderApp();
     const view = await openDiagnostics(screen);
@@ -190,7 +204,7 @@ describe('Settings: Diagnostics', () => {
     const screen = await renderApp({ fetch: withoutBrowserTime });
     const view = await openDiagnostics(screen);
 
-    await expect.element(view.getByRole('row', { name: /fake ESP32 booted/ }).getByText(/ago$/)).toBeVisible();
+    await expect.element(view.getByRole('listitem').filter({ hasText: 'fake ESP32 booted' }).getByText(/ago$/)).toBeVisible();
   });
 
   it('says when earlier lines were discarded', async () => {
@@ -287,7 +301,7 @@ describe('Settings: Diagnostics', () => {
     const view = screen.getByRole('region', { name: 'Diagnose' });
 
     await expect.element(view.getByText('Eingeschaltet')).toBeVisible();
-    await expect.element(view.getByRole('row', { name: /fake ESP32 booted/ }).getByText('Info')).toBeVisible();
+    await expect.element(view.getByRole('listitem').filter({ hasText: 'fake ESP32 booted' }).getByText('Info')).toBeVisible();
     // The log line itself stays in the firmware's English.
     await expect.element(view.getByText('fake ESP32 booted')).toBeVisible();
   });
