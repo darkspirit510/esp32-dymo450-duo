@@ -55,12 +55,12 @@ The Media catalogue ([`web/src/media/catalogue.ts`](web/src/media/catalogue.ts))
 | `tape-19` | 19 mm tape / 19-mm-Band | 19 mm | D1 458xx, e.g. 45803 (black on white) |
 | `tape-24` | 24 mm tape / 24-mm-Band | 24 mm | D1 537xx, e.g. 53713 (black on white) |
 | `paper-28x89` | Address / Adresse | 28 × 89 mm | 99010 |
-| `paper-36x89` | Large address / Adresse (groß) | 36 × 89 mm | 99012 |
-| `paper-25x54` | Return address / Absender | 25 × 54 mm | 11352 |
+| `paper-36x89` | Large address / Adresse (groß) | 36 × 89 mm | 99012 (EU S0722400) |
+| `paper-25x54` | Return address / Absender | 25 × 54 mm | 11352 (EU S0722520) |
 | `paper-54x101` | Shipping / Versand | 54 × 101 mm | 99014 |
 | `paper-59x102` | Large shipping / Versand (groß) | 59 × 102 mm | 30256 |
 | `paper-59x190` | Lever arch / Bestätigung | 59 × 190 mm | 99019 |
-| `paper-51x89` | Business card / Visitenkarte | 51 × 89 mm | 30374, S0929100 (non-adhesive card) |
+| `paper-51x89` | Appointment card / Bestell-/Visitenkarte | 51 × 89 mm | 30374 (EU S0929100), non-adhesive |
 
 Every paper product number is checked against its `*PageSize` line in DYMO's `lw450dl.ppd`. Any colour of a tape width works; the Tape type picker sets the colours.
 

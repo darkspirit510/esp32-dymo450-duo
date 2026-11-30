@@ -46,7 +46,7 @@ describe('Media catalogue', () => {
       ['paper-54x101', 'Shipping', 'Versand'],
       ['paper-59x102', 'Large shipping', 'Versand (groß)'],
       ['paper-59x190', 'Lever arch', 'Bestätigung'],
-      ['paper-51x89', 'Business card', 'Visitenkarte'],
+      ['paper-51x89', 'Appointment card', 'Bestell-/Visitenkarte'],
     ]);
   });
 
@@ -89,6 +89,13 @@ describe('Media catalogue', () => {
     expect(MEDIA.find((media) => media.id === 'paper-28x89')?.ppd).toEqual({
       pageSize: [79, 252],
       imageableArea: [4.32, 4.32, 76.08, 235.44],
+    });
+  });
+
+  it('pins the PPD values of the Appointment card (30374, EU S0929100) verbatim', () => {
+    expect(MEDIA.find((media) => media.id === 'paper-51x89')?.ppd).toEqual({
+      pageSize: [144, 252],
+      imageableArea: [8.64, 4.32, 141.12, 225.12],
     });
   });
 });

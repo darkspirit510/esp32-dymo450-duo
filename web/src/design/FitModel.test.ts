@@ -182,7 +182,7 @@ describe('FitModel on paper', () => {
   });
 
   it('centres the frame on the label, keeping the larger unprintable end at both ends', () => {
-    // Business card: 26.88 pt = 9.483 mm can't print at the leading edge, 4.32 pt = 1.524 mm at the far end.
+    // Appointment card: 26.88 pt = 9.483 mm can't print at the leading edge, 4.32 pt = 1.524 mm at the far end.
     const layout = model.layout(design({ text: 'Test' }), media('paper-51x89'));
 
     expect(layout.frame[0]).toBeCloseTo(9.483 + 2.6, 3);

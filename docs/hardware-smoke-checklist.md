@@ -85,7 +85,7 @@ Send the committed golden rows, not a Workbench print: each browser antialiases 
    curl -X POST --data-binary @$F/golden-tape-12.bin -H 'Content-Type: application/octet-stream' "http://<hostname>.local/api/print?$(cat $F/golden-tape-12.query)"
    curl -o last.bin http://<hostname>.local/api/print/last.bin && cmp last.bin $F/approved-tape-12.bin
    ```
-2. Same for the label golden (`golden-paper-51x89`, Business cards loaded) against `approved-paper-51x89.bin`.
+2. Same for the label golden (`golden-paper-51x89`, Appointment cards loaded) against `approved-paper-51x89.bin`.
 3. While a job runs, `last.bin` answers `409 busy`; right after a reboot it answers `404 no-job`.
 
 ## First hardware slice: goldens and placeholders
@@ -116,7 +116,7 @@ Done once, by the first hardware slice (#43). Each step updates a constant and t
 
 `last.bin` holds only the encoded DYMO stream, so each golden needs the rows that produced it as well. `web/src/print/contractFixture.browser.test.ts` writes them for each golden Design (`golden-<media>.bin` / `.query` in `firmware/components/http/host_test/fixtures/`), and `test_approval_goldens.cpp` feeds them through the parser and the encoder and fails on any byte difference from `approved-<media>.bin`. A change to the renderer, the fonts or the encoder then fails until someone re-prints, checks and re-approves the bytes.
 
-The golden Designs, both the New Design defaults and 1 copy: `Test Test Test` on 12 mm tape, and `Test Test Test` / `Example 123` on Business cards (51 × 89 mm).
+The golden Designs, both the New Design defaults and 1 copy: `Test Test Test` on 12 mm tape, and `Test Test Test` / `Example 123` on Appointment cards (51 × 89 mm).
 
 The rows must come from the pinned container, not a desktop browser: in #43 a desktop Chrome rendered the tape golden with 4097 black dots where the container renders 3651, so its `last.bin` could never match. To (re-)approve:
 
