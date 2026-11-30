@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { pickMedia, typeLabel } from './designer.ts';
 
 /*
  * The Device clock and Diagnostics against the dev server's fake ESP32: NTP sync shows in Settings → Device,
@@ -22,10 +23,10 @@ test('the Time row follows the device clock from browser time to NTP', async ({ 
   await expect(device.getByText(/^Synced via NTP \(pool\.ntp\.org\)/)).toBeVisible();
 });
 
-test('a print shows up in the Job history and the Device log', async ({ page }) => {
+test('a print shows up in the Job history and the Device log', async ({ page }, testInfo) => {
   await page.goto('/');
-  await page.getByRole('button', { name: /^12 mm tape/ }).click();
-  await page.getByRole('textbox', { name: 'Label text' }).fill('Test');
+  await pickMedia(page, testInfo, /^12 mm tape/);
+  await typeLabel(page, testInfo, 'Test');
   await page.getByRole('button', { name: 'Print', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Print', exact: true })).toBeEnabled({ timeout: 10_000 });
 
