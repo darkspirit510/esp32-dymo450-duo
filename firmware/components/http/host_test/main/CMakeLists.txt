@@ -12,10 +12,11 @@ idf_component_register(
          "test_designer_api.cpp"
          "test_diagnostics_api.cpp"
          "test_contract_fixture.cpp"
+         "test_approval_goldens.cpp"
          "test_http_server.cpp"
          "${printer_test_dir}/FakePrinter.cpp"
     INCLUDE_DIRS "." "${printer_test_dir}" "${settings_test_dir}"
     REQUIRES assets device_clock diagnostics http printer settings unity freertos log
 )
-# The contract fixture the web suite writes; read at run time from the source tree.
+# The contract fixture and the approval goldens; read at run time from the source tree.
 target_compile_definitions(${COMPONENT_LIB} PRIVATE FIXTURE_DIR="${CMAKE_CURRENT_LIST_DIR}/../fixtures")

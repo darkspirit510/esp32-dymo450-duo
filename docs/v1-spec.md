@@ -865,7 +865,7 @@ Values the spec uses now; the first hardware build slice measures them alongside
 | Tape end padding | **7.9 mm** each end | measure a printed "Test Test Test" on 12 mm tape (DYMO shows 6.87 cm); compare with the printer's leader (NormalLeader 75 / MinLeader 61 lines) | **confirmed:** the 66.0 mm tape sent with 6.6 mm came out 66 mm long, but shifted 7.1 mm towards the end (16.5 / 2.5 mm blanks for 9.3 / 9.5 mm sent). The encoder now moves the content back (`DymoEncoder::kTapeLeadShiftRows`), and 7.9 mm makes each blank the 10.6 mm leader: 68.6 mm in all |
 | Partition offsets | as in the table | `idf.py partition-table` | **confirmed:** `gen_esp32part.py --flash-size 16MB` verifies the table; `storage` ends at exactly 16 MB |
 
-The approval goldens stay open with the first three rows: they are captured with `GET /api/print/last.bin` only once those constants print correctly.
+The approval goldens were captured with `GET /api/print/last.bin` once those constants printed correctly (#43): `approved-tape-12.bin` and `approved-paper-51x89.bin`, from rows rendered in the pinned container, since a desktop browser antialiases text differently.
 
 ## Defaults set by this spec
 

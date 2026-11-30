@@ -11,6 +11,7 @@ void runDeviceJsonTests();
 void runDesignerApiTests();
 void runDiagnosticsApiTests();
 void runContractFixtureTests();
+void runApprovalGoldenTests();
 void runHttpServerTests();
 
 /// A failed assertion leaves the test without running its destructors, so a Device log a test installed could
@@ -29,6 +30,7 @@ extern "C" void app_main(void) {
     runDesignerApiTests();
     runDiagnosticsApiTests();
     runContractFixtureTests();
+    runApprovalGoldenTests();
     runHttpServerTests();
     std::exit(UNITY_END());
 }

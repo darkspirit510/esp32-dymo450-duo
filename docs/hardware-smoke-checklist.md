@@ -78,13 +78,15 @@ Not built yet (OTA slice). Until then, mark it "n/a: OTA not in this build" in t
 
 ### Last-job bytes match the approved goldens
 
-1. Print the golden tape Design (below) once. Then download the bytes:
-   `curl -OJ http://<hostname>.local/api/print/last.bin`
-2. Compare with the committed golden: `cmp job-*-tape-12.bin <golden>`. Expect: no output (identical).
-3. Same for the golden label Design and its golden.
-4. While a job runs, `last.bin` answers `409 busy`; right after a reboot it answers `404 no-job`.
+Send the committed golden rows, not a Workbench print: each browser antialiases text a little differently, so only the pinned container reproduces the golden rows exactly (see *Approval goldens* below). From the repo root, with `F=firmware/components/http/host_test/fixtures`:
 
-Until the goldens exist (see below), mark this "n/a: no approved goldens yet".
+1. Print the tape golden and compare its bytes. Expect: one `Test Test Test` tape, and no output from `cmp` (identical).
+   ```sh
+   curl -X POST --data-binary @$F/golden-tape-12.bin -H 'Content-Type: application/octet-stream' "http://<hostname>.local/api/print?$(cat $F/golden-tape-12.query)"
+   curl -o last.bin http://<hostname>.local/api/print/last.bin && cmp last.bin $F/approved-tape-12.bin
+   ```
+2. Same for the label golden (`golden-paper-51x89`, Business cards loaded) against `approved-paper-51x89.bin`.
+3. While a job runs, `last.bin` answers `409 busy`; right after a reboot it answers `404 no-job`.
 
 ## First hardware slice: goldens and placeholders
 
@@ -108,13 +110,16 @@ Done once, by the first hardware slice (#43). Each step updates a constant and t
 1. Print `Test Test Test` on 12 mm tape, Fit, Auto length. DYMO Label v8 printed the same text as 6.87 cm.
 2. Measure the cut tape end to end, and the blank before the first and after the last dot.
 3. Compare the blanks with the printer's own leader (NormalLeader 75 / MinLeader 61 lines at 180 dpi ≈ 10.6 / 8.6 mm). Set `TAPE_END_PADDING_MM` (`web/src/design/FitModel.ts`) so the total matches, then re-run `UPDATE_GOLDENS=1 scripts/test browser` through the `goldens` workflow for the PBM goldens it changes.
+4. Done in #43: the total was right (66 mm sent, 66 mm printed), but the content came out 7.1 mm further along (16.5 / 2.5 mm blanks for 9.3 / 9.5 mm sent). `DymoEncoder::kTapeLeadShiftRows` (50 rows) moves it back, and 7.9 mm padding makes each blank the 10.6 mm leader: 69 mm printed, 11 mm each end.
 
 ### Approval goldens
 
-`last.bin` holds only the encoded DYMO stream, so each golden needs the rows that produced it as well. Those come from the browser, as with the contract fixture (`firmware/components/http/host_test/fixtures/`, written by `web/src/print/contractFixture.browser.test.ts`).
+`last.bin` holds only the encoded DYMO stream, so each golden needs the rows that produced it as well. `web/src/print/contractFixture.browser.test.ts` writes them for each golden Design (`golden-<media>.bin` / `.query` in `firmware/components/http/host_test/fixtures/`), and `test_approval_goldens.cpp` feeds them through the parser and the encoder and fails on any byte difference from `approved-<media>.bin`. A change to the renderer, the fonts or the encoder then fails until someone re-prints, checks and re-approves the bytes.
 
-1. With the constants above settled, print the golden tape Design: 12 mm tape, `Test Test Test`, the New Design defaults, 1 copy. Check it prints correctly.
-2. `curl -OJ http://<hostname>.local/api/print/last.bin` and commit it as `approved-tape-12.bin` in `firmware/components/http/host_test/fixtures/`.
-3. Same for the golden label Design: Address labels, two lines of dummy text, 1 copy, as `approved-paper-28x89.bin`.
-4. Extend the contract fixture browser test to also write each golden Design's rows and query string (`golden-tape-12.bin` / `.query`, and the same for the label).
-5. Add a firmware test, next to `test_contract_fixture.cpp`, that feeds each golden's query and rows through the parser and the encoder and fails on any byte difference from the approved `.bin`. A change to the renderer, the fonts or the encoder then fails until someone re-prints, checks and re-approves the bytes.
+The golden Designs, both the New Design defaults and 1 copy: `Test Test Test` on 12 mm tape, and `Test Test Test` / `Example 123` on Business cards (51 × 89 mm).
+
+The rows must come from the pinned container, not a desktop browser: in #43 a desktop Chrome rendered the tape golden with 4097 black dots where the container renders 3651, so its `last.bin` could never match. To (re-)approve:
+
+1. Regenerate the rows: the `goldens` workflow (or `UPDATE_GOLDENS=1 scripts/test browser`, the same container).
+2. Print each golden's rows with the `curl -X POST` line from *Last-job bytes match the approved goldens* and check the print by eye: upright, centred, nothing clipped.
+3. Save each `last.bin` as `approved-<media>.bin` and commit it with the rows.
