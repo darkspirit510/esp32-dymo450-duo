@@ -33,7 +33,13 @@ std::string query() {
     return {bytes.begin(), bytes.end()};
 }
 
-/// One copy as the spec's encoder frames it, built by hand around the fixture's rows.
+bool blankRow(const std::vector<uint8_t>& rows, size_t row) {
+    return std::all_of(rows.begin() + static_cast<std::ptrdiff_t>(row * 8),
+                       rows.begin() + static_cast<std::ptrdiff_t>(row * 8 + 8), [](uint8_t b) { return b == 0; });
+}
+
+/// One copy as the spec's encoder frames it, built by hand around the fixture's rows: up to 50 blank lead
+/// rows move to the end (the tape lead shift), the rest go out in order.
 std::vector<uint8_t> expectedCopy(const std::vector<uint8_t>& rows) {
     std::vector<uint8_t> copy = {
         0x1b, 0x40,        // ESC @ reset
@@ -41,10 +47,19 @@ std::vector<uint8_t> expectedCopy(const std::vector<uint8_t>& rows) {
         0x1b, 0x42, 0x04,  // ESC B dot tab: (16 - 8) / 2 bytes
         0x1b, 0x44, 0x08,  // ESC D 8 bytes per row
     };
-    for (size_t row = 0; row < 283; row++) {
-        copy.push_back(0x16);  // SYN, then the row as sent: row 0 fed first
+    size_t shift = 0;
+    while (shift < DymoEncoder::kTapeLeadShiftRows && blankRow(rows, shift)) {
+        shift++;
+    }
+    TEST_ASSERT_EQUAL_size_t_MESSAGE(50, shift, "the fixture has at least 50 blank lead rows");
+    for (size_t row = shift; row < 283; row++) {
+        copy.push_back(0x16);  // SYN, then the row as sent
         copy.insert(copy.end(), rows.begin() + static_cast<std::ptrdiff_t>(row * 8),
                     rows.begin() + static_cast<std::ptrdiff_t>(row * 8 + 8));
+    }
+    for (size_t row = 0; row < shift; row++) {
+        copy.push_back(0x16);
+        copy.insert(copy.end(), 8, 0x00);  // the shifted lead, now blank trail
     }
     copy.insert(copy.end(), {0x1b, 0x45});  // ESC E cut
     return copy;

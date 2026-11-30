@@ -21,14 +21,19 @@ class DymoEncoder {
 public:
     static constexpr uint8_t kLabelHeadBytes = 84;  // 672 dots at 300 dpi
     static constexpr uint8_t kTapeHeadBytes = 16;   // 128 dots at 180 dpi
-    /// [Placeholder] Settled by the first hardware slice with the asymmetric Test pattern marker.
+    /// An asymmetric `F` printed upright and in the right corner on the real 450 Duo.
     static constexpr RowOrder kLabelRowOrder = RowOrder::AsSent;
-    /// [Placeholder] Settled by the first hardware slice.
+    /// An asymmetric `F` printed as previewed on 12 mm tape on the real 450 Duo.
     static constexpr RowOrder kTapeRowOrder = RowOrder::AsSent;
+    /// The real 450 Duo prints a tape's content about 7.1 mm (50 rows at 180 dpi) further along than sent,
+    /// with the length unchanged. Each tape copy drops up to this many blank leading rows and appends as many
+    /// blank rows, so the cut tape matches the preview. Never drops a row with ink.
+    static constexpr uint32_t kTapeLeadShiftRows = 50;
 
     explicit DymoEncoder(
         RowOrder labelOrder = kLabelRowOrder,
-        RowOrder tapeOrder = kTapeRowOrder
+        RowOrder tapeOrder = kTapeRowOrder,
+        uint32_t tapeLeadShiftRows = kTapeLeadShiftRows
     );
 
     /// One whole copy of `request`, ready for the printer's bulk OUT.
@@ -54,6 +59,7 @@ public:
 private:
     RowOrder labelOrder_;
     RowOrder tapeOrder_;
+    uint32_t tapeLeadShiftRows_;
 };
 
 }  // namespace printer

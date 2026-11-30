@@ -1,4 +1,6 @@
+#include <cstddef>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 #include "printer/DymoEncoder.h"
@@ -153,9 +155,70 @@ void test_a_full_width_tape_row_needs_no_dot_tab_offset() {
     assertBytes({0x1b, 0x42, 0x00}, std::vector<uint8_t>(bytes.begin() + 5, bytes.begin() + 8));
 }
 
+PrintRequest tapeRows(std::vector<uint8_t> raster) {
+    PrintRequest request;
+    request.printer = Printer::Tape;
+    request.media = "tape-12";
+    request.bytesPerRow = 1;
+    request.rows = static_cast<uint32_t>(raster.size());
+    request.raster = std::move(raster);
+    return request;
+}
+
+/// The row bytes of one copy, without the SYN prefixes, the header and the trailing cut.
+std::vector<uint8_t> rowsOf(const std::vector<uint8_t>& copy, size_t headerBytes, size_t bytesPerRow) {
+    std::vector<uint8_t> rows;
+    for (size_t at = headerBytes; at + 2 < copy.size(); at += 1 + bytesPerRow) {
+        rows.insert(rows.end(), copy.begin() + static_cast<std::ptrdiff_t>(at + 1),
+                    copy.begin() + static_cast<std::ptrdiff_t>(at + 1 + bytesPerRow));
+    }
+    return rows;
+}
+
+constexpr size_t kTapeHeaderBytes = 11;  // ESC @, ESC C n, ESC B n, ESC D n
+
+void test_a_tape_copy_moves_its_blank_lead_to_the_end() {
+    const DymoEncoder encoder(RowOrder::AsSent, RowOrder::AsSent, 2);
+
+    const auto bytes = encoder.encodeCopy(tapeRows({0x00, 0x00, 0x00, 0xff, 0x00}));
+
+    assertBytes({0x00, 0xff, 0x00, 0x00, 0x00}, rowsOf(bytes, kTapeHeaderBytes, 1));
+}
+
+void test_the_tape_shift_never_drops_ink() {
+    const DymoEncoder encoder(RowOrder::AsSent, RowOrder::AsSent, 3);
+
+    const auto bytes = encoder.encodeCopy(tapeRows({0x00, 0x81, 0x00}));
+
+    assertBytes({0x81, 0x00, 0x00}, rowsOf(bytes, kTapeHeaderBytes, 1));
+}
+
+void test_a_label_copy_is_never_shifted() {
+    PrintRequest request;
+    request.printer = Printer::Label;
+    request.media = "paper-28x89";
+    request.bytesPerRow = 1;
+    request.rows = 3;
+    request.pageLength = 300;
+    request.raster = {0x00, 0x00, 0xff};
+
+    const auto bytes = DymoEncoder(RowOrder::AsSent, RowOrder::AsSent, 2).encodeCopy(request);
+
+    assertBytes({0x00, 0x00, 0xff}, rowsOf(bytes, 9, 1));
+}
+
+void test_the_tape_lead_shift_is_the_measured_7_mm() {
+    // The real 450 Duo printed a tape's content about 7.1 mm further along than sent: 50 rows at 180 dpi.
+    TEST_ASSERT_EQUAL_UINT32(50, DymoEncoder::kTapeLeadShiftRows);
+}
+
 }  // namespace
 
 void runDymoEncoderTests() {
+    RUN_TEST(test_a_tape_copy_moves_its_blank_lead_to_the_end);
+    RUN_TEST(test_the_tape_shift_never_drops_ink);
+    RUN_TEST(test_a_label_copy_is_never_shifted);
+    RUN_TEST(test_the_tape_lead_shift_is_the_measured_7_mm);
     RUN_TEST(test_reset_is_esc_at);
     RUN_TEST(test_bytes_per_line_is_esc_d);
     RUN_TEST(test_dot_tab_is_esc_b);
