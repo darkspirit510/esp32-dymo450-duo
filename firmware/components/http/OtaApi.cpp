@@ -58,7 +58,10 @@ ApiResponse OtaApi::install() {
         return DesignerApi::error(ApiError::Busy);
     }
     ESP_LOGI(kTag, "installing release %s", tag->c_str());
-    installer_.start(*tag);
+    if (!installer_.start(*tag)) {
+        updater_.abandon(ota::OtaError::DownloadFailed);
+        return failure(ota::OtaError::DownloadFailed);
+    }
     return {202, "{}"};
 }
 

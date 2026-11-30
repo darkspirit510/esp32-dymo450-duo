@@ -44,6 +44,15 @@ std::expected<void, OtaError> Updater::run(ImageStream& stream) {
     return {};
 }
 
+void Updater::abandon(OtaError error) {
+    {
+        const std::lock_guard<std::mutex> lock(mutex_);
+        progress_ = OtaProgress{};
+        progress_.error = error;
+    }
+    gate_.release();
+}
+
 OtaProgress Updater::progress() const {
     const std::lock_guard<std::mutex> lock(mutex_);
     return progress_;

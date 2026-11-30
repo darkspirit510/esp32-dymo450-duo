@@ -32,6 +32,8 @@ public:
     bool reserve();
     /// Runs the update reserved before. On success the device restarts with `busy` still held.
     std::expected<void, OtaError> run(ImageStream& stream);
+    /// Gives up an update reserved before without running it, reporting `error`.
+    void abandon(OtaError error);
     OtaProgress progress() const;
 
 private:

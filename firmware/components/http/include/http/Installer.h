@@ -10,7 +10,8 @@ class Installer {
 public:
     virtual ~Installer() = default;
 
-    virtual void start(const std::string& tag) = 0;
+    /// False if the task could not be started.
+    virtual bool start(const std::string& tag) = 0;
 };
 
 }  // namespace http

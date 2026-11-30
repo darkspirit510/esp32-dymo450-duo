@@ -13,6 +13,13 @@ idf_component_register(
          "CaptiveDns.cpp"
          "PortalServer.cpp"
          "BootButtonWatch.cpp"
-    REQUIRES assets device_clock diagnostics esp_app_format esp_driver_gpio esp_event esp_http_server esp_netif esp_timer esp_wifi
-             espressif__usb http lwip network nvs_flash printer printer_usb settings web_assets
+         "NvsUpdateRecordStore.cpp"
+         "EspFlashTarget.cpp"
+         "HttpsImageStream.cpp"
+         "GithubReleaseSource.cpp"
+         "EspRestart.cpp"
+         "HttpsInstaller.cpp"
+    REQUIRES app_update assets device_clock diagnostics esp_app_format esp_driver_gpio esp_event esp_http_client
+             esp_http_server esp_https_ota esp_netif esp_timer esp_wifi espressif__usb http lwip mbedtls network
+             nvs_flash ota printer printer_usb settings web_assets
 )

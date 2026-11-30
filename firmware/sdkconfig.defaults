@@ -26,5 +26,13 @@ CONFIG_LWIP_SNTP_MAX_SERVERS=2
 CONFIG_LWIP_DHCP_GET_NTP_SRV=y
 CONFIG_LWIP_DHCP_MAX_NTP_SERVERS=1
 
+# Updates: rollback in the bootloader (no anti-rollback eFuses), the repository the update check reads, and the full
+# certificate bundle, since GitHub redirects downloads to a host with another CA chain. mbedTLS allocates in PSRAM.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+CONFIG_DYMO_UPDATE_REPO="darkspirit510/esp32-dymo450-duo"
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y
+CONFIG_MBEDTLS_CERTIFICATE_BUNDLE_DEFAULT_FULL=y
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+
 # Browsers send long headers; the default 512 bytes is too tight for some.
 CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024

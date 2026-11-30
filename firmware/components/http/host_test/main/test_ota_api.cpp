@@ -163,6 +163,20 @@ void test_install_with_no_known_release_is_bad_request() {
     assertContains(R"("busy":false)", status(rig));
 }
 
+void test_an_install_whose_task_cannot_start_drops_busy_again() {
+    ApiRig rig;
+    rig.github.release("v150");
+    (void)rig.otaApi.check();
+    rig.installer.refuses = true;
+
+    const auto response = rig.otaApi.install();
+
+    TEST_ASSERT_EQUAL_INT(502, response.status);
+    TEST_ASSERT_EQUAL_STRING(R"({"error":"ota-download-failed"})", response.body.c_str());
+    assertContains(R"("busy":false)", status(rig));
+    TEST_ASSERT_EQUAL_INT(202, print(rig).status);
+}
+
 void test_check_now_answers_the_update_and_the_status_carries_it() {
     ApiRig rig;
     rig.github.release("v150");
@@ -217,6 +231,7 @@ void runOtaApiTests() {
     RUN_TEST(test_a_tape_job_waiting_for_media_blocks_an_upload_before_its_body_is_read);
     RUN_TEST(test_install_pulls_the_latest_release_and_meanwhile_everything_locked_is_busy);
     RUN_TEST(test_install_with_no_known_release_is_bad_request);
+    RUN_TEST(test_an_install_whose_task_cannot_start_drops_busy_again);
     RUN_TEST(test_check_now_answers_the_update_and_the_status_carries_it);
     RUN_TEST(test_check_now_with_no_published_release_is_no_error);
     RUN_TEST(test_check_now_without_internet_is_ota_no_internet);
