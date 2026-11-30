@@ -1,0 +1,37 @@
+name: release
+
+# A release is tag v<count>, pushed after the manual hardware smoke checklist was ticked off in the release PR.
+# The ci jobs run first; then scripts/release-assets checks the tag against the Version (no -dirty build) and the
+# release is published directly with firmware.bin, full-flash.bin and SHA256SUMS. No build logic here either.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0 # scripts/version counts commits; a shallow clone would count 1
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: firmware-build
+          path: firmware/build
+      - name: scripts/release-assets
+        id: assets
+        run: echo "dir=$(scripts/release-assets "$GITHUB_REF_NAME")" >> "$GITHUB_OUTPUT"
+      - name: gh release create
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIR: ${{ steps.assets.outputs.dir }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+            "$DIR/firmware.bin" "$DIR/full-flash.bin" "$DIR/SHA256SUMS"

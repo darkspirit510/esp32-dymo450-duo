@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# idf.py build for esp32s3, consuming the asset table from scripts/build-web. Never runs npm.
+# idf.py build for esp32s3, consuming the asset table from scripts/build-web, plus the merged full-flash.bin.
+# Never runs npm.
 set -euo pipefail
 source "$(cd "${BASH_SOURCE[0]%/*}" && pwd)/lib/common.sh"
 
@@ -16,4 +17,6 @@ cd "${REPO_ROOT}/firmware"
 if [[ ! -f sdkconfig ]] || ! grep -q '^CONFIG_IDF_TARGET="esp32s3"$' sdkconfig; then
   idf.py set-target esp32s3
 fi
-idf.py "-DDYMO_VERSION=${version}" build
+# Also the merged image at 0x0 (bootloader, partition table, otadata, app): build/full-flash.bin, for a first
+# install or recovery with esptool.
+idf.py "-DDYMO_VERSION=${version}" build merge-bin -o full-flash.bin

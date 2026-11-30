@@ -33,6 +33,12 @@ public:
     /// One step of the printer task: poll the status, then move the job on.
     void tick();
 
+    /// A job waits or runs, or an update holds the core: Print and the locked settings answer `busy`.
+    bool busy() const;
+    /// Holds the core for an update; false while busy. A held core refuses every new job.
+    bool holdForUpdate();
+    void releaseUpdate();
+
 private:
     std::mutex mutex_;
     const Clock& clock_;
@@ -40,6 +46,7 @@ private:
     StatusPoller poller_;
     JobIdGenerator ids_;
     JobRunner runner_;
+    bool updating_ = false;
 };
 
 }  // namespace printer

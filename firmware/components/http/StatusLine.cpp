@@ -22,6 +22,8 @@ const char* StatusLine::of(int status) {
             return "409 Conflict";
         case 413:
             return "413 Content Too Large";
+        case 502:
+            return "502 Bad Gateway";
         case 503:
             return "503 Service Unavailable";
         default:

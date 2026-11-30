@@ -86,6 +86,14 @@ std::string_view ApiNames::of(ApiError error) {
             return "unknown-media";
         case ApiError::OutOfRange:
             return "out-of-range";
+        case ApiError::OtaWrongImage:
+            return "ota-wrong-image";
+        case ApiError::OtaNoInternet:
+            return "ota-no-internet";
+        case ApiError::OtaDownloadFailed:
+            return "ota-download-failed";
+        case ApiError::OtaVerifyFailed:
+            return "ota-verify-failed";
     }
     return "bad-request";
 }
@@ -158,6 +166,50 @@ std::string_view ApiNames::of(diagnostics::LogLevel level) {
     return "info";
 }
 
+std::string_view ApiNames::of(ota::OtaState state) {
+    switch (state) {
+        case ota::OtaState::Idle:
+            return "idle";
+        case ota::OtaState::Downloading:
+            return "downloading";
+        case ota::OtaState::Verifying:
+            return "verifying";
+        case ota::OtaState::Restarting:
+            return "restarting";
+    }
+    return "idle";
+}
+
+std::string_view ApiNames::of(ota::UpdateResult result) {
+    switch (result) {
+        case ota::UpdateResult::Ok:
+            return "ok";
+        case ota::UpdateResult::RolledBack:
+            return "rolled-back";
+    }
+    return "ok";
+}
+
+ApiError ApiNames::errorOf(ota::OtaError error) {
+    switch (error) {
+        case ota::OtaError::Busy:
+            return ApiError::Busy;
+        case ota::OtaError::WrongImage:
+            return ApiError::OtaWrongImage;
+        case ota::OtaError::TooLarge:
+            return ApiError::TooLarge;
+        case ota::OtaError::VerifyFailed:
+            return ApiError::OtaVerifyFailed;
+        case ota::OtaError::NoInternet:
+            return ApiError::OtaNoInternet;
+        case ota::OtaError::DownloadFailed:
+            return ApiError::OtaDownloadFailed;
+        case ota::OtaError::BadRequest:
+            return ApiError::BadRequest;
+    }
+    return ApiError::BadRequest;
+}
+
 int ApiNames::httpStatus(ApiError error) {
     switch (error) {
         case ApiError::BadRequest:
@@ -166,7 +218,12 @@ int ApiNames::httpStatus(ApiError error) {
         case ApiError::InvalidNtpServer:
         case ApiError::UnknownMedia:
         case ApiError::OutOfRange:
+        case ApiError::OtaWrongImage:
+        case ApiError::OtaVerifyFailed:
             return 400;
+        case ApiError::OtaNoInternet:
+        case ApiError::OtaDownloadFailed:
+            return 502;
         case ApiError::NoJob:
             return 404;
         case ApiError::TooLarge:

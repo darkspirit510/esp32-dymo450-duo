@@ -1,0 +1,10 @@
+menu "DYMO label designer"
+
+    config DYMO_UPDATE_REPO
+        string "GitHub repository (owner/name) the update check reads"
+        default ""
+        help
+            The update check asks api.github.com for this repository's latest release, and Install pulls its
+            firmware.bin. Set once, in sdkconfig.defaults.
+
+endmenu

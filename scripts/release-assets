@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Checks a release tag against the build and collects the release assets in firmware/build/release/:
+# firmware.bin (for OTA), full-flash.bin (merged image at 0x0) and SHA256SUMS. Prints that directory.
+# Fails unless the tag is v<count> of the checked-out Version, the tree is clean and the build is of this commit.
+# Usage: scripts/release-assets v<count>
+set -euo pipefail
+source "$(cd "${BASH_SOURCE[0]%/*}" && pwd)/lib/common.sh"
+
+usage="usage: scripts/release-assets v<count>"
+if [[ $# -ne 1 || ! "$1" =~ ^v[0-9]+$ ]]; then
+  die "${usage}"
+fi
+tag="$1"
+
+build_dir="${REPO_ROOT}/firmware/build"
+bin="${build_dir}/dymo450duo.bin"
+full="${build_dir}/full-flash.bin"
+if [[ ! -f "${bin}" || ! -f "${full}" ]]; then
+  die "firmware/build has no dymo450duo.bin and full-flash.bin; run scripts/build first"
+fi
+
+version="$("${REPO_ROOT}/scripts/version")"
+if [[ "${version}" == *-dirty ]]; then
+  die "the checkout is ${version}; a release is never built from a -dirty tree"
+fi
+built="$(image_version "${bin}")"
+if [[ "${built}" != "${version}" ]]; then
+  die "firmware/build holds ${built}, but the checkout is ${version}; build again"
+fi
+count="${version%%-*}"
+if [[ "${tag}" != "v${count}" ]]; then
+  die "tag ${tag} does not match the Version ${version}; a release of this commit is tag v${count}"
+fi
+
+out="${build_dir}/release"
+rm -rf "${out}"
+mkdir -p "${out}"
+cp "${bin}" "${out}/firmware.bin"
+cp "${full}" "${out}/full-flash.bin"
+if command -v sha256sum >/dev/null 2>&1; then
+  (cd "${out}" && sha256sum firmware.bin full-flash.bin >SHA256SUMS)
+else
+  (cd "${out}" && shasum -a 256 firmware.bin full-flash.bin >SHA256SUMS)
+fi
+echo "${out}"

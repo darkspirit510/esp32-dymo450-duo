@@ -1,9 +1,12 @@
 name: ci
 
 # No build logic here: every step calls a script, so CI and local runs do the same thing.
+# Tags are left to the release workflow, which runs these same jobs through workflow_call.
 on:
   push:
+    branches: ['**']
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -48,6 +51,14 @@ jobs:
           . "$IDF_PATH/export.sh"
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           scripts/build-firmware
+      # The OTA image and the merged image at 0x0, for the release workflow.
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: firmware-build
+          path: |
+            firmware/build/dymo450duo.bin
+            firmware/build/full-flash.bin
+          if-no-files-found: error
 
   test:
     runs-on: ubuntu-latest

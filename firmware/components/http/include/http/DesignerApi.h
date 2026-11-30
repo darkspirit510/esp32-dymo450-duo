@@ -12,6 +12,7 @@
 #include "http/BodyReader.h"
 #include "http/NetworkInfoSource.h"
 #include "http/NtpInfoSource.h"
+#include "http/UpdateStatusSource.h"
 #include "http/WifiReset.h"
 #include "printer/PrinterCore.h"
 #include "settings/HostnameSetting.h"
@@ -35,6 +36,7 @@ public:
         device_clock::DeviceClock& deviceClock,
         NetworkInfoSource& network,
         WifiReset& wifiReset,
+        const UpdateStatusSource& updates,
         std::string version
     );
 
@@ -63,7 +65,7 @@ public:
 
 private:
     printer::PrinterCore& core_;
-    /// A job is waiting or running, so Device setting changes are refused with `busy`.
+    /// A job is waiting or running, or an update is, so Device setting changes are refused with `busy`.
     bool busy();
 
     const settings::LastMediaRecorder& lastMedia_;
@@ -73,6 +75,7 @@ private:
     device_clock::DeviceClock& deviceClock_;
     NetworkInfoSource& network_;
     WifiReset& wifiReset_;
+    const UpdateStatusSource& updates_;
     std::string version_;
 };
 

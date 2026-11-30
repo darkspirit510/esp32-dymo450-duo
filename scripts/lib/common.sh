@@ -82,3 +82,23 @@ pick_port() {
   fi
   echo "${candidates[0]}"
 }
+
+# Prints the Version in a firmware image's app descriptor (32 bytes at offset 48), or nothing for a file that is
+# no app image (the descriptor's magic word 0xABCD5432 at offset 32 is missing).
+image_version() {
+  local image="$1"
+  local magic
+  magic="$(dd if="${image}" bs=1 skip=32 count=4 2>/dev/null | od -An -tx1 | tr -d ' \n')"
+  if [[ "${magic}" != 3254cdab ]]; then
+    return 0
+  fi
+  dd if="${image}" bs=1 skip=48 count=32 2>/dev/null | LC_ALL=C tr -d '\000'
+}
+
+# Prints the first value of "key" in a flat reading of a JSON reply: a string without its quotes, or a number,
+# true, false or null. Enough for the status poll's fields; the top-level ones come before nested ones there.
+json_field() {
+  local json="$1" key="$2"
+  # A missing key prints nothing rather than failing the caller under `set -e`.
+  { printf '%s' "${json}" | grep -o -E "\"${key}\":(\"[^\"]*\"|[^,}]*)" || true; } | head -n 1 | sed -E 's/^"[^"]*"://; s/^"//; s/"$//'
+}

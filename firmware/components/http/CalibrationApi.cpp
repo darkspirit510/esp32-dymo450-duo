@@ -53,7 +53,7 @@ ApiResponse CalibrationApi::all() {
 ApiResponse CalibrationApi::put(std::string_view media, size_t contentLength, BodyReader& body) {
     {
         const std::lock_guard<std::mutex> lock(core_.mutex());
-        if (core_.runner().busy()) {
+        if (core_.busy()) {
             return DesignerApi::error(ApiError::Busy);
         }
     }

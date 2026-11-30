@@ -11,6 +11,8 @@ import { DeviceSection } from './DeviceSection.tsx';
 import { DiagnosticsView } from './DiagnosticsView.tsx';
 import { FontLicence } from './FontLicence.tsx';
 import { REPOSITORY_URL } from './repository.ts';
+import { UpdatesSection } from './UpdatesSection.tsx';
+import type { UpdateState } from '../updates/UpdateState.ts';
 
 interface SettingsPanelProps {
   version: string;
@@ -29,13 +31,28 @@ interface SettingsPanelProps {
   pollMs: number;
   /** Sends a Media's Test pattern as a Print job; resolves to why it was refused, or `null`. */
   onPrintTestPattern: (media: Media) => Promise<string | null>;
+  updates: UpdateState;
 }
 
 /**
  * Slides in from the right over the Design and closes with ✕, Escape or a tap outside.
- * This slice has Language, Editor, Device, Printer calibration, Diagnostics (a sub-view) and About; Updates follows.
+ * Sections: Language, Editor, Device, Printer calibration, Updates, Diagnostics (a sub-view) and About.
  */
-export function SettingsPanel({ version, language, onLanguage, showRulers, onShowRulers, onClose, fetch, api, busy, poll, pollMs, onPrintTestPattern }: SettingsPanelProps) {
+export function SettingsPanel({
+  version,
+  language,
+  onLanguage,
+  showRulers,
+  onShowRulers,
+  onClose,
+  fetch,
+  api,
+  busy,
+  poll,
+  pollMs,
+  onPrintTestPattern,
+  updates,
+}: SettingsPanelProps) {
   const t = useI18n();
   const close = useRef<HTMLButtonElement>(null);
   const [diagnostics, setDiagnostics] = useState(false);
@@ -97,6 +114,8 @@ export function SettingsPanel({ version, language, onLanguage, showRulers, onSho
           <DeviceSection api={api} busy={busy} poll={poll} />
 
           <CalibrationSection api={api} busy={busy} onPrintTestPattern={onPrintTestPattern} />
+
+          <UpdatesSection updates={updates} busy={busy} poll={poll} version={version} />
 
           <section class="settings-section">
             <h3>{t.t('settings.diagnostics')}</h3>

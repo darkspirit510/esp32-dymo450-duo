@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Builds, then uploads the firmware over the LAN (POST /api/ota/upload) and waits until the device runs it.
+# Refuses while the device is busy. Fails unless the device restarts, passes its self-test and reports the built
+# Version.
+# Usage: scripts/deploy [--host H] [--no-build]
+set -euo pipefail
+source "$(cd "${BASH_SOURCE[0]%/*}" && pwd)/lib/common.sh"
+
+usage="usage: scripts/deploy [--host H] [--no-build]"
+host="dymo.local"
+build=true
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --no-build) build=false ;;
+    --host)
+      if [[ $# -lt 2 || -z "$2" ]]; then
+        die "--host needs a value; ${usage}"
+      fi
+      host="$2"
+      shift
+      ;;
+    *) die "unknown option '$1'; ${usage}" ;;
+  esac
+  shift
+done
+
+# How long the restart and the self-test may take (it allows 60 s for the station IP), and how often to ask.
+wait_s="${DYMO_DEPLOY_WAIT_S:-150}"
+poll_s="${DYMO_DEPLOY_POLL_S:-2}"
+
+if ! command -v curl >/dev/null 2>&1; then
+  die "curl not found; install curl"
+fi
+if [[ "${build}" == true ]]; then
+  "${REPO_ROOT}/scripts/build"
+fi
+bin="${REPO_ROOT}/firmware/build/dymo450duo.bin"
+if [[ ! -f "${bin}" ]]; then
+  die "no firmware/build/dymo450duo.bin; run scripts/build (or drop --no-build)"
+fi
+built="$(image_version "${bin}")"
+if [[ -z "${built}" ]]; then
+  die "firmware/build/dymo450duo.bin is no app image; run scripts/build again"
+fi
+
+base="http://${host}"
+
+# The status reply, or nothing while the device does not answer.
+device_status() {
+  curl --silent --fail --max-time 5 "${base}/api/status?printer=tape" 2>/dev/null || true
+}
+
+# This boot's code, new with every boot; nothing while the device does not answer.
+boot_id() {
+  json_field "$(curl --silent --fail --max-time 5 "${base}/api/diagnostics" 2>/dev/null || true)" bootId
+}
+
+before="$(device_status)"
+if [[ -z "${before}" ]]; then
+  die "${host} does not answer; check the hostname (--host) and that the device is on"
+fi
+if [[ "$(json_field "${before}" busy)" == true ]]; then
+  die "${host} is busy (a job waits or runs, or an update); try again once it is idle"
+fi
+boot_before="$(boot_id)"
+if [[ -z "${boot_before}" ]]; then
+  die "${host} sent no boot ID; is it this project's firmware?"
+fi
+
+echo "Uploading ${built} to ${host}"
+reply="$(curl --silent --show-error --max-time 600 -H 'Content-Type: application/octet-stream' \
+  --data-binary "@${bin}" -w $'\n%{http_code}' "${base}/api/ota/upload")" || die "the upload to ${host} broke off"
+code="${reply##*$'\n'}"
+body="${reply%$'\n'*}"
+if [[ "${code}" != 202 ]]; then
+  die "${host} refused the firmware (HTTP ${code}): ${body}"
+fi
+
+echo "Waiting for ${host} to restart into ${built}"
+deadline=$((SECONDS + wait_s))
+seen=""
+while ((SECONDS <= deadline)); do
+  sleep "${poll_s}"
+  now="$(device_status)"
+  if [[ -z "${now}" ]]; then
+    continue
+  fi
+  # Only a new boot counts: the old one still answers for a moment after the upload.
+  boot="$(boot_id)"
+  if [[ -z "${boot}" || "${boot}" == "${boot_before}" ]]; then
+    continue
+  fi
+  seen="$(json_field "${now}" version)"
+  result="$(json_field "${now}" result)"
+  if [[ "${result}" == rolled-back ]]; then
+    die "the update was rolled back: ${host} runs ${seen}, not ${built}"
+  fi
+  # lastUpdate stays null until the new image passed its self-test.
+  if [[ "${result}" == ok && "${seen}" == "${built}" ]]; then
+    echo "${host} runs ${built}"
+    exit 0
+  fi
+done
+if [[ -n "${seen}" ]]; then
+  die "${host} restarted with ${seen}, but did not confirm ${built} within ${wait_s} s"
+fi
+die "${host} did not come back with ${built} within ${wait_s} s"

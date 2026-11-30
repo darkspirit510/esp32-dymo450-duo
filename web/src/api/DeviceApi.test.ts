@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FakeEsp32 } from '../../fake-api/FakeEsp32.ts';
+import { fetchUploader } from '../testing/fetchUploader.ts';
 import { ApiError } from './ApiError.ts';
 import { DeviceApi } from './DeviceApi.ts';
 
@@ -101,4 +102,50 @@ describe('DeviceApi', () => {
 
     await expect(api.device()).rejects.toThrow(TypeError);
   });
+
+  it('checks for an update, and says why the check failed', async () => {
+    const fake = new FakeEsp32({ version: '142-gabc1234' });
+    const api = new DeviceApi(fakeFetch(fake));
+    fake.setRelease('150');
+
+    expect(await api.checkUpdate()).toEqual({ available: true, latest: '150', checkedAgoS: 0 });
+
+    fake.setRelease('150', { reachable: false });
+    await expect(api.checkUpdate()).rejects.toEqual(new ApiError('ota-no-internet'));
+  });
+
+  it('uploads a firmware file through the uploader, with its progress, and says why one is refused', async () => {
+    const fake = new FakeEsp32({ version: '142-gabc1234' });
+    const sent: number[] = [];
+    const api = new DeviceApi(fakeFetch(fake), 3000, fetchUploader(fakeFetch(fake)));
+
+    await expect(api.uploadFirmware(new Uint8Array(4096), (done) => sent.push(done))).rejects.toEqual(new ApiError('ota-wrong-image'));
+    expect(sent).toEqual([4096]);
+
+    await api.uploadFirmware(appImage('150-gdef5678'), () => {});
+    await expect(api.device()).rejects.toThrow(TypeError);
+  });
+
+  it('installs the latest release and acknowledges the outcome', async () => {
+    let now = 1_000_000;
+    const fake = new FakeEsp32({ now: () => now, version: '142-gabc1234', installMs: 10, restartMs: 10 });
+    const api = new DeviceApi(fakeFetch(fake));
+    fake.setRelease('150');
+
+    await api.installUpdate();
+    now += 20;
+
+    expect((await api.status('tape', now)).lastUpdate).toEqual({ result: 'ok', version: '150-gfake000' });
+    await api.ackUpdate();
+    expect((await api.status('tape', now)).lastUpdate).toBeNull();
+  });
 });
+
+/** The start of a firmware image with `version` in its app descriptor. */
+function appImage(version: string): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(4096);
+  bytes[0] = 0xe9;
+  bytes.set([0x32, 0x54, 0xcd, 0xab], 32);
+  bytes.set(new TextEncoder().encode(version), 48);
+  return bytes;
+}

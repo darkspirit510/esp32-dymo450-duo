@@ -1,6 +1,7 @@
 import type { DeviceInfo } from '../src/api/DeviceInfo.ts';
 import type { Job, PrinterKind } from '../src/api/Job.ts';
 import type { Status } from '../src/api/Status.ts';
+import { firmwareVersion, versionCount } from '../src/updates/firmwareFile.ts';
 import { FAKE_SCENARIOS, type FakeScenario } from './FakeScenario.ts';
 
 /** Largest legal body: a 325.12 cm tape, 23,040 rows × 16 bytes. */
@@ -13,6 +14,13 @@ const HISTORY_LENGTH = 20;
 const LOG_CAPACITY = 1000;
 const MAX_UINT32 = 4_294_967_295;
 const COMMON_PRINT_PARAMS = ['printer', 'bytesPerRow', 'rows', 'copies', 'media'];
+/** What an install pretends to download. */
+const RELEASE_IMAGE_BYTES = 1_400_000;
+
+/** A running update: the GitHub download, or the restart into the new image. */
+type RunningUpdate =
+  | { readonly kind: 'installing'; readonly startedAt: number; readonly version: string }
+  | { readonly kind: 'restarting'; readonly until: number; readonly version: string };
 
 type MutableJob = { -readonly [K in keyof Job]: Job[K] } & {
   tapeType: number;
@@ -37,6 +45,10 @@ type Options = {
   readonly bootId?: string;
   /** How many Device log lines are kept before the oldest go. */
   readonly logCapacity?: number;
+  /** How long a restart into a new image takes; the device answers nothing meanwhile. */
+  readonly restartMs?: number;
+  /** How long an install's download takes. */
+  readonly installMs?: number;
 };
 
 /**
@@ -44,16 +56,19 @@ type Options = {
  * with scriptable printer states. Jobs advance from the clock whenever a request comes in, so tests
  * stay deterministic. It backs the Vite dev server, the e2e tests and the component tests.
  *
- * `/__fake/scenario` (POST `{ scenario }`) and `/__fake/jobs` (GET) script and inspect it over HTTP.
+ * `/__fake/scenario` (POST `{ scenario }`), `/__fake/release` (POST `{ latest, reachable?, rollsBack? }`) and
+ * `/__fake/jobs` (GET) script and inspect it over HTTP.
  */
 export class FakeEsp32 {
   private readonly now: () => number;
   private readonly copyMs: number;
   private readonly settleMs: number;
-  private readonly version: string;
-  private readonly bootAt: number;
+  private version: string;
+  private bootAt: number;
   private readonly bootId: string;
   private readonly logCapacity: number;
+  private readonly restartMs: number;
+  private readonly installMs: number;
 
   private scenario: FakeScenario = 'ready';
   private job: MutableJob | null = null;
@@ -71,6 +86,16 @@ export class FakeEsp32 {
   private ntpServer = '';
   private verbose = false;
   private lastMedia: { -readonly [K in keyof DeviceInfo['lastMedia']]: DeviceInfo['lastMedia'][K] } = {};
+  /** The latest published release's count, or `null` with none. */
+  private release: string | null = null;
+  private githubReachable = true;
+  /** The next update rolls back instead of booting. */
+  private rollsBack = false;
+  /** Uptime of the last check that got an answer. */
+  private checkedAt: number | null = null;
+  private running: RunningUpdate | null = null;
+  private otaError: string | null = null;
+  private lastUpdate: Status['lastUpdate'] = null;
 
   constructor(options: Options = {}) {
     this.now = options.now ?? Date.now;
@@ -80,6 +105,8 @@ export class FakeEsp32 {
     this.bootAt = this.now();
     this.bootId = options.bootId ?? 'f4ke';
     this.logCapacity = options.logCapacity ?? LOG_CAPACITY;
+    this.restartMs = options.restartMs ?? 3000;
+    this.installMs = options.installMs ?? 2000;
     this.log('info', 'main', 'fake ESP32 booted');
   }
 
@@ -96,13 +123,25 @@ export class FakeEsp32 {
     this.log('info', 'sntp', `time synced from ${this.ntpInUse()}`);
   }
 
-  /** Answers one request. Rejects with a `TypeError`, like `fetch` does, for the API while offline. */
+  /**
+   * The latest release GitHub has (`'150'`), or none; as if the daily check just ran. `reachable: false` makes
+   * Check now fail; `rollsBack` makes the next update roll back.
+   */
+  setRelease(latest: string | null, options: { reachable?: boolean; rollsBack?: boolean } = {}): void {
+    this.release = latest;
+    this.githubReachable = options.reachable ?? true;
+    this.rollsBack = options.rollsBack ?? false;
+    this.checkedAt = this.githubReachable ? this.uptime() : this.checkedAt;
+  }
+
+  /** Answers one request. Rejects with a `TypeError`, like `fetch` does, for the API while offline or restarting. */
   async handle(request: Request): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/__fake/')) {
       return this.handleScript(request, url);
     }
-    if (this.scenario === 'offline') {
+    this.advanceUpdate();
+    if (this.scenario === 'offline' || this.running?.kind === 'restarting') {
       throw new TypeError('Failed to fetch');
     }
     this.advance();
@@ -131,12 +170,13 @@ export class FakeEsp32 {
       case 'GET /api/calibration':
         return json(200, Object.fromEntries(this.calibration));
       case 'POST /api/ota/upload':
+        return this.upload(request);
       case 'POST /api/ota/install':
-        await request.arrayBuffer();
-        return this.isBusy() ? error('busy') : json(202, {});
+        return this.install();
       case 'POST /api/ota/check':
-        return json(200, this.update());
+        return this.check();
       case 'POST /api/ota/ack':
+        this.lastUpdate = null;
         return json(200, {});
       case 'GET /api/diagnostics':
         return json(200, this.diagnostics());
@@ -162,6 +202,12 @@ export class FakeEsp32 {
     if (request.method === 'POST' && url.pathname === '/__fake/ntp-sync') {
       const body = (await readJson(request)) as { time?: unknown } | null;
       this.syncNtp(typeof body?.time === 'number' ? body.time : this.now());
+      return new Response(null, { status: 204 });
+    }
+    if (request.method === 'POST' && url.pathname === '/__fake/release') {
+      const body = (await readJson(request)) as { latest?: unknown; reachable?: unknown; rollsBack?: unknown } | null;
+      const latest = typeof body?.latest === 'string' ? body.latest : null;
+      this.setRelease(latest, { reachable: body?.reachable !== false, rollsBack: body?.rollsBack === true });
       return new Response(null, { status: 204 });
     }
     if (request.method === 'GET' && url.pathname === '/__fake/jobs') {
@@ -290,8 +336,8 @@ export class FakeEsp32 {
       time: this.timeOffset === null ? null : this.uptime() + this.timeOffset,
       timeSource: this.ntpSyncedAt !== null ? 'ntp' : this.timeOffset === null ? 'none' : 'browser',
       update: this.update(),
-      ota: { state: 'idle', done: 0, total: 0 },
-      lastUpdate: null,
+      ota: this.ota(),
+      lastUpdate: this.lastUpdate,
     };
     return json(200, status);
   }
@@ -410,7 +456,88 @@ export class FakeEsp32 {
   }
 
   private update(): Status['update'] {
-    return { available: false, latest: null, checkedAgoS: null };
+    const latest = this.release === null ? null : versionCount(this.release);
+    const running = versionCount(this.version);
+    return {
+      available: latest !== null && running !== null && latest > running,
+      latest: this.release,
+      checkedAgoS: this.checkedAt === null ? null : Math.floor((this.uptime() - this.checkedAt) / 1000),
+    };
+  }
+
+  private check(): Response {
+    if (!this.githubReachable) {
+      return error('ota-no-internet');
+    }
+    this.checkedAt = this.uptime();
+    return json(200, this.update());
+  }
+
+  /** As the firmware: busy first, then the app descriptor before anything is written; then the restart. */
+  private async upload(request: Request): Promise<Response> {
+    const body = new Uint8Array(await request.arrayBuffer());
+    if (this.isBusy()) {
+      return error('busy');
+    }
+    const version = firmwareVersion(body);
+    if (version === null) {
+      this.otaError = 'ota-wrong-image';
+      return error('ota-wrong-image');
+    }
+    this.log('info', 'ota', `firmware upload of ${body.length} bytes`);
+    this.otaError = null;
+    this.running = { kind: 'restarting', until: this.now() + this.restartMs, version };
+    return json(202, {});
+  }
+
+  private install(): Response {
+    if (this.release === null) {
+      return error('bad-request');
+    }
+    if (this.isBusy()) {
+      return error('busy');
+    }
+    this.log('info', 'ota', `installing release v${this.release}`);
+    this.otaError = null;
+    this.running = { kind: 'installing', startedAt: this.now(), version: `${this.release}-gfake000` };
+    return json(202, {});
+  }
+
+  private ota(): Status['ota'] {
+    const running = this.running;
+    if (running?.kind === 'installing') {
+      const done = Math.min(RELEASE_IMAGE_BYTES, Math.floor((RELEASE_IMAGE_BYTES * (this.now() - running.startedAt)) / this.installMs));
+      return { state: 'downloading', done, total: RELEASE_IMAGE_BYTES, error: null };
+    }
+    return { state: 'idle', done: 0, total: 0, error: this.otaError };
+  }
+
+  /** Moves a running update on: the download ends in the restart, the restart in a new boot. */
+  private advanceUpdate(): void {
+    const running = this.running;
+    if (running?.kind === 'installing' && this.now() >= running.startedAt + this.installMs) {
+      this.running = { kind: 'restarting', until: running.startedAt + this.installMs + this.restartMs, version: running.version };
+    }
+    if (this.running?.kind === 'restarting' && this.now() >= this.running.until) {
+      this.reboot(this.running.version);
+    }
+  }
+
+  /** A new boot: into `target`, or back into the running Version when it rolls back. Jobs and uptime start over. */
+  private reboot(target: string): void {
+    this.lastUpdate = { result: this.rollsBack ? 'rolled-back' : 'ok', version: target };
+    if (!this.rollsBack) {
+      this.version = target;
+    }
+    this.rollsBack = false;
+    this.running = null;
+    this.job = null;
+    this.bootAt = this.now();
+    this.timeOffset = null;
+    this.ntpSyncedAt = null;
+    // The check once after boot.
+    this.checkedAt = this.githubReachable ? 0 : null;
+    this.log('info', 'main', `fake ESP32 booted ${this.version}`);
   }
 
   /** Moves the job on to where the clock says it is. */
@@ -485,7 +612,7 @@ export class FakeEsp32 {
   }
 
   private isBusy(): boolean {
-    return this.scenario === 'busy' || this.jobActive();
+    return this.scenario === 'busy' || this.jobActive() || this.running !== null;
   }
 
   private uptime(): number {
@@ -523,6 +650,10 @@ const ERROR_STATUS: Record<string, number> = {
   'unknown-media': 400,
   'out-of-range': 400,
   'no-job': 404,
+  'ota-wrong-image': 400,
+  'ota-verify-failed': 400,
+  'ota-no-internet': 502,
+  'ota-download-failed': 502,
 };
 
 function error(code: string): Response {

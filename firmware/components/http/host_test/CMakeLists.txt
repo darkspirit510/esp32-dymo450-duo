@@ -9,6 +9,7 @@ set(EXTRA_COMPONENT_DIRS
     "${CMAKE_CURRENT_LIST_DIR}/../../settings"
     "${CMAKE_CURRENT_LIST_DIR}/../../device_clock"
     "${CMAKE_CURRENT_LIST_DIR}/../../diagnostics"
+    "${CMAKE_CURRENT_LIST_DIR}/../../ota"
 )
 set(COMPONENTS main)
 

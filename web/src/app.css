@@ -926,6 +926,61 @@ input[readonly] {
   opacity: 0.25;
 }
 
+/* ---------- settings: updates ---------- */
+.with-dot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.section-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.updates-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.file-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.file-picker input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.file-picker.disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.file-picker:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Above the settings panel: nothing on the page may be used while an update runs. */
+.update-layer {
+  z-index: 50;
+}
+
+.update-layer progress {
+  width: 100%;
+}
+
 .confirm {
   display: flex;
   flex-direction: column;

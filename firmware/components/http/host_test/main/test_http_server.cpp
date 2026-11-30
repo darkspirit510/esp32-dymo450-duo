@@ -5,6 +5,7 @@
 
 #include "ApiRig.h"
 #include "HttpClient.h"
+#include "ImageBytes.h"
 #include "assets/AssetResponder.h"
 #include "http/HttpServer.h"
 #include "unity.h"
@@ -28,7 +29,7 @@ void assertContains(const char* expected, const std::string& text) {
 /// A rig with the server started on it; stopped again at the end of the test.
 class ServedRig {
 public:
-    ServedRig() : server(kNoAssets, rig.api, rig.diagnosticsApi, rig.calibrationApi) {
+    ServedRig() : server(kNoAssets, rig.api, rig.diagnosticsApi, rig.calibrationApi, rig.otaApi) {
         TEST_ASSERT_EQUAL_INT(ESP_OK, server.start(kPort));
     }
 
@@ -183,7 +184,41 @@ void test_smoke_a_calibration_slug_with_a_query_or_a_slash_is_unknown_media() {
     TEST_ASSERT_EQUAL_STRING(R"({"error":"unknown-media"})", withSlash.body.c_str());
 }
 
+void test_smoke_a_firmware_upload_takes_the_raw_body_and_checks_the_image() {
+    ServedRig served;
+    auto bytes = ImageBytes::bootloader();
+    bytes.resize(20000, 0xff);
+
+    const auto wrong = served.client.exchange("POST", "/api/ota/upload", bytes);
+
+    TEST_ASSERT_EQUAL_INT(400, wrong.status);
+    TEST_ASSERT_EQUAL_STRING(R"({"error":"ota-wrong-image"})", wrong.body.c_str());
+    TEST_ASSERT_FALSE(served.rig.flash.begun);
+
+    const auto right = served.client.exchange("POST", "/api/ota/upload", ImageBytes::wholeApp("dymo450duo", "150-gdef5678", 20000));
+
+    TEST_ASSERT_EQUAL_INT(202, right.status);
+    TEST_ASSERT_EQUAL_size_t(20000, served.rig.flash.written.size());
+    TEST_ASSERT_TRUE(served.rig.flash.booted);
+}
+
+void test_smoke_check_install_and_ack_answer_over_http() {
+    ServedRig served;
+    served.rig.github.unreachable();
+
+    const auto check = served.client.exchange("POST", "/api/ota/check");
+    const auto install = served.client.exchange("POST", "/api/ota/install");
+    const auto ack = served.client.exchange("POST", "/api/ota/ack");
+
+    TEST_ASSERT_EQUAL_INT(502, check.status);
+    TEST_ASSERT_EQUAL_STRING(R"({"error":"ota-no-internet"})", check.body.c_str());
+    TEST_ASSERT_EQUAL_INT(400, install.status);
+    TEST_ASSERT_EQUAL_INT(200, ack.status);
+}
+
 void runHttpServerTests() {
+    RUN_TEST(test_smoke_a_firmware_upload_takes_the_raw_body_and_checks_the_image);
+    RUN_TEST(test_smoke_check_install_and_ack_answer_over_http);
     RUN_TEST(test_smoke_a_calibration_offset_is_set_and_listed_over_http);
     RUN_TEST(test_smoke_a_calibration_slug_with_a_query_or_a_slash_is_unknown_media);
     RUN_TEST(test_smoke_the_ntp_server_is_set_over_http);

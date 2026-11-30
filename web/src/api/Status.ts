@@ -21,6 +21,12 @@ export interface Status {
   readonly time: number | null;
   readonly timeSource: 'none' | 'ntp' | 'browser';
   readonly update: { readonly available: boolean; readonly latest: string | null; readonly checkedAgoS: number | null };
-  readonly ota: { readonly state: 'idle' | 'downloading' | 'verifying' | 'restarting'; readonly done: number; readonly total: number };
+  /** The running update; `error` is why the last one this boot failed, until the next starts. */
+  readonly ota: {
+    readonly state: 'idle' | 'downloading' | 'verifying' | 'restarting';
+    readonly done: number;
+    readonly total: number;
+    readonly error: string | null;
+  };
   readonly lastUpdate: { readonly result: 'ok' | 'rolled-back'; readonly version: string } | null;
 }

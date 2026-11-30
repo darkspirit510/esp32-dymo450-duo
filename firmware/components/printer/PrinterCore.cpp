@@ -38,4 +38,20 @@ void PrinterCore::tick() {
     runner_.tick();
 }
 
+bool PrinterCore::busy() const {
+    return updating_ || runner_.busy();
+}
+
+bool PrinterCore::holdForUpdate() {
+    if (busy()) {
+        return false;
+    }
+    updating_ = true;
+    return true;
+}
+
+void PrinterCore::releaseUpdate() {
+    updating_ = false;
+}
+
 }  // namespace printer

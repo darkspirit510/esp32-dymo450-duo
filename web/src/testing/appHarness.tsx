@@ -2,6 +2,7 @@ import { render } from 'vitest-browser-preact';
 import { FakeEsp32 } from '../../fake-api/FakeEsp32.ts';
 import { App } from '../App.tsx';
 import { BrowserSettings } from '../persistence/BrowserSettings.ts';
+import { fetchUploader } from './fetchUploader.ts';
 
 /**
  * The App wired to a fresh fake ESP32 for the Browser Mode component tests. Call `reset()` in
@@ -12,15 +13,26 @@ export const harness = {
   settings: new BrowserSettings(() => window.localStorage),
   /** The fake's clock while it is manual, else `null` (the fake follows real time). */
   clock: null as number | null,
+  /** How often the App asked to reload the page after an update. */
+  reloads: 0,
 
   /**
    * A fresh fake and empty localStorage. With `manualClock`, the fake's time stands still until
-   * `advance()`, so a test steps a job copy by copy; copies then take 1000 ms each.
+   * `advance()`, so a test steps a job copy by copy; copies then take 1000 ms each. `version` is the
+   * fake's running Version; an install's download and a restart take `installMs` and `restartMs`.
    */
-  reset(options: { manualClock?: boolean } = {}): void {
+  reset(options: { manualClock?: boolean; version?: string; restartMs?: number; installMs?: number } = {}): void {
     this.clock = options.manualClock === true ? 1_000_000 : null;
+    this.reloads = 0;
+    const update = {
+      restartMs: options.restartMs ?? 400,
+      installMs: options.installMs ?? 400,
+      ...(options.version === undefined ? {} : { version: options.version }),
+    };
     this.fake = new FakeEsp32(
-      options.manualClock === true ? { now: () => this.clock ?? 0, copyMs: 1000, settleMs: 1000 } : { copyMs: 20, settleMs: 20 },
+      options.manualClock === true
+        ? { now: () => this.clock ?? 0, copyMs: 1000, settleMs: 1000, ...update }
+        : { copyMs: 20, settleMs: 20, ...update },
     );
     window.localStorage.clear();
     this.settings = new BrowserSettings(() => window.localStorage);
@@ -47,12 +59,20 @@ export function fakeFetch(override?: (request: Request) => Response | Promise<Re
   };
 }
 
-/** `printedMs` is how long ✓ Printed shows. */
-export function renderApp(options: { languages?: string[]; fetch?: typeof fetch; pollMs?: number; printedMs?: number } = {}) {
+/** `printedMs` is how long ✓ Printed shows; `restartWaitMs` how long Restarting… shows while the device is gone. */
+export function renderApp(
+  options: { languages?: string[]; fetch?: typeof fetch; pollMs?: number; printedMs?: number; restartWaitMs?: number } = {},
+) {
+  const fetch = options.fetch ?? fakeFetch();
   return render(
     <App
       version="142-gabc1234"
-      fetch={options.fetch ?? fakeFetch()}
+      fetch={fetch}
+      uploadFirmware={fetchUploader(fetch)}
+      restartWaitMs={options.restartWaitMs}
+      onNewFirmware={() => {
+        harness.reloads += 1;
+      }}
       settings={harness.settings}
       languages={options.languages ?? ['en-GB']}
       pollMs={options.pollMs ?? 30}
