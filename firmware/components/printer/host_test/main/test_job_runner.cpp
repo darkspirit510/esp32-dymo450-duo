@@ -1,6 +1,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "FixedCalibration.h"
 #include "PrinterRig.h"
 #include "RecordingObserver.h"
 #include "printer/DymoEncoder.h"
@@ -456,9 +457,43 @@ void test_a_job_whose_status_channel_dies_fails_instead_of_waiting_forever() {
     TEST_ASSERT_FALSE(rig.runner.busy());
 }
 
+void test_a_job_prints_every_copy_with_the_offset_its_media_had_when_it_started() {
+    PrinterRig rig;
+    FixedCalibration calibration;
+    calibration.offsets["paper-28x89"] = printer::CalibrationOffset{8, -1};
+    calibration.offsets["tape-12"] = printer::CalibrationOffset{5, 0};
+    rig.runner.setCalibration(&calibration);
+    const PrintRequest request = labelJob(2);
+    rig.runner.start(request);
+
+    calibration.offsets["paper-28x89"] = printer::CalibrationOffset{-8, 0};
+    rig.run(4000);
+
+    const auto one = DymoEncoder().encodeCopy(request, printer::CalibrationOffset{8, -1});
+    std::vector<uint8_t> both(one);
+    both.insert(both.end(), one.begin(), one.end());
+    assertBytes(both, rig.fake.jobBytes(kLabelOut));
+    assertBytes(one, *rig.runner.lastCopy());
+}
+
+void test_a_job_without_calibration_prints_unmoved() {
+    PrinterRig rig;
+    FixedCalibration calibration;
+    rig.runner.setCalibration(&calibration);
+    const PrintRequest request = tapeJob(1);
+    rig.runner.start(request);
+
+    rig.run(2000);
+
+    assertBytes(copies(request, 1), rig.fake.jobBytes(kTapeOut));
+    TEST_ASSERT_EQUAL_INT(1, calibration.lookups);
+}
+
 }  // namespace
 
 void runJobRunnerTests() {
+    RUN_TEST(test_a_job_prints_every_copy_with_the_offset_its_media_had_when_it_started);
+    RUN_TEST(test_a_job_without_calibration_prints_unmoved);
     RUN_TEST(test_a_job_gets_the_next_id_and_starts_sending);
     RUN_TEST(test_a_tape_job_sends_every_copy_cut_and_ends_done);
     RUN_TEST(test_a_second_job_while_busy_is_refused);

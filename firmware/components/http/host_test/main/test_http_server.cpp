@@ -28,7 +28,7 @@ void assertContains(const char* expected, const std::string& text) {
 /// A rig with the server started on it; stopped again at the end of the test.
 class ServedRig {
 public:
-    ServedRig() : server(kNoAssets, rig.api, rig.diagnosticsApi) {
+    ServedRig() : server(kNoAssets, rig.api, rig.diagnosticsApi, rig.calibrationApi) {
         TEST_ASSERT_EQUAL_INT(ESP_OK, server.start(kPort));
     }
 
@@ -160,7 +160,32 @@ void test_smoke_diagnostics_logs_and_verbose_answer_over_http() {
     served.rig.log.setVerbose(false);
 }
 
+void test_smoke_a_calibration_offset_is_set_and_listed_over_http() {
+    ServedRig served;
+    const std::string json = R"({"across":-12,"along":7})";
+
+    const auto response = served.client.exchange("PUT", "/api/calibration/paper-51x89", {json.begin(), json.end()});
+
+    TEST_ASSERT_EQUAL_INT(200, response.status);
+    const auto listed = served.client.exchange("GET", "/api/calibration");
+    TEST_ASSERT_EQUAL_INT(200, listed.status);
+    TEST_ASSERT_EQUAL_STRING(R"({"paper-51x89":{"across":-12,"along":7}})", listed.body.c_str());
+}
+
+void test_smoke_a_calibration_slug_with_a_query_or_a_slash_is_unknown_media() {
+    ServedRig served;
+    const std::string json = R"({"across":1,"along":0})";
+
+    const auto withQuery = served.client.exchange("PUT", "/api/calibration/tape-12?x=1", {json.begin(), json.end()});
+    const auto withSlash = served.client.exchange("PUT", "/api/calibration/tape-12/x", {json.begin(), json.end()});
+
+    TEST_ASSERT_EQUAL_INT(200, withQuery.status);
+    TEST_ASSERT_EQUAL_STRING(R"({"error":"unknown-media"})", withSlash.body.c_str());
+}
+
 void runHttpServerTests() {
+    RUN_TEST(test_smoke_a_calibration_offset_is_set_and_listed_over_http);
+    RUN_TEST(test_smoke_a_calibration_slug_with_a_query_or_a_slash_is_unknown_media);
     RUN_TEST(test_smoke_the_ntp_server_is_set_over_http);
     RUN_TEST(test_smoke_diagnostics_logs_and_verbose_answer_over_http);
     RUN_TEST(test_smoke_the_hostname_is_set_over_http);

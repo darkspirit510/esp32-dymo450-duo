@@ -3,6 +3,8 @@ idf_component_register(
     SRCS "LastMediaRecorder.cpp"
          "HostnameSetting.cpp"
          "NtpServerSetting.cpp"
+         "CalibrationTable.cpp"
+         "CalibrationBlob.cpp"
     INCLUDE_DIRS "include"
     REQUIRES printer
 )

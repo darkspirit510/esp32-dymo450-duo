@@ -48,7 +48,8 @@ std::expected<std::string, StartRefusal> JobRunner::start(PrintRequest request) 
     job_ = JobStatus{ids_.next(), printer, request.media, JobState::Sending, request.copies, 0, JobError::None};
     // Replaces the previous job's rows: they were kept for last.bin until now.
     request_ = std::move(request);
-    copy_ = encoder_.encodeCopy(*request_);
+    offset_ = calibration_ != nullptr ? calibration_->offsetFor(request_->media) : CalibrationOffset{};
+    copy_ = encoder_.encodeCopy(*request_, offset_);
     stopRequested_ = false;
     lastCopyOk_ = false;
     startedAt_ = clock_.nowMs();
@@ -57,6 +58,10 @@ std::expected<std::string, StartRefusal> JobRunner::start(PrintRequest request) 
     phase_ = printer == Printer::Tape ? Phase::AwaitingStatus : Phase::ReadyToSend;
     ESP_LOGI(kTag, "job %s: %u copies of %s", job_->id.c_str(), job_->copies, job_->media.c_str());
     return job_->id;
+}
+
+void JobRunner::setCalibration(const CalibrationLookup* calibration) {
+    calibration_ = calibration;
 }
 
 bool JobRunner::cancel() {
@@ -139,7 +144,7 @@ std::optional<std::vector<uint8_t>> JobRunner::lastCopy() const {
     if (!request_ || job_->copiesSent == 0) {
         return std::nullopt;
     }
-    return encoder_.encodeCopy(*request_);
+    return encoder_.encodeCopy(*request_, offset_);
 }
 
 void JobRunner::onSendDone(Printer printer, bool ok) {

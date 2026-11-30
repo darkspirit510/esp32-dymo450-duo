@@ -2,6 +2,7 @@ idf_component_register(
     SRCS "main.cpp"
          "UptimeClock.cpp"
          "NvsLastMediaStore.cpp"
+         "NvsCalibrationStore.cpp"
          "NvsHostnameStore.cpp"
          "NvsNtpServerStore.cpp"
          "SntpClient.cpp"

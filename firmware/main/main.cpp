@@ -7,6 +7,7 @@
 #include "CaptiveDns.h"
 #include "MdnsAnnouncer.h"
 #include "NetifNetworkInfo.h"
+#include "NvsCalibrationStore.h"
 #include "NvsCredentialStore.h"
 #include "NvsHostnameStore.h"
 #include "NvsLastMediaStore.h"
@@ -29,6 +30,7 @@
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "http/CalibrationApi.h"
 #include "http/DesignerApi.h"
 #include "http/DiagnosticsApi.h"
 #include "http/HttpServer.h"
@@ -38,6 +40,7 @@
 #include "printer/JobIdGenerator.h"
 #include "printer/PrinterCore.h"
 #include "printer_usb/UsbHostTransport.h"
+#include "settings/CalibrationTable.h"
 #include "settings/HostnameSetting.h"
 #include "settings/LastMediaRecorder.h"
 #include "settings/NtpServerSetting.h"
@@ -156,6 +159,9 @@ extern "C" void app_main(void) {
     static diagnostics::JobHistory history(clock);
     core.runner().addObserver(&lastMedia);
     core.runner().addObserver(&history);
+    static NvsCalibrationStore calibrationStore;
+    static settings::CalibrationTable calibration(calibrationStore);
+    core.runner().setCalibration(&calibration);
     usbTransport = &transport;
     printerCore = &core;
 
@@ -179,7 +185,8 @@ extern "C" void app_main(void) {
     static http::DiagnosticsApi diagnosticsApi(
         core, history, deviceLog, diagnostics::ResetReasonMap::from(esp_reset_reason()), bootId);
     static const assets::AssetResponder responder{web_assets::embeddedAssets()};
-    static http::HttpServer server(responder, api, diagnosticsApi);
+    static http::CalibrationApi calibrationApi(core, calibration);
+    static http::HttpServer server(responder, api, diagnosticsApi, calibrationApi);
 
     if (const auto stored = credentials.load()) {
         ESP_ERROR_CHECK(wifi.joinStored(*stored));

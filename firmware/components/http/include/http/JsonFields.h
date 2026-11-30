@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -16,6 +17,9 @@ public:
 
     /// The member's decoded text; nothing when it is missing or not a string.
     std::optional<std::string> string(std::string_view key) const;
+    /// The member's value when it is a whole number in plain digits (an optional minus, no fraction or
+    /// exponent) of at most 18 digits; nothing otherwise.
+    std::optional<int64_t> integer(std::string_view key) const;
     /// The member's value when it is `true` or `false`; nothing otherwise.
     std::optional<bool> boolean(std::string_view key) const;
 

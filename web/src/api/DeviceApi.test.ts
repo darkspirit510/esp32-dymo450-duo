@@ -43,6 +43,16 @@ describe('DeviceApi', () => {
     await expect(api.setHostname('-bad-')).rejects.toEqual(new ApiError('invalid-hostname'));
   });
 
+  it('sets and lists Calibration offsets, and says why one is refused', async () => {
+    const api = new DeviceApi(fakeFetch(new FakeEsp32()));
+
+    expect(await api.calibration()).toEqual({});
+    await api.setCalibration('paper-51x89', { across: -12, along: 7 });
+
+    expect(await api.calibration()).toEqual({ 'paper-51x89': { across: -12, along: 7 } });
+    await expect(api.setCalibration('tape-12', { across: 22, along: 0 })).rejects.toEqual(new ApiError('out-of-range'));
+  });
+
   it('sets the NTP server, and says why one is refused', async () => {
     const api = new DeviceApi(fakeFetch(new FakeEsp32()));
 

@@ -12,6 +12,8 @@ enum class ApiError {
     InvalidHostname,
     InvalidNtpServer,
     NoJob,
+    UnknownMedia,
+    OutOfRange,
 };
 
 }  // namespace http

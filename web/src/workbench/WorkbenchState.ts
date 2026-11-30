@@ -1,5 +1,6 @@
 import { computed, signal, type ReadonlySignal, type Signal } from '@preact/signals';
 import { ApiError } from '../api/ApiError.ts';
+import { renderTestPattern } from '../calibration/testPattern.ts';
 import type { DeviceApi } from '../api/DeviceApi.ts';
 import type { Job, PrinterKind } from '../api/Job.ts';
 import type { Design } from '../design/Design.ts';
@@ -250,6 +251,35 @@ export class WorkbenchState {
       return;
     }
     await this.send(snapshot);
+  }
+
+  /**
+   * Prints a Media's Test pattern as an ordinary one-copy job, with the selected Tape type on tape. The Design
+   * and the selected Media stay as they are. Resolves to why it was refused (an API code or a printer blocker
+   * key), or `null` once the job was accepted.
+   */
+  async printTestPattern(media: Media): Promise<string | null> {
+    if (this.connection.value !== null) {
+      return this.connection.value;
+    }
+    if (this.sending.value) {
+      return 'busy';
+    }
+    let snapshot: PrintSnapshot;
+    try {
+      const raster = rasterize(renderTestPattern(media).image);
+      snapshot = {
+        media,
+        tapeType: this.tapeType.value,
+        raster: { bytesPerRow: raster.bytesPerRow, rows: raster.rows },
+        rows: raster.packRows(),
+        copies: 1,
+      };
+    } catch {
+      return 'unknown-error';
+    }
+    await this.send(snapshot);
+    return this.printError.value;
   }
 
   /** Sends a snapshot as a new job; once accepted, this device follows it until a poll shows how it ended. */

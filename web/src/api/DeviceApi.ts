@@ -1,4 +1,5 @@
 import { ApiError } from './ApiError.ts';
+import type { CalibrationOffset } from './CalibrationOffset.ts';
 import type { DeviceInfo } from './DeviceInfo.ts';
 import type { Diagnostics } from './Diagnostics.ts';
 import type { Download } from './Download.ts';
@@ -66,6 +67,23 @@ export class DeviceApi {
   /** The device clears its Wi-Fi credentials and reboots into Setup mode. */
   async forgetWifi(): Promise<void> {
     await this.call('/api/device/forget-wifi', { method: 'POST' });
+  }
+
+  /** The Calibration offset of every calibrated Media, by slug; a Media missing is at 0/0. */
+  async calibration(): Promise<Record<string, CalibrationOffset>> {
+    return (await this.call('/api/calibration', { method: 'GET', signal: AbortSignal.timeout(this.statusTimeoutMs) })) as Record<
+      string,
+      CalibrationOffset
+    >;
+  }
+
+  /** Stores one Media's Calibration offset in whole dots; 0/0 resets it. */
+  async setCalibration(media: string, offset: CalibrationOffset): Promise<void> {
+    await this.call(`/api/calibration/${media}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ across: offset.across, along: offset.along }),
+    });
   }
 
   /** Reset reason, uptime, boot and the Job history. */

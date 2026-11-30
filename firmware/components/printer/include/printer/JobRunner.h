@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "printer/CalibrationLookup.h"
+#include "printer/CalibrationOffset.h"
 #include "printer/Clock.h"
 #include "printer/DymoEncoder.h"
 #include "printer/JobIdGenerator.h"
@@ -43,6 +45,8 @@ public:
 
     /// Each observer hears every job end, in the order added.
     void addObserver(JobObserver* observer);
+    /// Where each job reads its Media's Calibration offset when it starts; without one, nothing is moved.
+    void setCalibration(const CalibrationLookup* calibration);
 
     /// Takes the job and returns its ID, or says why not. The job runs in the background.
     std::expected<std::string, StartRefusal> start(PrintRequest request);
@@ -57,7 +61,7 @@ public:
     const std::optional<JobStatus>& job() const;
     /// The most recent job's request, rows included, kept until the next job starts.
     const std::optional<PrintRequest>& lastRequest() const;
-    /// One copy of the most recent job, rebuilt by the encoder that printed it; empty unless that job sent
+    /// One copy of the most recent job, rebuilt by the encoder that printed it with the same offset; empty unless that job sent
     /// at least one copy.
     std::optional<std::vector<uint8_t>> lastCopy() const;
 
@@ -86,6 +90,9 @@ private:
     JobIdGenerator& ids_;
     DymoEncoder encoder_;
     std::vector<JobObserver*> observers_;
+    const CalibrationLookup* calibration_ = nullptr;
+    /// The running or most recent job's Calibration offset, read when it started.
+    CalibrationOffset offset_;
     std::optional<JobStatus> job_;
     std::optional<PrintRequest> request_;
     std::vector<uint8_t> copy_;
