@@ -65,7 +65,14 @@ Copy this block into the release PR and tick it:
 
 ### OTA
 
-Not built yet (OTA slice). Until then, mark it "n/a: OTA not in this build" in the release PR. Once it ships: upload the next `firmware.bin` from Updates, expect the overlay through the reboot and "Updated to <n>"; then upload the release `full-flash.bin` and expect `ota-wrong-image` with the running app untouched.
+Once per board: flash a build with rollback in the bootloader (`scripts/flash`, after deleting `firmware/sdkconfig` so the new defaults apply). OTA never replaces the bootloader.
+
+1. Settings → Updates → Upload firmware file with a newer local `firmware.bin` (`firmware/build/dymo450duo.bin`). Expect the "Updating, don't power off" overlay with the upload percentage, "Restarting…", then "Updated to <n>"; OK clears it, and About shows the new Version.
+2. Upload the same file again: a confirmation ("is already running") comes first.
+3. Upload `firmware/build/full-flash.bin`: "This file is not firmware for this device", no restart, the Version unchanged.
+4. `scripts/deploy --no-build` with a fresh build: it ends with "dymo.local runs <Version>".
+5. With a published release newer than the device: the dot on the gear and on Updates, Install pulls it with the download percentage and restarts into it. Without one: Check now says "None published".
+6. Rollback: upload a newer build and pull power within a few seconds of the restart, before the self-test passes. Expect the previous Version back and "Update to <n> failed and was rolled back to <m>".
 
 ### Clock and Diagnostics
 

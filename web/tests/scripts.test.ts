@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -212,5 +213,202 @@ describe('pinned versions', () => {
     expect(ciTags.length).toBeGreaterThan(0);
     expect(new Set(ciTags)).toEqual(new Set([idfVersion]));
     expect(readme).toContain(`<!-- renovate: espressif/idf -->ESP-IDF ${idfVersion} `);
+  });
+});
+
+/** The start of an app image with `version` in its app descriptor, as `firmware/build/dymo450duo.bin` begins. */
+function appImage(version: string): Uint8Array {
+  const bytes = new Uint8Array(4096);
+  bytes[0] = 0xe9;
+  bytes.set([0x32, 0x54, 0xcd, 0xab], 32);
+  bytes.set(new TextEncoder().encode(version), 48);
+  bytes.set(new TextEncoder().encode('dymo450duo'), 80);
+  return bytes;
+}
+
+/** A scratch repo whose firmware build holds an app image of `version`, plus the merged full-flash.bin. */
+function builtRepo(commits: number, version: (repo: string) => string): string {
+  const repo = scratchRepo(commits);
+  mkdirSync(join(repo, 'firmware/build'), { recursive: true });
+  writeFileSync(join(repo, 'firmware/build/dymo450duo.bin'), appImage(version(repo)));
+  writeFileSync(join(repo, 'firmware/build/full-flash.bin'), 'merged image');
+  return repo;
+}
+
+describe('scripts/deploy', () => {
+  /**
+   * A curl that plays the device: status replies `before` until the upload, then `after`; the upload answers
+   * `upload` (body, then the HTTP status on the last line). Every call is logged.
+   */
+  function fakeDevice(replies: { before: string; after: string; upload?: string }) {
+    const bin = mkdtempSync(join(tmpdir(), 'dymo-curl-'));
+    writeFileSync(join(bin, 'before.json'), replies.before);
+    writeFileSync(join(bin, 'after.json'), replies.after);
+    writeFileSync(join(bin, 'upload.txt'), replies.upload ?? '{}\n202');
+    const curl = [
+      '#!/bin/bash',
+      `dir="${bin}"`,
+      'echo "$*" >> "${dir}/calls.log"',
+      'url="${@: -1}"',
+      'case "${url}" in',
+      '  */api/ota/upload) touch "${dir}/uploaded"; cat "${dir}/upload.txt" ;;',
+      '  */api/status*) if [[ -f "${dir}/uploaded" ]]; then cat "${dir}/after.json"; else cat "${dir}/before.json"; fi ;;',
+      '  *) exit 7 ;;',
+      'esac',
+      '',
+    ].join('\n');
+    writeFileSync(join(bin, 'curl'), curl, { mode: 0o755 });
+    const env = { ...process.env, PATH: `${bin}:/usr/bin:/bin`, DYMO_DEPLOY_WAIT_S: '1', DYMO_DEPLOY_POLL_S: '0.1' };
+    const calls = () => (existsSync(join(bin, 'calls.log')) ? readFileSync(join(bin, 'calls.log'), 'utf8') : '');
+    return { env, calls, uploaded: () => existsSync(join(bin, 'uploaded')) };
+  }
+
+  /** A status reply; `last` is the lastUpdate result, `null` before one or while the new boot's self-test runs. */
+  const status = (version: string, uptimeMs: number, last: 'ok' | 'rolled-back' | null = null, target = version) =>
+    `{"connected":true,"busy":false,"version":"${version}","uptimeMs":${uptimeMs},"lastUpdate":${
+      last === null ? 'null' : `{"result":"${last}","version":"${target}"}`
+    }}`;
+
+  it('uploads the build to dymo.local and succeeds once the new boot reports the built Version', () => {
+    const repo = builtRepo(3, () => '3-gabc1234');
+    const device = fakeDevice({ before: status('2-g0000000', 600000), after: status('3-gabc1234', 4000, 'ok') });
+
+    const { status: exit, stdout, stderr } = run(join(repo, 'scripts/deploy'), ['--no-build'], { env: device.env });
+
+    expect(stderr).toBe('');
+    expect(exit).toBe(0);
+    expect(stdout).toContain('3-gabc1234');
+    expect(device.calls()).toContain('--data-binary @');
+    expect(device.calls()).toContain('http://dymo.local/api/ota/upload');
+  });
+
+  it('deploys to another host', () => {
+    const repo = builtRepo(1, () => '1-gabc1234');
+    const device = fakeDevice({ before: status('1-gabc1234', 600000), after: status('1-gabc1234', 3000, 'ok') });
+
+    expect(run(join(repo, 'scripts/deploy'), ['--host', '192.0.2.10', '--no-build'], { env: device.env }).status).toBe(0);
+    expect(device.calls()).toContain('http://192.0.2.10/api/ota/upload');
+  });
+
+  it('refuses while the device is busy, without uploading', () => {
+    const repo = builtRepo(1, () => '1-gabc1234');
+    const device = fakeDevice({ before: status('1-gabc1234', 600000).replace('"busy":false', '"busy":true'), after: '' });
+
+    const { status: exit, stderr } = run(join(repo, 'scripts/deploy'), ['--no-build'], { env: device.env });
+
+    expect(exit).not.toBe(0);
+    expect(stderr).toMatch(/busy/);
+    expect(device.uploaded()).toBe(false);
+  });
+
+  it('fails with the code when the device refuses the image', () => {
+    const repo = builtRepo(1, () => '1-gabc1234');
+    const device = fakeDevice({ before: status('0-g0000000', 600000), after: '', upload: '{"error":"ota-wrong-image"}\n400' });
+
+    const { status: exit, stderr } = run(join(repo, 'scripts/deploy'), ['--no-build'], { env: device.env });
+
+    expect(exit).not.toBe(0);
+    expect(stderr).toContain('ota-wrong-image');
+  });
+
+  it('fails when the device comes back with another Version, as after a rollback', () => {
+    const repo = builtRepo(3, () => '3-gabc1234');
+    const device = fakeDevice({ before: status('2-g0000000', 600000), after: status('2-g0000000', 4000, 'rolled-back', '3-gabc1234') });
+
+    const { status: exit, stderr } = run(join(repo, 'scripts/deploy'), ['--no-build'], { env: device.env });
+
+    expect(exit).not.toBe(0);
+    expect(stderr).toContain('2-g0000000');
+    expect(stderr).toContain('3-gabc1234');
+  });
+
+  it('does not take the old boot for the new one when the Version is the same', () => {
+    const repo = builtRepo(1, () => '1-gabc1234');
+    // The device never restarts: same Version, uptime still running on.
+    const device = fakeDevice({ before: status('1-gabc1234', 600000), after: status('1-gabc1234', 601000, 'ok') });
+
+    expect(run(join(repo, 'scripts/deploy'), ['--no-build'], { env: device.env }).status).not.toBe(0);
+  });
+
+  it('waits out the self-test: the new image does not count as running before it passed', () => {
+    const repo = builtRepo(3, () => '3-gabc1234');
+    // Booted the new image, but lastUpdate stays hidden until the self-test passes; here it never does.
+    const device = fakeDevice({ before: status('2-g0000000', 600000), after: status('3-gabc1234', 4000) });
+
+    const { status: exit, stderr } = run(join(repo, 'scripts/deploy'), ['--no-build'], { env: device.env });
+
+    expect(exit).not.toBe(0);
+    expect(stderr).toContain('3-gabc1234');
+  });
+
+  it('fails when the device is not reachable, and rejects unknown arguments', () => {
+    const repo = builtRepo(1, () => '1-gabc1234');
+    const device = fakeDevice({ before: '', after: '' });
+    const unreachable = run(join(repo, 'scripts/deploy'), ['--host', 'nowhere.invalid', '--no-build'], { env: { ...device.env, PATH: '/usr/bin:/bin' } });
+
+    expect(unreachable.status).not.toBe(0);
+    expect(unreachable.stderr).toContain('nowhere.invalid');
+    for (const args of [['--fast'], ['--host']]) {
+      const { status: exit, stderr } = run(join(repo, 'scripts/deploy'), args);
+      expect(exit).not.toBe(0);
+      expect(stderr).toContain('usage: scripts/deploy [--host H] [--no-build]');
+    }
+  });
+});
+
+describe('scripts/release-assets', () => {
+  it('collects firmware.bin, full-flash.bin and their SHA256SUMS for a tag matching the Version', () => {
+    const repo = builtRepo(3, (dir) => run(join(dir, 'scripts/version'), []).stdout);
+
+    const { status: exit, stdout, stderr } = run(join(repo, 'scripts/release-assets'), ['v3']);
+
+    expect(stderr).toBe('');
+    expect(exit).toBe(0);
+    const out = join(repo, 'firmware/build/release');
+    expect(stdout).toBe(out);
+    expect(readFileSync(join(out, 'firmware.bin'))).toEqual(Buffer.from(appImage(run(join(repo, 'scripts/version'), []).stdout)));
+    expect(readFileSync(join(out, 'full-flash.bin'), 'utf8')).toBe('merged image');
+    const sums = readFileSync(join(out, 'SHA256SUMS'), 'utf8');
+    expect(sums).toMatch(/^[0-9a-f]{64} {2}firmware\.bin\n[0-9a-f]{64} {2}full-flash\.bin\n$/);
+    expect(sums).toContain(`${createHash('sha256').update('merged image').digest('hex')}  full-flash.bin`);
+  });
+
+  it('fails when the tag is not the Version count', () => {
+    const repo = builtRepo(3, (dir) => run(join(dir, 'scripts/version'), []).stdout);
+
+    const { status: exit, stderr } = run(join(repo, 'scripts/release-assets'), ['v4']);
+
+    expect(exit).not.toBe(0);
+    expect(stderr).toContain('v4');
+    expect(stderr).toMatch(/3-g[0-9a-f]{7}/);
+  });
+
+  it('fails for a -dirty build', () => {
+    const repo = builtRepo(2, (dir) => run(join(dir, 'scripts/version'), []).stdout);
+    writeFileSync(join(repo, 'file.txt'), 'edited');
+
+    const { status: exit, stderr } = run(join(repo, 'scripts/release-assets'), ['v2']);
+
+    expect(exit).not.toBe(0);
+    expect(stderr).toContain('-dirty');
+  });
+
+  it('fails when the build is not of the checked-out commit', () => {
+    const repo = builtRepo(2, () => '2-g0000000');
+
+    const { status: exit, stderr } = run(join(repo, 'scripts/release-assets'), ['v2']);
+
+    expect(exit).not.toBe(0);
+    expect(stderr).toContain('2-g0000000');
+  });
+
+  it('wants a v<count> tag', () => {
+    const repo = builtRepo(1, (dir) => run(join(dir, 'scripts/version'), []).stdout);
+
+    for (const args of [[], ['1'], ['v1', 'v2']]) {
+      const { status: exit, stderr } = run(join(repo, 'scripts/release-assets'), args);
+      expect(exit).not.toBe(0);
+      expect(stderr).toContain('usage: scripts/release-assets v<count>');
+    }
   });
 });

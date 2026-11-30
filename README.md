@@ -9,7 +9,7 @@ firmware/            ESP-IDF project: main/ + components/, host tests in each co
 web/                 Preact app (src/), build tooling (build/), tests, e2e/
 scripts/             one bash script per verb
 docs/                spec, research and the manual hardware smoke checklist
-.github/workflows/   ci
+.github/workflows/   ci, release (and goldens, run by hand)
 ```
 
 ## Prerequisites
@@ -22,6 +22,7 @@ Each script checks only what it needs and fails with a one-line hint.
 | `build-firmware`, `flash`, `monitor` | <!-- renovate: espressif/idf -->ESP-IDF v6.1.1 installed natively, `. $IDF_PATH/export.sh` run in the shell |
 | `test browser`, `test e2e`, `test firmware` | Docker, running (the suites run in pinned containers) |
 | `flash`, `monitor` | The board's **UART-bridge** port plugged in; the native USB port is the printer's USB host |
+| `deploy` | `curl`, and the device reachable on the LAN |
 
 Scripts are plain bash and need nothing else on macOS or Linux (Windows via WSL).
 
@@ -31,11 +32,13 @@ Scripts are plain bash and need nothing else on macOS or Linux (Windows via WSL)
 |---|---|
 | `scripts/build` | `build-web`, then `build-firmware` |
 | `scripts/build-web` | `npm run build` → hashed files in `web/dist/` + the firmware asset table (`assets.cpp`); fails above the flash budget |
-| `scripts/build-firmware` | `idf.py build` for `esp32s3`, consuming the asset table (never runs npm) |
+| `scripts/build-firmware` | `idf.py build` for `esp32s3`, consuming the asset table (never runs npm), plus the merged `firmware/build/full-flash.bin` |
 | `scripts/flash [--erase] [--port P] [--monitor] [--no-build]` | build, then `idf.py flash` over the UART bridge (keeps NVS; `--erase` wipes the chip) |
+| `scripts/deploy [--host H] [--no-build]` | build, then upload the firmware over the LAN (`POST /api/ota/upload`, host default `dymo.local`); refuses while the device is busy, waits for the restart and fails unless the device reports the built Version |
+| `scripts/release-assets v<count>` | for the `release` workflow: checks the tag against the Version (no `-dirty` build) and collects `firmware.bin`, `full-flash.bin` and `SHA256SUMS` in `firmware/build/release/` |
 | `scripts/monitor [--port P]` | `idf.py monitor` with backtrace decoding |
 | `scripts/test [web\|browser\|e2e\|firmware\|all]` | test suites, default `all` |
-| `scripts/dev [--device H]` | Vite dev server with the fake ESP32 API (script it with `POST /__fake/scenario`; `POST /__fake/ntp-sync` stands in for an NTP sync), or proxying `/api/*` to a real device at `H` |
+| `scripts/dev [--device H]` | Vite dev server with the fake ESP32 API (script it with `POST /__fake/scenario`; `POST /__fake/ntp-sync` stands in for an NTP sync; `POST /__fake/release` with `{ "latest": "150" }` publishes a release), or proxying `/api/*` to a real device at `H` |
 | `scripts/version` | prints the Version, `<count>-g<shorthash>[-dirty]` |
 | `scripts/subset-fonts` | maintenance only, needs [uv](https://docs.astral.sh/uv/): regenerates the bundled WOFF2 subsets and `OFL.txt` files from pinned google/fonts sources; the build never runs it |
 
@@ -72,11 +75,25 @@ Arimo (Arial-metric) and Archivo Narrow, 4 styles each, subset to Latin-1 + ẞ,
 
 ## First install
 
-From a clone, with the board's UART port plugged in:
+Either from a clone, with the board's UART port plugged in:
 
 ```sh
 scripts/flash --erase --monitor
 ```
+
+or with only a release's `full-flash.bin` (bootloader, partition table and app in one image):
+
+```sh
+esptool.py --chip esp32s3 write_flash 0x0 full-flash.bin
+```
+
+The device then opens its Setup Wi-Fi network. Later versions arrive over the air: Settings → Updates installs the latest GitHub release or takes an uploaded `firmware.bin`, and `scripts/deploy` uploads a local build. `full-flash.bin` is never an update: the device refuses it.
+
+## Releases
+
+1. Run the [manual hardware smoke checklist](docs/hardware-smoke-checklist.md) and tick it off in the release PR.
+2. Tag the merged commit `v<count>`, with `<count>` from `scripts/version` there, and push the tag.
+3. The `release` workflow runs the `ci` jobs, checks the tag with `scripts/release-assets`, and publishes the release with `firmware.bin`, `full-flash.bin` and `SHA256SUMS`. Devices see it at their next update check.
 
 ## Design notes
 
