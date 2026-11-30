@@ -12,8 +12,11 @@ const MM_PER_PT = MM_PER_INCH / 72;
 export const LINE_BOX_EM = 1.15;
 /** The text frame is the printable band, inset this much at both ends along the Media. */
 export const TEXT_FRAME_INSET_MM = 2.6;
-/** [Placeholder] Blank tape at each end; the first hardware slice measures it. */
-export const TAPE_END_PADDING_MM = 6.6;
+/**
+ * Blank tape at each end, so each end's blank (padding + inset) is the printer's own leader, 75 lines at
+ * 180 dpi = 10.6 mm. "Test Test Test" on 12 mm tape then comes out 68.6 mm long; DYMO Label v8 makes it 68.7 mm.
+ */
+export const TAPE_END_PADDING_MM = 7.9;
 export const TAPE_MIN_MM = 40;
 export const TAPE_MAX_MM = 3251.2;
 

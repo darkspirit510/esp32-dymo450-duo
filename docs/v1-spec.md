@@ -197,7 +197,7 @@ Source: *Text fit and tape auto-length rules* (#10). The pure `FitModel` module 
    - **Fit:** the largest size whose block fits the band height and, when the length is limited (fixed tape or paper), the frame width. With Auto length the width isn't limited, so Fit fills the height.
    - **Shrink to fit:** the chosen size, made smaller only when it doesn't fit.
 5. **Tape length:**
-   - **Auto** = widest line + 2 × 2.6 mm margin + 2 × **6.6 mm end padding** [Placeholder], clamped to **4.00–325.12 cm**.
+   - **Auto** = widest line + 2 × 2.6 mm margin + 2 × **7.9 mm end padding** (each end's blank then matches the printer's 10.6 mm leader), clamped to **4.00–325.12 cm**.
    - **Fixed** uses the same clamp (typing 2 cm gives 4.00 cm) and the same end padding.
    - Lengths are shown in cm with 2 decimals and sent as rows at 180 dpi. The browser raster covers the whole length, end padding included.
    - At 325.12 cm the tape stops growing. None then clips; Fit and Shrink to fit make the text smaller.
@@ -860,9 +860,9 @@ Values the spec uses now; the first hardware build slice measures them alongside
 
 | Placeholder | Value now | How it's confirmed | Status |
 |---|---|---|---|
-| Label bit order and mirror direction | a constant per printer in the encoder (`AsSent` for both) | an asymmetric `F` marker now; the "F↑ +" Test pattern once calibration ships | **open:** needs a print on the real 450 Duo |
+| Label bit order and mirror direction | a constant per printer in the encoder (`AsSent` for both) | an asymmetric `F` marker now; the "F↑ +" Test pattern once calibration ships | **confirmed:** `F` printed as previewed on 12 mm tape and in the top-left corner of a 51 × 89 mm card, so `AsSent` for both |
 | Label settle window | **2 s** | record label `ESC A` during a print and how long paper-out takes to appear | **confirmed:** paper-out 740 ms after the job started (no cards loaded), plus at least 1 s headroom |
-| Tape end padding | **6.6 mm** each end | measure a printed "Test Test Test" on 12 mm tape (DYMO shows 6.87 cm); compare with the printer's leader (NormalLeader 75 / MinLeader 61 lines) | **open:** needs a printed 12 mm tape |
+| Tape end padding | **7.9 mm** each end | measure a printed "Test Test Test" on 12 mm tape (DYMO shows 6.87 cm); compare with the printer's leader (NormalLeader 75 / MinLeader 61 lines) | **confirmed:** the 66.0 mm tape sent with 6.6 mm came out 66 mm long, but shifted 7.1 mm towards the end (16.5 / 2.5 mm blanks for 9.3 / 9.5 mm sent). The encoder now moves the content back (`DymoEncoder::kTapeLeadShiftRows`), and 7.9 mm makes each blank the 10.6 mm leader: 68.6 mm in all |
 | Partition offsets | as in the table | `idf.py partition-table` | **confirmed:** `gen_esp32part.py --flash-size 16MB` verifies the table; `storage` ends at exactly 16 MB |
 
 The approval goldens stay open with the first three rows: they are captured with `GET /api/print/last.bin` only once those constants print correctly.

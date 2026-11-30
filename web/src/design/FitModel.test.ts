@@ -45,13 +45,13 @@ describe('FitModel on Auto length tape', () => {
     expect(layout.lengthDots).toBe(283);
   });
 
-  it('grows the tape to widest line + 2 × 2.6 mm margin + 2 × 6.6 mm end padding', () => {
-    // 14 characters = 7 em at 7.853 mm = 54.972 mm, plus 18.4 mm.
+  it('grows the tape to widest line + 2 × 2.6 mm margin + 2 × 7.9 mm end padding', () => {
+    // 14 characters = 7 em at 7.853 mm = 54.972 mm, plus 21.0 mm.
     const layout = model.layout(design({ text: 'Test Test Test' }), media('tape-12'));
 
-    expect(layout.length).toBeCloseTo(73.372, 3);
-    expect(layout.frame[0]).toBeCloseTo(9.2, 6);
-    expect(layout.frame[1]).toBeCloseTo(73.372 - 9.2, 3);
+    expect(layout.length).toBeCloseTo(75.972, 3);
+    expect(layout.frame[0]).toBeCloseTo(10.5, 6);
+    expect(layout.frame[1]).toBeCloseTo(75.972 - 10.5, 3);
   });
 });
 
@@ -115,19 +115,19 @@ describe('FitModel on Fixed length tape', () => {
     expect(layout.lengthDots).toBe(23040);
   });
 
-  it('keeps the end padding, so the frame is the length minus 2 × 9.2 mm', () => {
+  it('keeps the end padding, so the frame is the length minus 2 × 10.5 mm', () => {
     const layout = model.layout(design(fixed(10)), media('tape-12'));
 
     expect(layout.length).toBe(100);
-    expect(layout.frame[0]).toBeCloseTo(9.2, 9);
-    expect(layout.frame[1]).toBeCloseTo(90.8, 9);
+    expect(layout.frame[0]).toBeCloseTo(10.5, 9);
+    expect(layout.frame[1]).toBeCloseTo(89.5, 9);
   });
 
   it('Fit shrinks long text to the frame width', () => {
-    // 20 characters = 10 em into a 21.6 mm frame: 2.16 mm = 6.12 pt
+    // 20 characters = 10 em into a 19.0 mm frame: 1.9 mm = 5.39 pt
     const layout = model.layout(design({ text: 'Werkzeugschrank link', ...fixed(4) }), media('tape-12'));
 
-    expect(layout.drawnSizePt).toBe(6.1);
+    expect(layout.drawnSizePt).toBe(5.4);
     expect(layout.clipped.horizontal).toBe(false);
   });
 
@@ -151,11 +151,11 @@ describe('FitModel at the 325.12 cm maximum', () => {
   });
 
   it('Fit makes the text smaller to fit the maximum length', () => {
-    // 250 em into 3232.8 mm: 12.931 mm = 36.66 pt, below the 44.5 pt that fills 24 mm tape.
+    // 250 em into 3230.2 mm: 12.921 mm = 36.62 pt, below the 44.5 pt that fills 24 mm tape.
     const layout = model.layout(design({ text: 'x'.repeat(500) }), media('tape-24'));
 
     expect(layout.length).toBe(3251.2);
-    expect(layout.drawnSizePt).toBe(36.7);
+    expect(layout.drawnSizePt).toBe(36.6);
     expect(layout.clipped).toEqual({ vertical: false, horizontal: false });
     expect(layout.warnings).toEqual(['tape-maximum']);
   });
@@ -163,7 +163,7 @@ describe('FitModel at the 325.12 cm maximum', () => {
   it('Shrink to fit makes the text smaller too', () => {
     const layout = model.layout(design({ text: 'x'.repeat(500), fit: 'shrink-to-fit', sizePt: 72 }), media('tape-24'));
 
-    expect(layout.drawnSizePt).toBe(36.7);
+    expect(layout.drawnSizePt).toBe(36.6);
   });
 });
 
@@ -221,18 +221,18 @@ describe('FitModel switching Media', () => {
 });
 
 describe('FitModel alignment', () => {
-  // "A" on 12 mm tape, Fit: 0.5 em at 7.853 mm = 3.927 mm wide, on the 40 mm minimum (frame 9.2–30.8 mm).
+  // "A" on 12 mm tape, Fit: 0.5 em at 7.853 mm = 3.927 mm wide, on the 40 mm minimum (frame 10.5–29.5 mm).
   it.each([
-    ['left', 9.2],
+    ['left', 10.5],
     ['center', 18.037],
-    ['right', 26.873],
+    ['right', 25.573],
   ] as const)('%s moves short text within the spare length of the 4 cm minimum', (horizontalAlign, x) => {
     const layout = model.layout(design({ text: 'A', horizontalAlign }), media('tape-12'));
 
     expect(layout.lines[0]!.x).toBeCloseTo(x, 3);
   });
 
-  // Two lines on a fixed 10 cm tape (frame 9.2–90.8 mm), Fit: 3.927 mm. Widths 9.816 and 27.486 mm.
+  // Two lines on a fixed 10 cm tape (frame 10.5–89.5 mm), Fit: 3.927 mm. Widths 9.816 and 27.486 mm.
   const uneven = { text: 'Nr. 7\nKabel HDMI 2 m', ...fixed(10) };
 
   it('Centre centres each line', () => {
