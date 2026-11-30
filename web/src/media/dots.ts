@@ -13,6 +13,17 @@ export function pointsToDots(points: number, dpi: MediaDots['dpi']): number {
   return Math.round((points / POINTS_PER_INCH) * dpi);
 }
 
+/**
+ * The paper's imageable area along the page, in points from the leading edge (the end fed first).
+ * PPD `*ImageableArea` is PostScript `llx lly urx ury`, with y counted up from the far end, so the leading
+ * blank is `pageLength − ury`. On the real 450 Duo nothing prints in that first 9.5 mm of a business card.
+ */
+export function alongImageablePoints(media: Media): readonly [number, number] {
+  const [, y0, , y1] = media.ppd.imageableArea;
+  const page = media.ppd.pageSize[1];
+  return [page - y1, page - y0];
+}
+
 /** Derives a Media's band (and, for paper, page length) in dots from its PPD points. */
 export function mediaDots(media: Media): MediaDots {
   const dpi = dpiOf(media);

@@ -169,14 +169,15 @@ describe('FitModel at the 325.12 cm maximum', () => {
 
 describe('FitModel on paper', () => {
   it('uses the page length and limits Fit by the frame width', () => {
-    // Address: along 4.32–235.44 pt = 1.524–83.058 mm, frame 4.124–80.458 mm (76.334 mm).
+    // Address: imageable 4.32–235.44 pt, PostScript y from the far end, so along 16.56–247.68 pt
+    // = 5.842–87.376 mm from the leading edge, frame 8.442–84.776 mm (76.334 mm).
     // 16 characters = 8 em: 9.542 mm = 27.05 pt, below the 62.4 pt that fills the band height.
     const layout = model.layout(design({ text: 'Musterfirma GmbH' }), media('paper-28x89'));
 
     expect(layout.length).toBeCloseTo(88.9, 9);
     expect(layout.lengthDots).toBe(1050);
-    expect(layout.frame[0]).toBeCloseTo(4.124, 3);
-    expect(layout.frame[1]).toBeCloseTo(80.458, 3);
+    expect(layout.frame[0]).toBeCloseTo(8.442, 3);
+    expect(layout.frame[1]).toBeCloseTo(84.776, 3);
     expect(layout.drawnSizePt).toBe(27);
   });
 

@@ -1,5 +1,5 @@
 import type { Layout } from '../design/Layout.ts';
-import { mediaDots, pointsToDots } from '../media/dots.ts';
+import { alongImageablePoints, mediaDots, pointsToDots } from '../media/dots.ts';
 import type { Media } from '../media/Media.ts';
 import type { RasterGeometry } from './RasterGeometry.ts';
 
@@ -13,6 +13,6 @@ export function rasterGeometry(media: Media, layout: Pick<Layout, 'lengthDots'>)
   if (media.kind === 'tape') {
     return { ...across, alongStart: 0, rows: layout.lengthDots };
   }
-  const [, y0, , y1] = media.ppd.imageableArea;
-  return { ...across, alongStart: pointsToDots(y0, dpi), rows: pointsToDots(y1 - y0, dpi) };
+  const [start, end] = alongImageablePoints(media);
+  return { ...across, alongStart: pointsToDots(start, dpi), rows: pointsToDots(end - start, dpi) };
 }

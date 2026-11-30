@@ -1,4 +1,4 @@
-import { dpiOf, mediaDots } from '../media/dots.ts';
+import { alongImageablePoints, dpiOf, mediaDots } from '../media/dots.ts';
 import type { Media } from '../media/Media.ts';
 import type { Design } from './Design.ts';
 import type { LaidOutLine } from './LaidOutLine.ts';
@@ -45,7 +45,8 @@ export class FitModel {
     const ascentEm = Math.max(0, ...metrics.map((m) => m.ascentEm));
     const descentEm = Math.max(0, ...metrics.map((m) => m.descentEm));
 
-    const [x0, y0, x1, y1] = media.ppd.imageableArea;
+    const [x0, , x1] = media.ppd.imageableArea;
+    const [alongStart, alongEnd] = alongImageablePoints(media);
     const band = [x0 * MM_PER_PT, x1 * MM_PER_PT] as const;
     const bandHeight = band[1] - band[0];
     const fillsHeightMm = bandHeight / (texts.length * LINE_BOX_EM);
@@ -80,11 +81,11 @@ export class FitModel {
       sizeMm = sizeFor(length - 2 * endSpace);
     } else {
       length = media.ppd.pageSize[1] * MM_PER_PT;
-      sizeMm = sizeFor((y1 - y0) * MM_PER_PT - 2 * TEXT_FRAME_INSET_MM);
+      sizeMm = sizeFor((alongEnd - alongStart) * MM_PER_PT - 2 * TEXT_FRAME_INSET_MM);
     }
     const frame = isTape
       ? ([endSpace, length - endSpace] as const)
-      : ([y0 * MM_PER_PT + TEXT_FRAME_INSET_MM, y1 * MM_PER_PT - TEXT_FRAME_INSET_MM] as const);
+      : ([alongStart * MM_PER_PT + TEXT_FRAME_INSET_MM, alongEnd * MM_PER_PT - TEXT_FRAME_INSET_MM] as const);
     const frameWidth = frame[1] - frame[0];
 
     const lineHeight = LINE_BOX_EM * sizeMm;
