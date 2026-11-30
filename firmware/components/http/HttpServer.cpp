@@ -19,6 +19,9 @@ constexpr size_t kStackBytes = 12288;
 /// A refused upload (print, or an oversized setting body) leaving more unread than this closes the connection: httpd would otherwise drain the whole
 /// body (up to the claimed Content-Length) on its only task before serving anyone else.
 constexpr size_t kMaxDrainBytes = 16 * 1024;
+/// A refused firmware upload (busy, or full-flash.bin after its first 288 bytes) is read to the end up to one app
+/// slot, a few seconds on the LAN: closing the socket while the browser still sends would lose the reply and its code.
+constexpr size_t kMaxUploadDrainBytes = 0x400000;
 
 std::string header(httpd_req_t* request, const char* name) {
     const size_t length = httpd_req_get_hdr_value_len(request, name);
@@ -124,7 +127,7 @@ esp_err_t HttpServer::handlePrint(httpd_req_t* request) {
     auto* self = static_cast<HttpServer*>(request->user_ctx);
     HttpdBodyReader body(request);
     const ApiResponse response = self->api_.print(query(request), request->content_len, body);
-    return sendAfterBody(request, response, body.bytesRead());
+    return sendAfterBody(request, response, body.bytesRead(), kMaxDrainBytes);
 }
 
 esp_err_t HttpServer::handleCancel(httpd_req_t* request) {
@@ -155,7 +158,7 @@ esp_err_t HttpServer::handleHostname(httpd_req_t* request) {
     auto* self = static_cast<HttpServer*>(request->user_ctx);
     HttpdBodyReader body(request);
     const ApiResponse response = self->api_.putHostname(request->content_len, body);
-    return sendAfterBody(request, response, body.bytesRead());
+    return sendAfterBody(request, response, body.bytesRead(), kMaxDrainBytes);
 }
 
 esp_err_t HttpServer::handleForgetWifi(httpd_req_t* request) {
@@ -167,7 +170,7 @@ esp_err_t HttpServer::handleNtpServer(httpd_req_t* request) {
     auto* self = static_cast<HttpServer*>(request->user_ctx);
     HttpdBodyReader body(request);
     const ApiResponse response = self->api_.putNtpServer(request->content_len, body);
-    return sendAfterBody(request, response, body.bytesRead());
+    return sendAfterBody(request, response, body.bytesRead(), kMaxDrainBytes);
 }
 
 esp_err_t HttpServer::handleDiagnostics(httpd_req_t* request) {
@@ -184,7 +187,7 @@ esp_err_t HttpServer::handleVerbose(httpd_req_t* request) {
     auto* self = static_cast<HttpServer*>(request->user_ctx);
     HttpdBodyReader body(request);
     const ApiResponse response = self->diagnostics_.putVerbose(request->content_len, body);
-    return sendAfterBody(request, response, body.bytesRead());
+    return sendAfterBody(request, response, body.bytesRead(), kMaxDrainBytes);
 }
 
 esp_err_t HttpServer::handleCalibration(httpd_req_t* request) {
@@ -200,14 +203,14 @@ esp_err_t HttpServer::handlePutCalibration(httpd_req_t* request) {
     slug = slug.substr(0, slug.find('?'));
     HttpdBodyReader body(request);
     const ApiResponse response = self->calibration_.put(slug, request->content_len, body);
-    return sendAfterBody(request, response, body.bytesRead());
+    return sendAfterBody(request, response, body.bytesRead(), kMaxDrainBytes);
 }
 
 esp_err_t HttpServer::handleOtaUpload(httpd_req_t* request) {
     auto* self = static_cast<HttpServer*>(request->user_ctx);
     HttpdBodyReader body(request);
     const ApiResponse response = self->ota_.upload(request->content_len, body);
-    return sendAfterBody(request, response, body.bytesRead());
+    return sendAfterBody(request, response, body.bytesRead(), kMaxUploadDrainBytes);
 }
 
 esp_err_t HttpServer::handleOtaCheck(httpd_req_t* request) {
@@ -225,8 +228,8 @@ esp_err_t HttpServer::handleOtaAck(httpd_req_t* request) {
     return send(request, self->ota_.ack());
 }
 
-esp_err_t HttpServer::sendAfterBody(httpd_req_t* request, const ApiResponse& response, size_t bytesRead) {
-    if (request->content_len - bytesRead <= kMaxDrainBytes) {
+esp_err_t HttpServer::sendAfterBody(httpd_req_t* request, const ApiResponse& response, size_t bytesRead, size_t maxDrain) {
+    if (request->content_len - bytesRead <= maxDrain) {
         return send(request, response);
     }
     httpd_resp_set_hdr(request, "Connection", "close");

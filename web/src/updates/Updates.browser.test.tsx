@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { loadBundledFonts } from '../fonts/loadBundledFonts.ts';
-import { harness, renderApp } from '../testing/appHarness.tsx';
+import { fakeFetch, harness, renderApp } from '../testing/appHarness.tsx';
 
 type Screen = Awaited<ReturnType<typeof renderApp>>;
 
@@ -29,9 +29,15 @@ async function openUpdates(screen: Screen) {
   return section;
 }
 
+async function statusOnTheFake(): Promise<{ lastUpdate: unknown; ota: { error: string | null } }> {
+  return (await (await harness.fake.handle(new Request('http://fake/api/status?printer=tape'))).json()) as {
+    lastUpdate: unknown;
+    ota: { error: string | null };
+  };
+}
+
 async function updatedOnTheFake(): Promise<unknown> {
-  const status = (await (await harness.fake.handle(new Request('http://fake/api/status?printer=tape'))).json()) as { lastUpdate: unknown };
-  return status.lastUpdate;
+  return (await statusOnTheFake()).lastUpdate;
 }
 
 describe('Settings: Updates', () => {
@@ -130,7 +136,7 @@ describe('Settings: Updates', () => {
     await expect.element(screen.getByRole('alertdialog', { name: 'Updated to 142' })).toBeVisible();
   });
 
-  it('says why a file is refused and keeps the running firmware', async () => {
+  it('refuses a file that is no firmware before sending it', async () => {
     const screen = await renderApp();
     const section = await openUpdates(screen);
 
@@ -138,6 +144,45 @@ describe('Settings: Updates', () => {
 
     await expect.element(section.getByRole('alert')).toHaveTextContent('This file is not firmware for this device');
     await expect.element(screen.getByRole('alertdialog')).not.toBeInTheDocument();
+    // The device never saw it: it would have refused it with the same code.
+    expect((await statusOnTheFake()).ota.error).toBeNull();
+  });
+
+  it('says a firmware file is too large in its own words', async () => {
+    const tooLarge = fakeFetch((request) =>
+      new URL(request.url).pathname === '/api/ota/upload'
+        ? new Response(JSON.stringify({ error: 'too-large' }), { status: 413 })
+        : undefined,
+    );
+    const screen = await renderApp({ fetch: tooLarge });
+    const section = await openUpdates(screen);
+
+    await section.getByLabelText('Upload firmware file').upload(firmwareFile('150-gdef5678'));
+
+    await expect.element(section.getByRole('alert')).toHaveTextContent('This file is too large to be firmware');
+  });
+
+  it('reloads the page once the device runs the new firmware, since the page came with the old one', async () => {
+    const screen = await renderApp();
+    const section = await openUpdates(screen);
+
+    await section.getByLabelText('Upload firmware file').upload(firmwareFile('150-gdef5678'));
+
+    await expect.poll(() => harness.reloads).toBe(1);
+  });
+
+  it('shows the same outcome again for a second update', async () => {
+    const screen = await renderApp();
+    const section = await openUpdates(screen);
+    await section.getByLabelText('Upload firmware file').upload(firmwareFile('150-gdef5678'));
+    const notice = screen.getByRole('alertdialog', { name: 'Updated to 150' });
+    await notice.getByRole('button', { name: 'OK' }).click();
+    await expect.element(notice).not.toBeInTheDocument();
+
+    await section.getByLabelText('Upload firmware file').upload(firmwareFile('150-gdef5678'));
+    await section.getByRole('button', { name: 'Install', exact: true }).click();
+
+    await expect.element(screen.getByRole('alertdialog', { name: 'Updated to 150' })).toBeVisible();
   });
 
   it('reports an update that was rolled back', async () => {
@@ -148,6 +193,8 @@ describe('Settings: Updates', () => {
     await section.getByLabelText('Upload firmware file').upload(firmwareFile('150-gdef5678'));
 
     await expect.element(screen.getByRole('alertdialog', { name: 'Update to 150 failed and was rolled back to 142' })).toBeVisible();
+    // Still the firmware this page came with.
+    expect(harness.reloads).toBe(0);
   });
 
   it('locks Install and Upload while busy', async () => {

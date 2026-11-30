@@ -12,7 +12,10 @@ constexpr int kMaxDepth = 16;
 /// Walks one JSON text, keeping only what the caller asks for.
 class Scanner {
 public:
-    explicit Scanner(std::string_view text) : text_(text) {}
+    explicit Scanner(
+        std::string_view text
+    )
+        : text_(text) {}
 
     /// The top-level object's `key` string; nothing if the text is not one well-formed object.
     std::optional<std::string> topLevelString(std::string_view key) {

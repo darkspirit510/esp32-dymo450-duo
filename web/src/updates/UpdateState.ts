@@ -22,6 +22,8 @@ export class UpdateState {
   private readonly acknowledged = signal<string | null>(null);
   /** An update was started or seen running, so failed polls mean the restart. */
   private watching = false;
+  /** The device's Version when the update was started or first seen, to tell a new firmware from a rollback. */
+  private versionBefore: string | null = null;
   private restartTimer: ReturnType<typeof setTimeout> | undefined;
 
   /** What the overlay shows, or `null` with no update under way. */
@@ -33,6 +35,11 @@ export class UpdateState {
     private readonly api: DeviceApi,
     private readonly poll: ReadonlySignal<PollResult>,
     private readonly restartWaitMs = RESTART_WAIT_MS,
+    /**
+     * The device came back running another Version: this page is still the old firmware's web app, so it reloads
+     * the new one (the outcome is still reported there, until acknowledged).
+     */
+    private readonly onNewFirmware: () => void = () => window.location.reload(),
   ) {
     this.phase = computed<UpdatePhase | null>(() => {
       const upload = this.upload.value;
@@ -73,30 +80,32 @@ export class UpdateState {
 
   /** Sends a firmware file; resolves to the API code it was refused with, or `null` once the device took it. */
   async uploadFirmware(bytes: Uint8Array<ArrayBuffer>): Promise<string | null> {
+    this.startWatching();
     this.upload.value = { sent: 0, total: bytes.length };
     try {
       await this.api.uploadFirmware(bytes, (sent, total) => {
         this.upload.value = { sent, total };
       });
     } catch (error) {
+      this.watching = false;
       return codeOf(error);
     } finally {
       this.upload.value = null;
     }
     // The device restarts once the reply is out.
-    this.watching = true;
     this.beginRestart();
     return null;
   }
 
   /** The device pulls the latest release; resolves to the API code it was refused with, or `null`. */
   async install(): Promise<string | null> {
+    this.startWatching();
     try {
       await this.api.installUpdate();
     } catch (error) {
+      this.watching = false;
       return codeOf(error);
     }
-    this.watching = true;
     return null;
   }
 
@@ -124,13 +133,32 @@ export class UpdateState {
     }
   }
 
+  /** Notes the running Version before an update, and lets its outcome show even if an equal one was acknowledged. */
+  private startWatching(): void {
+    const poll = this.poll.peek();
+    this.versionBefore = poll.kind === 'ok' ? poll.status.version : null;
+    this.acknowledged.value = null;
+    this.watching = true;
+  }
+
   private follow(poll: PollResult): void {
     if (poll.kind === 'ok') {
+      if (poll.status.lastUpdate === null) {
+        this.acknowledged.value = null;
+      }
       if (poll.status.ota.state !== 'idle') {
+        if (!this.watching) {
+          // Started from another page.
+          this.versionBefore = poll.status.version;
+        }
         this.watching = true;
       } else if (this.restarting.peek() || this.watching) {
         // Back after the restart, or the update failed before it.
+        const renewed = this.versionBefore !== null && poll.status.version !== this.versionBefore;
         this.endRestart();
+        if (renewed) {
+          this.onNewFirmware();
+        }
       }
       return;
     }
@@ -148,6 +176,7 @@ export class UpdateState {
   private endRestart(): void {
     clearTimeout(this.restartTimer);
     this.watching = false;
+    this.versionBefore = null;
     this.restarting.value = false;
   }
 }

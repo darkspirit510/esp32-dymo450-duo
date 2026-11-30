@@ -21,6 +21,8 @@ namespace ota {
 class UpdateCheck {
 public:
     static constexpr int64_t kIntervalMs = 24LL * 60 * 60 * 1000;
+    /// After a failed daily check: a DNS hiccup or GitHub's rate limit shouldn't hide an update for a day.
+    static constexpr int64_t kRetryMs = 60LL * 60 * 1000;
 
     UpdateCheck(
         ReleaseSource& source,
@@ -49,6 +51,8 @@ private:
     mutable std::mutex cacheMutex_;
     std::optional<int64_t> lastAttemptMs_;
     std::optional<int64_t> lastAnswerMs_;
+    /// The last attempt got no usable answer, so the next comes after kRetryMs.
+    bool lastAttemptFailed_ = false;
     std::optional<std::string> latestTag_;
     bool available_ = false;
 };

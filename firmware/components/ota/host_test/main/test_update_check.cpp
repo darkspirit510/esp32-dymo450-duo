@@ -119,14 +119,32 @@ void test_a_release_tag_that_is_not_v_and_a_count_is_no_update() {
     TEST_ASSERT_FALSE(info->latest.has_value());
 }
 
-void test_the_daily_check_runs_once_after_boot_then_every_24_hours_failures_included() {
+void test_the_daily_check_runs_once_after_boot_then_every_24_hours() {
+    ScriptedReleaseSource github;
+    github.release("v150");
+    ManualClock clock;
+    // Each request takes a moment, as a TLS request does.
+    github.during = [&clock] { clock.advance(800); };
+    UpdateCheck check(github, clock, "142-gabc1234");
+
+    check.tick();
+    clock.advance(kDayMs - 801);
+    check.tick();
+    TEST_ASSERT_EQUAL_INT(1, github.requests);
+
+    clock.advance(1);
+    check.tick();
+    TEST_ASSERT_EQUAL_INT(2, github.requests);
+}
+
+void test_a_failed_daily_check_is_tried_again_after_an_hour() {
     ScriptedReleaseSource github;
     github.unreachable();
     ManualClock clock;
     UpdateCheck check(github, clock, "142-gabc1234");
 
     check.tick();
-    clock.advance(kDayMs - 1);
+    clock.advance(UpdateCheck::kRetryMs - 1);
     check.tick();
     TEST_ASSERT_EQUAL_INT(1, github.requests);
     TEST_ASSERT_FALSE(check.info().checkedAgoS.has_value());
@@ -161,6 +179,7 @@ void runUpdateCheckTests() {
     RUN_TEST(test_no_published_release_is_no_error_and_no_update);
     RUN_TEST(test_check_now_reports_an_unreachable_github_and_keeps_the_last_result);
     RUN_TEST(test_a_release_tag_that_is_not_v_and_a_count_is_no_update);
-    RUN_TEST(test_the_daily_check_runs_once_after_boot_then_every_24_hours_failures_included);
+    RUN_TEST(test_the_daily_check_runs_once_after_boot_then_every_24_hours);
+    RUN_TEST(test_a_failed_daily_check_is_tried_again_after_an_hour);
     RUN_TEST(test_check_now_restarts_the_24_hours);
 }

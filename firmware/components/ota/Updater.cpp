@@ -73,12 +73,7 @@ std::expected<void, OtaError> Updater::write(ImageStream& stream) {
 
 std::expected<void, OtaError> Updater::fail(ImageStream& stream, OtaError error) {
     stream.abort();
-    {
-        const std::lock_guard<std::mutex> lock(mutex_);
-        progress_ = OtaProgress{};
-        progress_.error = error;
-    }
-    gate_.release();
+    abandon(error);
     return std::unexpected(error);
 }
 

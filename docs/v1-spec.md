@@ -800,7 +800,7 @@ Plain bash, `set -euo pipefail`, nothing extra to install on macOS or Linux (Win
 - **Native IDF** for build, flash and monitor; **containers only for tests** (`browser` and `e2e` in the pinned Playwright container, `firmware` in `espressif/idf:v6.1.1`; `web` runs natively).
 - **Port:** `--port` wins; otherwise the script picks the port if exactly one `/dev/cu.usbserial*`, `/dev/cu.wchusbserial*` or `/dev/ttyUSB*` exists, else fails and lists the candidates.
 - `flash` and `deploy` always run `scripts/build` first; `--no-build` skips it.
-- `deploy` uploads with `curl` to `POST /api/ota/upload` (host default `dymo.local`), refuses while `busy`, waits for the reboot, and polls status until the reported version equals the built one. Anything else fails the script. Only a new boot counts (its `uptimeMs` is below the one before the upload), and only once `lastUpdate.result` is `ok`, which the device reports after the self-test passed [Default].
+- `deploy` uploads with `curl` to `POST /api/ota/upload` (host default `dymo.local`), refuses while `busy`, waits for the reboot, and polls status until the reported version equals the built one. Anything else fails the script. Only a new boot counts (its `bootId` from `GET /api/diagnostics` differs from the one before the upload), and only once `lastUpdate.result` is `ok`, which the device reports after the self-test passed [Default].
 - **Version:** `<count>` = `git rev-list --count HEAD`, e.g. `142-gabc1234-dirty`. The same string goes into `PROJECT_VER` and the web build constant.
 - **Prerequisites:** each script checks only what it needs and fails with a one-line fix hint (Node per `.nvmrc`, `IDF_PATH` and `idf.py --version` = v6.1.1, Docker, `curl`, a serial port). The README lists them and the verb table.
 
@@ -898,8 +898,11 @@ No ticket settled these, but each follows from a decision that was made. They ar
 | Each tape copy is cut | DYMO's default "Etikett nach Druck abtrennen"; no cut-mark setting in v1 |
 | `ota.error` in the status poll | Install runs on its own task after `202`, so its failure needs a place the polling UI can read |
 | Install with no known release is `bad-request`; an upload that breaks off is `bad-request`; an upload above the slot is `too-large` | No listed code fits; the codes say what was wrong with the request |
-| `lastUpdate` is held back until the self-test passed, and compares the boot slot rather than the Version | A new app may still roll back within 60 s; a same-Version upload must still read `rolled-back` when it was |
+| `lastUpdate` is held back until the self-test passed, and compares the boot slot rather than the Version; `rolled-back` only when the bootloader dropped the target slot, else the record is stale (a USB flash) and dropped | A new app may still roll back within 60 s; a same-Version upload must still read `rolled-back` when it was |
 | `scripts/deploy` waits for `lastUpdate.result` `ok` on a new boot | A Version match on the unconfirmed image could still roll back |
+| Upload and Install answer `busy` while the running app awaits its self-test | esp_ota refuses to begin an update then |
+| A failed daily check is tried again after 1 h | A DNS hiccup or GitHub's rate limit shouldn't hide an update for a day |
+| After restarting into another Version, an open page reloads | The page is the old firmware's embedded web app |
 | `scripts/release-assets` | CI has no build logic of its own, so the tag check and the asset list live in a script |
 | Hostname and NTP server survive Forget Wi-Fi | Like calibration and Last printed Media (#16, #32); Forget Wi-Fi only clears credentials |
 | Credentials in their own NVS namespace (`wifi`), the Wi-Fi driver on RAM storage | Forget Wi-Fi and the Wi-Fi reset clear exactly the credentials, and a failed Setup join stores nothing |

@@ -177,6 +177,20 @@ void test_an_install_whose_task_cannot_start_drops_busy_again() {
     TEST_ASSERT_EQUAL_INT(202, print(rig).status);
 }
 
+void test_no_update_starts_while_the_new_app_awaits_its_self_test() {
+    ApiRig rig(std::nullopt, true);
+    rig.github.release("v150");
+    (void)rig.otaApi.check();
+
+    TEST_ASSERT_EQUAL_STRING(R"({"error":"busy"})", upload(rig, release150()).body.c_str());
+    TEST_ASSERT_EQUAL_STRING(R"({"error":"busy"})", rig.otaApi.install().body.c_str());
+    TEST_ASSERT_FALSE(rig.flash.begun);
+    TEST_ASSERT_TRUE(rig.installer.tags.empty());
+
+    rig.lastUpdate.confirm();
+    TEST_ASSERT_EQUAL_INT(202, rig.otaApi.install().status);
+}
+
 void test_check_now_answers_the_update_and_the_status_carries_it() {
     ApiRig rig;
     rig.github.release("v150");
@@ -232,6 +246,7 @@ void runOtaApiTests() {
     RUN_TEST(test_install_pulls_the_latest_release_and_meanwhile_everything_locked_is_busy);
     RUN_TEST(test_install_with_no_known_release_is_bad_request);
     RUN_TEST(test_an_install_whose_task_cannot_start_drops_busy_again);
+    RUN_TEST(test_no_update_starts_while_the_new_app_awaits_its_self_test);
     RUN_TEST(test_check_now_answers_the_update_and_the_status_carries_it);
     RUN_TEST(test_check_now_with_no_published_release_is_no_error);
     RUN_TEST(test_check_now_without_internet_is_ota_no_internet);

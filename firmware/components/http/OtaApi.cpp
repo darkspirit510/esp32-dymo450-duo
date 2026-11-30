@@ -28,7 +28,8 @@ OtaApi::OtaApi(
     : updater_(updater), check_(check), lastUpdate_(lastUpdate), flash_(flash), installer_(installer) {}
 
 ApiResponse OtaApi::upload(size_t contentLength, BodyReader& body) {
-    if (!updater_.reserve()) {
+    // esp_ota refuses to begin while the running app awaits its self-test (up to 60 s after an update).
+    if (lastUpdate_.pendingVerify() || !updater_.reserve()) {
         return DesignerApi::error(ApiError::Busy);
     }
     ESP_LOGI(kTag, "firmware upload of %u bytes", static_cast<unsigned>(contentLength));
@@ -54,7 +55,7 @@ ApiResponse OtaApi::install() {
     if (!tag) {
         return DesignerApi::error(ApiError::BadRequest);
     }
-    if (!updater_.reserve()) {
+    if (lastUpdate_.pendingVerify() || !updater_.reserve()) {
         return DesignerApi::error(ApiError::Busy);
     }
     ESP_LOGI(kTag, "installing release %s", tag->c_str());

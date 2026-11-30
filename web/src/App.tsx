@@ -17,6 +17,10 @@ import { RESTART_WAIT_MS, UpdateState } from './updates/UpdateState.ts';
 import { Workbench } from './workbench/Workbench.tsx';
 import { WorkbenchState } from './workbench/WorkbenchState.ts';
 
+function reloadPage(): void {
+  window.location.reload();
+}
+
 /** About every 1 s, as the API expects. */
 const POLL_MS = 1000;
 /** ✓ Printed shows for about 1.5 s. */
@@ -36,6 +40,8 @@ interface AppProps {
   uploadFirmware?: FirmwareUploader;
   /** How long "Restarting…" shows while the device is gone after an update. */
   restartWaitMs?: number | undefined;
+  /** The device restarted into another Version: reloads the page, which came with the old firmware. */
+  onNewFirmware?: () => void;
 }
 
 /** The designer: the Workbench, or the phone layout on small screens. The bundled fonts must be loaded before it renders, so text is measured in them. */
@@ -48,6 +54,7 @@ export function App({
   printedMs = PRINTED_MS,
   uploadFirmware = xhrUpload,
   restartWaitMs = RESTART_WAIT_MS,
+  onNewFirmware = reloadPage,
 }: AppProps) {
   const [language, setLanguage] = useState<LanguageCode>(() => settings.language() ?? pickLanguage(languages));
   const [showRulers, setShowRulers] = useState(() => settings.showRulers());
@@ -59,7 +66,7 @@ export function App({
   );
   const translator = useMemo(() => new Translator(language, messagesOf(language)), [language]);
 
-  const updates = useMemo(() => new UpdateState(api, state.poll, restartWaitMs), [api, state, restartWaitMs]);
+  const updates = useMemo(() => new UpdateState(api, state.poll, restartWaitMs, onNewFirmware), [api, state, restartWaitMs, onNewFirmware]);
   useEffect(() => state.startPolling(pollMs), [state, pollMs]);
   useEffect(() => updates.start(), [updates]);
   useEffect(() => () => state.dispose(), [state]);

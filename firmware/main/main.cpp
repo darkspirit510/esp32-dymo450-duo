@@ -255,7 +255,9 @@ extern "C" void app_main(void) {
     const esp_partition_t* running = esp_ota_get_running_partition();
     const bool pending = pendingVerify(running);
     static NvsUpdateRecordStore updateRecords;
-    static ota::LastUpdate lastUpdateOutcome(updateRecords, running->label, pending);
+    const esp_partition_t* invalid = esp_ota_get_last_invalid_partition();
+    static ota::LastUpdate lastUpdateOutcome(
+        updateRecords, running->label, pending, invalid == nullptr ? std::nullopt : std::optional<std::string>(invalid->label));
     lastUpdate = &lastUpdateOutcome;
     static EspFlashTarget flash;
     static EspRestart restart;

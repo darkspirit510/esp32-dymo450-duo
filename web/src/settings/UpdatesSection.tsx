@@ -24,6 +24,10 @@ type Pending = { readonly bytes: Uint8Array<ArrayBuffer>; readonly version: stri
 
 /** An API code as its message key, or the generic one for a code the UI doesn't know. */
 function codeKey(code: string): MessageKey {
+  // The shared code speaks of labels; for a firmware file it means the file.
+  if (code === 'too-large') {
+    return 'updates.tooLarge';
+  }
   return code in en ? (code as MessageKey) : 'unknown-error';
 }
 
@@ -71,7 +75,12 @@ export function UpdatesSection({ updates, busy, poll, version }: UpdatesSectionP
     }
     const bytes = new Uint8Array(await file.arrayBuffer());
     const fileVersion = firmwareVersion(bytes);
-    if (fileVersion !== null && needsConfirmation(fileVersion, running)) {
+    if (fileVersion === null) {
+      // The device would refuse it after its first bytes; sending megabytes for that only to lose the reply.
+      settle('ota-wrong-image');
+      return;
+    }
+    if (needsConfirmation(fileVersion, running)) {
       setPending({ bytes, version: fileVersion });
       return;
     }

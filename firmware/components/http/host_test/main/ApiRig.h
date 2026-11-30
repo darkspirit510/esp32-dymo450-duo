@@ -43,7 +43,8 @@
 
 /// The designer, calibration, diagnostics and OTA APIs over the real printer core on a plugged-in fake 450 Duo, driven
 /// by a manual clock. The Device log is not installed as the ESP_LOG output unless a test does so. The running app is
-/// in `ota_0`; `lastBoot` is the UpdateRecord an earlier boot left in NVS.
+/// in `ota_0`, and the bootloader last dropped `ota_1`; `lastBoot` is the UpdateRecord an earlier boot left in NVS, and
+/// `pendingVerify` boots a new app whose self-test hasn't passed yet.
 class ApiRig {
 public:
     static constexpr uint8_t kTapeOut = 0x05;
@@ -51,14 +52,15 @@ public:
     static constexpr size_t kLogBytes = 8192;
 
     explicit ApiRig(
-        std::optional<ota::UpdateRecord> lastBoot = std::nullopt
+        std::optional<ota::UpdateRecord> lastBoot = std::nullopt,
+        bool pendingVerify = false
     )
         : fake(FakePrinter::duo450Descriptor()),
           core(fake, clock, "b7f2"),
           gate(core),
           updater(gate, records, restart, ota::ImageRules{"dymo450duo", ImageBytes::kEsp32s3}),
           updateCheck(github, clock, "142-gabc1234"),
-          lastUpdate((records.stored = lastBoot, records), "ota_0", false),
+          lastUpdate(seeded(records, lastBoot), "ota_0", pendingVerify, std::string("ota_1")),
           otaApi(updater, updateCheck, lastUpdate, flash, installer),
           recorder(store),
           hostname(hostnameStore),
@@ -78,6 +80,12 @@ public:
         ntp.setListener(&sntp);
         fake.plugIn();
         fake.deliver();
+    }
+
+    /// The record store as an earlier boot left it.
+    static MemoryUpdateRecordStore& seeded(MemoryUpdateRecordStore& store, std::optional<ota::UpdateRecord> record) {
+        store.stored = std::move(record);
+        return store;
     }
 
     /// Moves time on in 100 ms steps; each step is one pass of the printer task.

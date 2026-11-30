@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <optional>
 #include <string>
 
@@ -10,6 +11,9 @@ class ScriptedReleaseSource : public ota::ReleaseSource {
 public:
     std::optional<ota::ReleaseReply> latest() override {
         requests++;
+        if (during) {
+            during();
+        }
         return reply;
     }
 
@@ -26,5 +30,7 @@ public:
     }
 
     std::optional<ota::ReleaseReply> reply;
+    /// Runs while the request is in flight, e.g. to let the clock move on as a real request takes time.
+    std::function<void()> during;
     int requests = 0;
 };

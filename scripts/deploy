@@ -50,6 +50,11 @@ device_status() {
   curl --silent --fail --max-time 5 "${base}/api/status?printer=tape" 2>/dev/null || true
 }
 
+# This boot's code, new with every boot; nothing while the device does not answer.
+boot_id() {
+  json_field "$(curl --silent --fail --max-time 5 "${base}/api/diagnostics" 2>/dev/null || true)" bootId
+}
+
 before="$(device_status)"
 if [[ -z "${before}" ]]; then
   die "${host} does not answer; check the hostname (--host) and that the device is on"
@@ -57,7 +62,10 @@ fi
 if [[ "$(json_field "${before}" busy)" == true ]]; then
   die "${host} is busy (a job waits or runs, or an update); try again once it is idle"
 fi
-uptime_before="$(json_field "${before}" uptimeMs)"
+boot_before="$(boot_id)"
+if [[ -z "${boot_before}" ]]; then
+  die "${host} sent no boot ID; is it this project's firmware?"
+fi
 
 echo "Uploading ${built} to ${host}"
 reply="$(curl --silent --show-error --max-time 600 -H 'Content-Type: application/octet-stream' \
@@ -77,9 +85,9 @@ while ((SECONDS <= deadline)); do
   if [[ -z "${now}" ]]; then
     continue
   fi
-  uptime="$(json_field "${now}" uptimeMs)"
   # Only a new boot counts: the old one still answers for a moment after the upload.
-  if [[ -z "${uptime}" || "${uptime}" -ge "${uptime_before}" ]]; then
+  boot="$(boot_id)"
+  if [[ -z "${boot}" || "${boot}" == "${boot_before}" ]]; then
     continue
   fi
   seen="$(json_field "${now}" version)"

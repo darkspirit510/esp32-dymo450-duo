@@ -13,6 +13,8 @@ export const harness = {
   settings: new BrowserSettings(() => window.localStorage),
   /** The fake's clock while it is manual, else `null` (the fake follows real time). */
   clock: null as number | null,
+  /** How often the App asked to reload the page after an update. */
+  reloads: 0,
 
   /**
    * A fresh fake and empty localStorage. With `manualClock`, the fake's time stands still until
@@ -21,6 +23,7 @@ export const harness = {
    */
   reset(options: { manualClock?: boolean; version?: string; restartMs?: number; installMs?: number } = {}): void {
     this.clock = options.manualClock === true ? 1_000_000 : null;
+    this.reloads = 0;
     const update = {
       restartMs: options.restartMs ?? 400,
       installMs: options.installMs ?? 400,
@@ -67,6 +70,9 @@ export function renderApp(
       fetch={fetch}
       uploadFirmware={fetchUploader(fetch)}
       restartWaitMs={options.restartWaitMs}
+      onNewFirmware={() => {
+        harness.reloads += 1;
+      }}
       settings={harness.settings}
       languages={options.languages ?? ['en-GB']}
       pollMs={options.pollMs ?? 30}

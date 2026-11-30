@@ -44,6 +44,7 @@ export const en = {
   'updates.confirmSame': 'Version {file} is already running. Install it again?',
   'updates.confirmInstall': 'Install',
   'updates.failed': 'The last update failed: {reason}',
+  'updates.tooLarge': 'This file is too large to be firmware',
   'updates.overlayTitle': "Updating, don't power off",
   'updates.uploading': 'Uploading… {percent} %',
   'updates.downloading': 'Downloading… {percent} %',

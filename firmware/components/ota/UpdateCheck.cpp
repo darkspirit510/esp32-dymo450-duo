@@ -28,7 +28,8 @@ void UpdateCheck::tick() {
     const std::lock_guard<std::mutex> request(requestMutex_);
     {
         const std::lock_guard<std::mutex> cache(cacheMutex_);
-        if (lastAttemptMs_ && clock_.nowMs() - *lastAttemptMs_ < kIntervalMs) {
+        const int64_t wait = lastAttemptFailed_ ? kRetryMs : kIntervalMs;
+        if (lastAttemptMs_ && clock_.nowMs() - *lastAttemptMs_ < wait) {
             return;
         }
     }
@@ -58,6 +59,7 @@ std::expected<UpdateInfo, OtaError> UpdateCheck::check() {
     {
         const std::lock_guard<std::mutex> cache(cacheMutex_);
         lastAttemptMs_ = clock_.nowMs();
+        lastAttemptFailed_ = true;
     }
     const auto reply = source_.latest();
     if (!reply || (reply->status != kOk && reply->status != kNotFound)) {
@@ -81,6 +83,7 @@ std::expected<UpdateInfo, OtaError> UpdateCheck::check() {
         latestTag_ = tag;
         available_ = tag && running && *VersionCount::ofTag(*tag) > *running;
         lastAnswerMs_ = clock_.nowMs();
+        lastAttemptFailed_ = false;
     }
     return info();
 }

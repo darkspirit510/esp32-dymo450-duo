@@ -16,7 +16,8 @@ namespace http {
 
 /// `POST /api/ota/upload`, `/check`, `/install` and `/ack`, free of esp_http_server. Upload and install share the
 /// Updater, so both check the app descriptor before any flash write and end in the same verify, reboot and
-/// self-test path. Both are refused while busy and set busy themselves.
+/// self-test path. Both are refused while busy, or while the running app awaits its own self-test, and set busy
+/// themselves.
 class OtaApi : public UpdateStatusSource {
 public:
     OtaApi(

@@ -238,13 +238,15 @@ function builtRepo(commits: number, version: (repo: string) => string): string {
 describe('scripts/deploy', () => {
   /**
    * A curl that plays the device: status replies `before` until the upload, then `after`; the upload answers
-   * `upload` (body, then the HTTP status on the last line). Every call is logged.
+   * `upload` (body, then the HTTP status on the last line). Diagnostics name boot `b0`, and `b1` after the upload
+   * unless the device `restarts: false`. Every call is logged.
    */
-  function fakeDevice(replies: { before: string; after: string; upload?: string }) {
+  function fakeDevice(replies: { before: string; after: string; upload?: string; restarts?: boolean }) {
     const bin = mkdtempSync(join(tmpdir(), 'dymo-curl-'));
     writeFileSync(join(bin, 'before.json'), replies.before);
     writeFileSync(join(bin, 'after.json'), replies.after);
     writeFileSync(join(bin, 'upload.txt'), replies.upload ?? '{}\n202');
+    const nextBoot = replies.restarts === false ? 'b0' : 'b1';
     const curl = [
       '#!/bin/bash',
       `dir="${bin}"`,
@@ -253,6 +255,7 @@ describe('scripts/deploy', () => {
       'case "${url}" in',
       '  */api/ota/upload) touch "${dir}/uploaded"; cat "${dir}/upload.txt" ;;',
       '  */api/status*) if [[ -f "${dir}/uploaded" ]]; then cat "${dir}/after.json"; else cat "${dir}/before.json"; fi ;;',
+      `  */api/diagnostics) if [[ -f "\${dir}/uploaded" ]]; then echo '{"bootId":"${nextBoot}","jobs":[]}'; else echo '{"bootId":"b0","jobs":[]}'; fi ;;`,
       '  *) exit 7 ;;',
       'esac',
       '',
@@ -325,9 +328,17 @@ describe('scripts/deploy', () => {
   it('does not take the old boot for the new one when the Version is the same', () => {
     const repo = builtRepo(1, () => '1-gabc1234');
     // The device never restarts: same Version, uptime still running on.
-    const device = fakeDevice({ before: status('1-gabc1234', 600000), after: status('1-gabc1234', 601000, 'ok') });
+    const device = fakeDevice({ before: status('1-gabc1234', 600000), after: status('1-gabc1234', 601000, 'ok'), restarts: false });
 
     expect(run(join(repo, 'scripts/deploy'), ['--no-build'], { env: device.env }).status).not.toBe(0);
+  });
+
+  it('tells the new boot by its boot ID, even right after a previous deploy', () => {
+    const repo = builtRepo(4, () => '4-gabc1234');
+    // The device had been up 8 s when this deploy began; the new boot confirms at 12 s of its own uptime.
+    const device = fakeDevice({ before: status('3-g0000000', 8000), after: status('4-gabc1234', 12000, 'ok') });
+
+    expect(run(join(repo, 'scripts/deploy'), ['--no-build'], { env: device.env }).status).toBe(0);
   });
 
   it('waits out the self-test: the new image does not count as running before it passed', () => {

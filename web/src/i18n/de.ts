@@ -40,6 +40,7 @@ export const de: Messages = {
   'updates.confirmSame': 'Version {file} ist bereits installiert. Erneut installieren?',
   'updates.confirmInstall': 'Installieren',
   'updates.failed': 'Das letzte Update ist fehlgeschlagen: {reason}',
+  'updates.tooLarge': 'Diese Datei ist zu groß für eine Firmware',
   'updates.overlayTitle': 'Update läuft, nicht ausschalten',
   'updates.uploading': 'Hochladen… {percent} %',
   'updates.downloading': 'Herunterladen… {percent} %',

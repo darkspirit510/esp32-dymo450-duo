@@ -52,8 +52,9 @@ private:
     static esp_err_t handleOtaAck(httpd_req_t* request);
     static esp_err_t send(httpd_req_t* request, const ApiResponse& response);
     static esp_err_t sendDownload(httpd_req_t* request, const ApiDownload& download);
-    /// Sends the reply to a request with a body; closes the connection if much of the body was left unread.
-    static esp_err_t sendAfterBody(httpd_req_t* request, const ApiResponse& response, size_t bytesRead);
+    /// Sends the reply to a request with a body; closes the connection if more than `maxDrain` bytes of it were left
+    /// unread, rather than read them all on httpd's only task.
+    static esp_err_t sendAfterBody(httpd_req_t* request, const ApiResponse& response, size_t bytesRead, size_t maxDrain);
 
     const assets::AssetResponder& assets_;
     DesignerApi& api_;
