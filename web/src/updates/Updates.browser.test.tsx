@@ -81,6 +81,8 @@ describe('Settings: Updates', () => {
   });
 
   it('installs the latest release behind the overlay, through the restart, then says it updated', async () => {
+    // The fake's time stands still, so each step of the update shows until the test moves it on.
+    harness.reset({ manualClock: true, version: '142-gabc1234', installMs: 2000, restartMs: 3000 });
     harness.fake.setRelease('150');
     const screen = await renderApp();
     const section = await openUpdates(screen);
@@ -88,8 +90,12 @@ describe('Settings: Updates', () => {
     await section.getByRole('button', { name: 'Install 150' }).click();
 
     const overlay = screen.getByRole('alertdialog', { name: "Updating, don't power off" });
-    await expect.element(overlay.getByText(/^Downloading… \d+ %$/)).toBeVisible();
+    await expect.element(overlay.getByText('Downloading… 0 %')).toBeVisible();
+    harness.advance(1000);
+    await expect.element(overlay.getByText('Downloading… 50 %')).toBeVisible();
+    harness.advance(1000);
     await expect.element(overlay.getByText('Restarting…')).toBeVisible();
+    harness.advance(3000);
     const notice = screen.getByRole('alertdialog', { name: 'Updated to 150' });
     await expect.element(notice).toBeVisible();
     await expect.element(overlay).not.toBeInTheDocument();
