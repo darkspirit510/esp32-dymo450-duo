@@ -75,7 +75,7 @@ export class FakeEsp32 {
   constructor(options: Options = {}) {
     this.now = options.now ?? Date.now;
     this.copyMs = options.copyMs ?? 400;
-    this.settleMs = options.settleMs ?? 3000;
+    this.settleMs = options.settleMs ?? 2000;
     this.version = options.version ?? '0-gfake000';
     this.bootAt = this.now();
     this.bootId = options.bootId ?? 'f4ke';

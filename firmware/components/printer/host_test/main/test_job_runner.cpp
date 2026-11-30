@@ -275,6 +275,11 @@ void test_a_label_job_is_done_only_after_the_settle_window() {
     assertBytes(copies(request, 2), rig.fake.jobBytes(kLabelOut));
 }
 
+void test_the_label_settle_window_is_the_measured_2_s() {
+    // The real 450 Duo reported paper-out 740 ms after a label job started; plus at least 1 s headroom.
+    TEST_ASSERT_EQUAL_INT64(2000, JobRunner::kLabelSettleMs);
+}
+
 void test_a_label_job_never_waits_even_with_no_paper() {
     PrinterRig rig;
     rig.fake.removePaper();
@@ -468,6 +473,7 @@ void runJobRunnerTests() {
     RUN_TEST(test_cancel_with_no_job_does_nothing);
     RUN_TEST(test_cancel_after_a_finished_job_does_nothing);
     RUN_TEST(test_a_label_job_is_done_only_after_the_settle_window);
+    RUN_TEST(test_the_label_settle_window_is_the_measured_2_s);
     RUN_TEST(test_a_label_job_never_waits_even_with_no_paper);
     RUN_TEST(test_a_label_job_with_no_paper_fails_with_paper_out);
     RUN_TEST(test_paper_running_out_mid_job_counts_the_failed_copy_as_not_sent);

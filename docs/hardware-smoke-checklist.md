@@ -37,7 +37,7 @@ Copy this block into the release PR and tick it:
 
 1. Select **Address (28 × 89 mm)**, type two lines of dummy text, Centre / Middle.
 2. Print one copy.
-3. Expect: one label feeds to the tear bar, the text is upright and not mirrored, nothing is clipped; success shows only after the settle window (about 3 s).
+3. Expect: one label feeds to the tear bar, the text is upright and not mirrored, nothing is clipped; success shows only after the settle window (about 2 s).
 
 ### Copies
 

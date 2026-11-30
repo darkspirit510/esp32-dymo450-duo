@@ -293,7 +293,7 @@ Accepted gap: if the cassette is pulled while the job is being sent, the printer
 
 ### Label: paper-out
 
-A label job never waits. Paper-out only shows after the job, as `failed` / `paper-out`, once the **settle window** has passed (3 s [Placeholder]).
+A label job never waits. Paper-out only shows after the job, as `failed` / `paper-out`, once the **settle window** has passed (2 s: paper-out showed 0.74 s after the job started on the real 450 Duo, plus headroom).
 
 ### Progress
 
@@ -861,7 +861,7 @@ Values the spec uses now; the first hardware build slice measures them alongside
 | Placeholder | Value now | How it's confirmed | Status |
 |---|---|---|---|
 | Label bit order and mirror direction | a constant per printer in the encoder (`AsSent` for both) | an asymmetric `F` marker now; the "F↑ +" Test pattern once calibration ships | **open:** needs a print on the real 450 Duo |
-| Label settle window | **3 s** | record label `ESC A` during a print and how long paper-out takes to appear | **open:** needs a paper-out on the real 450 Duo |
+| Label settle window | **2 s** | record label `ESC A` during a print and how long paper-out takes to appear | **confirmed:** paper-out 740 ms after the job started (no cards loaded), plus at least 1 s headroom |
 | Tape end padding | **6.6 mm** each end | measure a printed "Test Test Test" on 12 mm tape (DYMO shows 6.87 cm); compare with the printer's leader (NormalLeader 75 / MinLeader 61 lines) | **open:** needs a printed 12 mm tape |
 | Partition offsets | as in the table | `idf.py partition-table` | **confirmed:** `gen_esp32part.py --flash-size 16MB` verifies the table; `storage` ends at exactly 16 MB |
 
