@@ -166,6 +166,7 @@ export const en = {
   'waiting.title': 'Insert tape',
   'waiting.text': 'Please insert tape. Once inserted, print will start. Otherwise, press Cancel.',
   'print.cancel': 'Cancel',
+  'print.cancelling': 'Cancelling…',
 
   'footer.summary': { one: '{count} label will be printed.', other: '{count} labels will be printed.' },
   'footer.empty': 'Nothing to print: type some text',

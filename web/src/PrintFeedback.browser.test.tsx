@@ -210,6 +210,23 @@ describe('Progress', () => {
     await expect.element(screen.getByRole('button', { name: 'Print', exact: true })).toBeEnabled();
   });
 
+  it('answers Cancel at once with a greyed-out "Cancelling…" until the copy in flight is done', async () => {
+    harness.reset({ manualClock: true });
+    const screen = await renderApp();
+    await screen.getByRole('textbox', { name: 'Label text' }).fill('Test');
+    await setCopies(screen, 3);
+    await screen.getByRole('button', { name: 'Print', exact: true }).click();
+    harness.advance(1500);
+    await expect.element(screen.getByText('Printing 2 of 3')).toBeVisible();
+
+    await screen.getByRole('button', { name: 'Cancel' }).click();
+
+    await expect.element(screen.getByRole('button', { name: 'Cancelling…' })).toBeDisabled();
+    harness.advance(500);
+    await expect.element(screen.getByRole('alert').getByText('Cancelled: 2 of 3 printed')).toBeVisible();
+    await expect.element(screen.getByRole('button', { name: 'Cancelling…' })).not.toBeInTheDocument();
+  });
+
   it('shows only "Printer busy" on a device that did not send the job', async () => {
     harness.reset({ manualClock: true });
     const screen = await renderApp();

@@ -301,7 +301,7 @@ While a job runs, the Print button becomes "Printing 2 of 5" with Cancel, and co
 
 ### Cancel
 
-Offered while waiting for media **and while running**. A running job stops **after the current copy**; a copy in flight always finishes. Afterwards a neutral grey banner says "Cancelled: 2 of 5 printed" with Dismiss and no Retry. Copies keep their value.
+Offered while waiting for media **and while running**. A running job stops **after the current copy**; a copy in flight always finishes. Pressing it turns the button into a greyed-out "Cancelling…" at once, until the job ends, so the wait for the copy in flight doesn't look like an ignored click (#43). Afterwards a neutral grey banner says "Cancelled: 2 of 5 printed" with Dismiss and no Retry. Copies keep their value.
 
 ### Failure
 
