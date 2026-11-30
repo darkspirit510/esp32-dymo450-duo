@@ -75,7 +75,7 @@ export class FakeEsp32 {
   constructor(options: Options = {}) {
     this.now = options.now ?? Date.now;
     this.copyMs = options.copyMs ?? 400;
-    this.settleMs = options.settleMs ?? 3000;
+    this.settleMs = options.settleMs ?? 2000;
     this.version = options.version ?? '0-gfake000';
     this.bootAt = this.now();
     this.bootId = options.bootId ?? 'f4ke';
@@ -492,8 +492,8 @@ export class FakeEsp32 {
     return this.now() - this.bootAt;
   }
 
-  /** Debug lines are kept only while Verbose logging is on, as on the device. */
-  private log(level: string, tag: string, msg: string): void {
+  /** Adds a Device log line; tests use it for lines the fake doesn't write itself. Debug lines are kept only while Verbose logging is on, as on the device. */
+  log(level: string, tag: string, msg: string): void {
     if (level === 'debug' && !this.verbose) {
       return;
     }

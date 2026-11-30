@@ -31,8 +31,8 @@ namespace printer {
 /// Driven by tick(); session callbacks only record what happened.
 class JobRunner : public SessionListener {
 public:
-    /// [Placeholder] Measured by the first hardware slice.
-    static constexpr int64_t kLabelSettleMs = 3000;
+    /// Paper-out showed 740 ms after a label job started on the real 450 Duo; 2 s keeps at least 1 s headroom.
+    static constexpr int64_t kLabelSettleMs = 2000;
 
     JobRunner(
         PrinterSession& session,

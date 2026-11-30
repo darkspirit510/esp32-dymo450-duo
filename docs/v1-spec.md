@@ -44,7 +44,7 @@ How to read it:
 
 - **Platforms:** iPad 13" and laptop are primary. A phone is a fast backup ("works without frustration", not parity). Every screen works in both device orientations.
 - **Print orientation:** landscape only.
-- **Media picker:** 5 tape widths and 6 paper sizes (see [Media catalogue](#4-media-catalogue)). Choosing a Media picks the Label printer or the Tape printer.
+- **Media picker:** 5 tape widths and 7 paper sizes (see [Media catalogue](#4-media-catalogue)). Choosing a Media picks the Label printer or the Tape printer.
 - **One multi-line text block per Design**, formatted as a whole: font, size, bold/italic/underline, horizontal and vertical alignment, text fit.
 - **Tape:** Auto length or Fixed length, and a Tape type picker (default black on white).
 - **Printer status** and **copies + Print**. Only hard blockers stop printing (see [What blocks Print](#what-blocks-print)).
@@ -197,7 +197,7 @@ Source: *Text fit and tape auto-length rules* (#10). The pure `FitModel` module 
    - **Fit:** the largest size whose block fits the band height and, when the length is limited (fixed tape or paper), the frame width. With Auto length the width isn't limited, so Fit fills the height.
    - **Shrink to fit:** the chosen size, made smaller only when it doesn't fit.
 5. **Tape length:**
-   - **Auto** = widest line + 2 × 2.6 mm margin + 2 × **6.6 mm end padding** [Placeholder], clamped to **4.00–325.12 cm**.
+   - **Auto** = widest line + 2 × 2.6 mm margin + 2 × **7.9 mm end padding** (each end's blank then matches the printer's 10.6 mm leader), clamped to **4.00–325.12 cm**.
    - **Fixed** uses the same clamp (typing 2 cm gives 4.00 cm) and the same end padding.
    - Lengths are shown in cm with 2 decimals and sent as rows at 180 dpi. The browser raster covers the whole length, end padding included.
    - At 325.12 cm the tape stops growing. None then clips; Fit and Shrink to fit make the text smaller.
@@ -293,7 +293,7 @@ Accepted gap: if the cassette is pulled while the job is being sent, the printer
 
 ### Label: paper-out
 
-A label job never waits. Paper-out only shows after the job, as `failed` / `paper-out`, once the **settle window** has passed (3 s [Placeholder]).
+A label job never waits. Paper-out only shows after the job, as `failed` / `paper-out`, once the **settle window** has passed (2 s: paper-out showed 0.74 s after the job started on the real 450 Duo, plus headroom).
 
 ### Progress
 
@@ -301,7 +301,7 @@ While a job runs, the Print button becomes "Printing 2 of 5" with Cancel, and co
 
 ### Cancel
 
-Offered while waiting for media **and while running**. A running job stops **after the current copy**; a copy in flight always finishes. Afterwards a neutral grey banner says "Cancelled: 2 of 5 printed" with Dismiss and no Retry. Copies keep their value.
+Offered while waiting for media **and while running**. A running job stops **after the current copy**; a copy in flight always finishes. Pressing it turns the button into a greyed-out "Cancelling…" at once, until the job ends, so the wait for the copy in flight doesn't look like an ignored click (#43). Afterwards a neutral grey banner says "Cancelled: 2 of 5 printed" with Dismiss and no Retry. Copies keep their value.
 
 ### Failure
 
@@ -378,7 +378,7 @@ A full-height sub-view inside the panel:
 
 - this boot's **reset reason** (`esp_reset_reason()` mapped to a fixed kebab-case name, see [Diagnostics and logs](#diagnostics-and-logs), and translated) and uptime;
 - **Job history** as a table (last 20 Print jobs);
-- the **Device log**, newest at the bottom, polled about every 2 s only while the view is open. Times follow the [clock rules](#15-device-clock). "… earlier lines discarded" shows when lines were dropped; a changed `bootId` clears the view;
+- the **Device log**, newest at the bottom, polled about every 2 s only while the view is open. Each entry takes two lines: time, level and tag small on the first, the message slightly indented across the whole width on the second (#43: one row per entry was unreadable in the panel). Copy log and Download log keep one line per entry. Times follow the [clock rules](#15-device-clock). "… earlier lines discarded" shows when lines were dropped; a changed `bootId` clears the view;
 - **Verbose logging** toggle (Debug level until the next reboot, never saved);
 - buttons **Copy log**, **Download log (.txt)** (built in the browser from the fetched entries) and **Download last print job**.
 
@@ -860,12 +860,12 @@ Values the spec uses now; the first hardware build slice measures them alongside
 
 | Placeholder | Value now | How it's confirmed | Status |
 |---|---|---|---|
-| Label bit order and mirror direction | a constant per printer in the encoder (`AsSent` for both) | an asymmetric `F` marker now; the "F↑ +" Test pattern once calibration ships | **open:** needs a print on the real 450 Duo |
-| Label settle window | **3 s** | record label `ESC A` during a print and how long paper-out takes to appear | **open:** needs a paper-out on the real 450 Duo |
-| Tape end padding | **6.6 mm** each end | measure a printed "Test Test Test" on 12 mm tape (DYMO shows 6.87 cm); compare with the printer's leader (NormalLeader 75 / MinLeader 61 lines) | **open:** needs a printed 12 mm tape |
+| Label bit order and mirror direction | a constant per printer in the encoder (`AsSent` for both) | an asymmetric `F` marker now; the "F↑ +" Test pattern once calibration ships | **confirmed:** `F` printed as previewed on 12 mm tape and in the top-left corner of a 51 × 89 mm card, so `AsSent` for both |
+| Label settle window | **2 s** | record label `ESC A` during a print and how long paper-out takes to appear | **confirmed:** paper-out 740 ms after the job started (no cards loaded), plus at least 1 s headroom |
+| Tape end padding | **7.9 mm** each end | measure a printed "Test Test Test" on 12 mm tape (DYMO shows 6.87 cm); compare with the printer's leader (NormalLeader 75 / MinLeader 61 lines) | **confirmed:** the 66.0 mm tape sent with 6.6 mm came out 66 mm long, but shifted 7.1 mm towards the end (16.5 / 2.5 mm blanks for 9.3 / 9.5 mm sent). The encoder now moves the content back (`DymoEncoder::kTapeLeadShiftRows`), and 7.9 mm makes each blank the 10.6 mm leader: 68.6 mm in all |
 | Partition offsets | as in the table | `idf.py partition-table` | **confirmed:** `gen_esp32part.py --flash-size 16MB` verifies the table; `storage` ends at exactly 16 MB |
 
-The approval goldens stay open with the first three rows: they are captured with `GET /api/print/last.bin` only once those constants print correctly.
+The approval goldens were captured with `GET /api/print/last.bin` once those constants printed correctly (#43): `approved-tape-12.bin` and `approved-paper-51x89.bin`, from rows rendered in the pinned container, since a desktop browser antialiases text differently.
 
 ## Defaults set by this spec
 

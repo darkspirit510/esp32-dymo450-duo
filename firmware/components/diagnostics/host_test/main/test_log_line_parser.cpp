@@ -37,6 +37,14 @@ void test_a_message_with_colons_keeps_them() {
     TEST_ASSERT_EQUAL_STRING("body: broke off: at 12", std::string(line.msg).c_str());
 }
 
+void test_the_wifi_driver_tag_ends_at_its_colon_with_no_space() {
+    // The Wi-Fi blob logs `wifi:message`, with no space after the tag.
+    const auto line = LogLineParser::parse("I (82) wifi:wifi driver task: 3fced904, prio:23");
+
+    TEST_ASSERT_EQUAL_STRING("wifi", std::string(line.tag).c_str());
+    TEST_ASSERT_EQUAL_STRING("wifi driver task: 3fced904, prio:23", std::string(line.msg).c_str());
+}
+
 void test_a_line_in_no_esp_log_shape_is_kept_whole_at_info_without_a_tag() {
     const auto line = LogLineParser::parse("some raw printf output\n");
 
@@ -50,5 +58,6 @@ void runLogLineParserTests() {
     RUN_TEST(test_every_esp_log_level_letter_is_read);
     RUN_TEST(test_colour_codes_and_a_wall_clock_timestamp_are_stripped);
     RUN_TEST(test_a_message_with_colons_keeps_them);
+    RUN_TEST(test_the_wifi_driver_tag_ends_at_its_colon_with_no_space);
     RUN_TEST(test_a_line_in_no_esp_log_shape_is_kept_whole_at_info_without_a_tag);
 }

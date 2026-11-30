@@ -59,13 +59,18 @@ ParsedLogLine LogLineParser::parse(std::string_view line) {
         return parsed;
     }
     const std::string_view rest = text.substr(close + 2);
-    const size_t colon = rest.find(": ");
-    if (colon == std::string_view::npos) {
+    // The tag ends at the first colon: usually `tag: message`, but the Wi-Fi blob writes `wifi:message`.
+    const size_t colon = rest.find(':');
+    if (colon == std::string_view::npos || colon == 0 || rest.substr(0, colon).find(' ') != std::string_view::npos) {
         return parsed;
     }
     parsed.level = *level;
     parsed.tag = rest.substr(0, colon);
-    parsed.msg = rest.substr(colon + 2);
+    std::string_view msg = rest.substr(colon + 1);
+    if (msg.starts_with(' ')) {
+        msg.remove_prefix(1);
+    }
+    parsed.msg = msg;
     return parsed;
 }
 

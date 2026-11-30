@@ -162,6 +162,7 @@ export const de: Messages = {
   'waiting.title': 'Band einlegen',
   'waiting.text': 'Bitte Band einlegen. Sobald es eingelegt ist, startet der Druck. Sonst Abbrechen drücken.',
   'print.cancel': 'Abbrechen',
+  'print.cancelling': 'Wird abgebrochen…',
 
   'footer.summary': { one: '{count} Etikett wird gedruckt.', other: '{count} Etiketten werden gedruckt.' },
   'footer.empty': 'Nichts zu drucken: Text eingeben',

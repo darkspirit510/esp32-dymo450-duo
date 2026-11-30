@@ -29,3 +29,20 @@ it('writes the packed rows and query string of "Test" on 12 mm tape, 2 copies', 
   await new GoldenFile(`${FIXTURES}/contract-tape-12.query`).expectBytes(new TextEncoder().encode(query));
   await new GoldenFile(`${FIXTURES}/contract-tape-12.bin`).expectBytes(body);
 });
+
+/*
+ * The approval golden Designs: printed once on the real 450 Duo, checked by eye, and their `last.bin` committed
+ * as `approved-<media>.bin`. These write the rows and query the browser sends for them; the firmware test feeds
+ * both through the parser and the encoder and must reproduce the approved bytes exactly.
+ */
+it.each([
+  ['tape-12', 'Test Test Test'],
+  ['paper-51x89', 'Test Test Test\nExample 123'],
+])('writes the rows and query string of the golden %s Design, 1 copy', async (mediaId, text) => {
+  const media = mediaById(mediaId);
+  const raster = rasterize(render({ ...NEW_DESIGN, text }, media).image);
+  const query = printQuery({ media, raster, copies: 1, tapeType: TAPE_TYPES[0] });
+
+  await new GoldenFile(`${FIXTURES}/golden-${mediaId}.query`).expectBytes(new TextEncoder().encode(query));
+  await new GoldenFile(`${FIXTURES}/golden-${mediaId}.bin`).expectBytes(raster.packRows());
+});

@@ -15,13 +15,23 @@ uint8_t reverseBits(uint8_t value) {
     return reversed;
 }
 
+bool isBlank(std::span<const uint8_t> bytes) {
+    for (uint8_t byte : bytes) {
+        if (byte != 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
 }  // namespace
 
 DymoEncoder::DymoEncoder(
     RowOrder labelOrder,
-    RowOrder tapeOrder
+    RowOrder tapeOrder,
+    uint32_t tapeLeadShiftRows
 )
-    : labelOrder_(labelOrder), tapeOrder_(tapeOrder) {}
+    : labelOrder_(labelOrder), tapeOrder_(tapeOrder), tapeLeadShiftRows_(tapeLeadShiftRows) {}
 
 std::vector<uint8_t> DymoEncoder::encodeCopy(const PrintRequest& request) const {
     std::vector<uint8_t> out;
@@ -36,10 +46,23 @@ std::vector<uint8_t> DymoEncoder::encodeCopy(const PrintRequest& request) const 
         labelLength(out, request.pageLength);
     }
     const std::span<const uint8_t> raster(request.raster);
-    for (uint32_t index = 0; index < request.rows; index++) {
-        row(out, request.printer, raster.subspan(static_cast<size_t>(index) * request.bytesPerRow, request.bytesPerRow));
+    const auto rowAt = [&](uint32_t index) {
+        return raster.subspan(static_cast<size_t>(index) * request.bytesPerRow, request.bytesPerRow);
+    };
+    uint32_t shift = 0;
+    if (request.printer == Printer::Tape) {
+        while (shift < tapeLeadShiftRows_ && shift < request.rows && isBlank(rowAt(shift))) {
+            shift++;
+        }
+    }
+    for (uint32_t index = shift; index < request.rows; index++) {
+        row(out, request.printer, rowAt(index));
     }
     if (request.printer == Printer::Tape) {
+        const std::vector<uint8_t> blank(request.bytesPerRow, 0);
+        for (uint32_t index = 0; index < shift; index++) {
+            row(out, request.printer, blank);
+        }
         cut(out);
     } else {
         formFeed(out);

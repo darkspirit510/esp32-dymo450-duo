@@ -67,6 +67,11 @@ export class WorkbenchState {
     const poll = this.poll.value;
     return poll.kind === 'ok' ? poll.status.job : null;
   });
+  /** Cancel was pressed for the job that still waits or runs: its copy in flight is finishing. */
+  readonly cancelling = computed(() => {
+    const job = this.job.value;
+    return job !== null && job.id === this.cancelRequested.value && (job.state === 'sending' || job.state === 'waiting-for-media');
+  });
   /** A tape job waits for a cassette: every open device shows it, with Cancel. */
   readonly waitingForMedia = computed(() => this.job.value?.state === 'waiting-for-media');
   /** How this device's last job ended, until dismissed. Only the device that sent a job sees this. */
@@ -99,6 +104,8 @@ export class WorkbenchState {
   private picked = false;
   /** The job this device sent, from its acceptance until a poll shows how it ended. */
   private readonly ownJob = signal<{ id: string; copies: number } | null>(null);
+  /** The job Cancel was pressed for, so the button answers at once while the copy in flight finishes. */
+  private readonly cancelRequested = signal<string | null>(null);
   /** What the last job sent, kept for Retry while its failure banner shows. */
   private snapshot: PrintSnapshot | null = null;
   private printedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -210,10 +217,12 @@ export class WorkbenchState {
 
   /** Cancels the waiting or running job, whichever device started it. */
   async cancel(): Promise<void> {
+    this.cancelRequested.value = this.job.value?.id ?? this.ownJob.value?.id ?? null;
     try {
       await this.api.cancel();
     } catch {
       // Offline: the next poll still shows the job, and Cancel stays on offer.
+      this.cancelRequested.value = null;
     }
   }
 

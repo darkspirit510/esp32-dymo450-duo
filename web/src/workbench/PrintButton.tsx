@@ -5,7 +5,10 @@ interface PrintButtonProps {
   state: WorkbenchState;
 }
 
-/** The Print button; while this device's job runs "Printing n of N" with Cancel, then ✓ Printed. */
+/**
+ * The Print button; while this device's job runs "Printing n of N" with Cancel, then ✓ Printed. Cancel turns
+ * into a greyed-out "Cancelling…" at once, since the copy in flight always finishes first.
+ */
 export function PrintButton({ state }: PrintButtonProps) {
   const t = useI18n();
   const progress = state.progress.value;
@@ -29,8 +32,8 @@ export function PrintButton({ state }: PrintButtonProps) {
         {/* The copy in flight: copies sent so far, plus one. */}
         {t.t('footer.printing', { current: Math.min(progress.copiesSent + 1, progress.copies), copies: progress.copies })}
       </span>
-      <button type="button" class="btn" onClick={() => void state.cancel()}>
-        {t.t('print.cancel')}
+      <button type="button" class="btn" disabled={state.cancelling.value} onClick={() => void state.cancel()}>
+        {state.cancelling.value ? t.t('print.cancelling') : t.t('print.cancel')}
       </button>
     </span>
   );
