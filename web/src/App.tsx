@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
 import { DeviceApi } from './api/DeviceApi.ts';
+import type { FirmwareUploader } from './api/FirmwareUploader.ts';
+import { xhrUpload } from './api/xhrUpload.ts';
 import './app.css';
 import { I18nContext } from './i18n/I18nContext.ts';
 import { messagesOf, pickLanguage, type LanguageCode } from './i18n/languages.ts';
@@ -9,6 +11,9 @@ import { Phone } from './phone/Phone.tsx';
 import { useScreenLayout } from './phone/useScreenLayout.ts';
 import { CanvasTextMeasure } from './render/CanvasTextMeasure.ts';
 import { SettingsPanel } from './settings/SettingsPanel.tsx';
+import { UpdateNotice } from './updates/UpdateNotice.tsx';
+import { UpdateOverlay } from './updates/UpdateOverlay.tsx';
+import { RESTART_WAIT_MS, UpdateState } from './updates/UpdateState.ts';
 import { Workbench } from './workbench/Workbench.tsx';
 import { WorkbenchState } from './workbench/WorkbenchState.ts';
 
@@ -27,21 +32,36 @@ interface AppProps {
   pollMs?: number;
   /** How long ✓ Printed shows before copies reset to 1. */
   printedMs?: number;
+  /** Sends a firmware file; XMLHttpRequest for its upload progress, the fake ESP32 in component tests. */
+  uploadFirmware?: FirmwareUploader;
+  /** How long "Restarting…" shows while the device is gone after an update. */
+  restartWaitMs?: number | undefined;
 }
 
 /** The designer: the Workbench, or the phone layout on small screens. The bundled fonts must be loaded before it renders, so text is measured in them. */
-export function App({ version, fetch, settings, languages, pollMs = POLL_MS, printedMs = PRINTED_MS }: AppProps) {
+export function App({
+  version,
+  fetch,
+  settings,
+  languages,
+  pollMs = POLL_MS,
+  printedMs = PRINTED_MS,
+  uploadFirmware = xhrUpload,
+  restartWaitMs = RESTART_WAIT_MS,
+}: AppProps) {
   const [language, setLanguage] = useState<LanguageCode>(() => settings.language() ?? pickLanguage(languages));
   const [showRulers, setShowRulers] = useState(() => settings.showRulers());
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const api = useMemo(() => new DeviceApi(fetch), [fetch]);
+  const api = useMemo(() => new DeviceApi(fetch, undefined, uploadFirmware), [fetch, uploadFirmware]);
   const state = useMemo(
     () => new WorkbenchState(api, settings, new CanvasTextMeasure(), printedMs),
     [api, settings, printedMs],
   );
   const translator = useMemo(() => new Translator(language, messagesOf(language)), [language]);
 
+  const updates = useMemo(() => new UpdateState(api, state.poll, restartWaitMs), [api, state, restartWaitMs]);
   useEffect(() => state.startPolling(pollMs), [state, pollMs]);
+  useEffect(() => updates.start(), [updates]);
   useEffect(() => () => state.dispose(), [state]);
   useEffect(() => {
     void state.openOnLastPrintedMedia();
@@ -53,6 +73,10 @@ export function App({ version, fetch, settings, languages, pollMs = POLL_MS, pri
   const openSettings = useCallback(() => setSettingsOpen(true), []);
   // Phones get the Canvas + sheets layout; both layouts share one WorkbenchState, so turning keeps everything.
   const layout = useScreenLayout();
+  const phase = updates.phase.value;
+  const outcome = updates.outcome.value;
+  const poll = state.poll.value;
+  const running = poll.kind === 'ok' ? poll.status.version : version;
 
   return (
     <I18nContext.Provider value={translator}>
@@ -81,8 +105,11 @@ export function App({ version, fetch, settings, languages, pollMs = POLL_MS, pri
           poll={state.poll}
           pollMs={pollMs}
           onPrintTestPattern={(media) => state.printTestPattern(media)}
+          updates={updates}
         />
       )}
+      {phase !== null && <UpdateOverlay phase={phase} />}
+      {outcome !== null && <UpdateNotice outcome={outcome} running={running} onAcknowledge={() => void updates.acknowledge()} />}
     </I18nContext.Provider>
   );
 }

@@ -3,9 +3,11 @@ import type { CalibrationOffset } from './CalibrationOffset.ts';
 import type { DeviceInfo } from './DeviceInfo.ts';
 import type { Diagnostics } from './Diagnostics.ts';
 import type { Download } from './Download.ts';
+import type { FirmwareUploader } from './FirmwareUploader.ts';
 import type { PrinterKind } from './Job.ts';
 import type { LogPage } from './LogPage.ts';
 import type { Status } from './Status.ts';
+import { xhrUpload } from './xhrUpload.ts';
 
 /**
  * The ESP32's HTTP API as the Workbench uses it. `fetch` is injected, so the component tests answer
@@ -16,6 +18,8 @@ export class DeviceApi {
     private readonly fetch: typeof globalThis.fetch,
     /** A status poll that takes longer counts as failed, so a hung connection reads as offline. */
     private readonly statusTimeoutMs = 3000,
+    /** Sends a firmware file; the component tests route it to the fake ESP32. */
+    private readonly upload: FirmwareUploader = xhrUpload,
   ) {}
 
   /** Polls one printer; `now` is the browser clock in epoch ms, the device's time fallback. */
@@ -103,6 +107,29 @@ export class DeviceApi {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ verbose }),
     });
+  }
+
+  /** Check now: the device asks GitHub for the latest release. */
+  async checkUpdate(): Promise<Status['update']> {
+    return (await this.call('/api/ota/check', { method: 'POST' })) as Status['update'];
+  }
+
+  /** The device pulls the latest release itself; progress shows in the status poll's `ota`. */
+  async installUpdate(): Promise<void> {
+    await this.call('/api/ota/install', { method: 'POST' });
+  }
+
+  /** Clears `lastUpdate` once its outcome was shown. */
+  async ackUpdate(): Promise<void> {
+    await this.call('/api/ota/ack', { method: 'POST' });
+  }
+
+  /** Sends a firmware file; once it is taken the device restarts into it. */
+  async uploadFirmware(bytes: Uint8Array<ArrayBuffer>, onProgress: (sent: number, total: number) => void): Promise<void> {
+    const response = await this.upload(bytes, onProgress);
+    if (!response.ok) {
+      throw await this.errorOf(response);
+    }
   }
 
   /** One copy's DYMO bytes of the last job, named as the device names it. */

@@ -434,3 +434,114 @@ describe('device, calibration and diagnostics', () => {
     expect((await call('GET', '/api/nothing-here')).status).toBe(404);
   });
 });
+
+describe('updates', () => {
+  const RESTART_MS = 3000;
+  const INSTALL_MS = 2000;
+
+  /** The start of an app image with `version` in its app descriptor, as `firmware.bin` begins. */
+  function firmware(version: string): Uint8Array<ArrayBuffer> {
+    const bytes = new Uint8Array(4096);
+    bytes[0] = 0xe9;
+    bytes.set([0x32, 0x54, 0xcd, 0xab], 32);
+    bytes.set(new TextEncoder().encode(version), 48);
+    bytes.set(new TextEncoder().encode('dymo450duo'), 80);
+    return bytes;
+  }
+
+  beforeEach(() => {
+    fake = new FakeEsp32({ now: () => clock, version: '142-gabc1234', restartMs: RESTART_MS, installMs: INSTALL_MS });
+  });
+
+  async function offline(): Promise<boolean> {
+    try {
+      await status();
+      return false;
+    } catch (error) {
+      return error instanceof TypeError;
+    }
+  }
+
+  it('checks GitHub on Check now: a newer release is available, none published is no error', async () => {
+    expect((await status()).update).toEqual({ available: false, latest: null, checkedAgoS: null });
+
+    fake.setRelease('150');
+    clock += 5000;
+    const check = await call('POST', '/api/ota/check');
+
+    expect(check.status).toBe(200);
+    expect(await check.json()).toEqual({ available: true, latest: '150', checkedAgoS: 0 });
+    clock += 60_000;
+    expect((await status()).update).toEqual({ available: true, latest: '150', checkedAgoS: 60 });
+
+    fake.setRelease(null);
+    expect(await (await call('POST', '/api/ota/check')).json()).toEqual({ available: false, latest: null, checkedAgoS: 0 });
+  });
+
+  it('reports an unreachable GitHub only on Check now', async () => {
+    fake.setRelease('150', { reachable: false });
+
+    expect(await errorOf(await call('POST', '/api/ota/check'))).toEqual([502, 'ota-no-internet']);
+  });
+
+  it('takes an uploaded image, restarts into it and reports the outcome until acknowledged', async () => {
+    const upload = await call('POST', '/api/ota/upload', firmware('150-gdef5678'));
+
+    expect(upload.status).toBe(202);
+    expect(await offline()).toBe(true);
+    clock += RESTART_MS;
+    const rebooted = await status();
+    expect(rebooted).toMatchObject({ version: '150-gdef5678', busy: false, ota: { state: 'idle' }, lastUpdate: { result: 'ok', version: '150-gdef5678' } });
+    expect(rebooted.uptimeMs).toBe(0);
+
+    expect((await call('POST', '/api/ota/ack')).status).toBe(200);
+    expect((await status()).lastUpdate).toBeNull();
+  });
+
+  it('refuses a file that is no firmware, and any update while a job waits or runs', async () => {
+    const fullFlash = firmware('150-gdef5678');
+    fullFlash.set([0x50, 0, 0, 0], 32);
+    expect(await errorOf(await call('POST', '/api/ota/upload', fullFlash))).toEqual([400, 'ota-wrong-image']);
+    expect((await status()).version).toBe('142-gabc1234');
+
+    fake.setScenario('no-cassette');
+    expect((await printTape()).status).toBe(202);
+    expect(await errorOf(await call('POST', '/api/ota/upload', firmware('150-gdef5678')))).toEqual([409, 'busy']);
+    fake.setRelease('150');
+    expect(await errorOf(await call('POST', '/api/ota/install'))).toEqual([409, 'busy']);
+  });
+
+  it('installs the latest release with progress in the status, busy meanwhile', async () => {
+    expect(await errorOf(await call('POST', '/api/ota/install'))).toEqual([400, 'bad-request']);
+    fake.setRelease('150');
+
+    expect((await call('POST', '/api/ota/install')).status).toBe(202);
+    clock += INSTALL_MS / 2;
+    const halfway = await status();
+    expect(halfway.busy).toBe(true);
+    expect(halfway.ota.state).toBe('downloading');
+    expect(halfway.ota.done).toBe(halfway.ota.total / 2);
+    expect(await errorOf(await printTape())).toEqual([409, 'busy']);
+
+    clock += INSTALL_MS / 2;
+    expect(await offline()).toBe(true);
+    clock += RESTART_MS;
+    expect(await status()).toMatchObject({ version: '150-gfake000', lastUpdate: { result: 'ok', version: '150-gfake000' }, update: { available: false } });
+  });
+
+  it('can roll a new image back, keeping the running Version', async () => {
+    fake.setRelease(null, { rollsBack: true });
+
+    await call('POST', '/api/ota/upload', firmware('150-gdef5678'));
+    clock += RESTART_MS;
+
+    expect(await status()).toMatchObject({ version: '142-gabc1234', lastUpdate: { result: 'rolled-back', version: '150-gdef5678' } });
+  });
+
+  it('is scripted over HTTP too', async () => {
+    const scripted = await call('POST', '/__fake/release', JSON.stringify({ latest: '150' }));
+
+    expect(scripted.status).toBe(204);
+    expect((await status()).update.available).toBe(true);
+  });
+});
