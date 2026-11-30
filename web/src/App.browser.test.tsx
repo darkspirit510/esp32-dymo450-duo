@@ -22,7 +22,7 @@ describe('Workbench', () => {
     await expect.element(screen.getByRole('heading', { name: 'DYMO Label Designer' })).toBeVisible();
     await expect.element(screen.getByRole('button', { name: 'Settings' })).toBeVisible();
     const picker = screen.getByRole('complementary', { name: 'Media' });
-    expect(picker.getByRole('button').elements()).toHaveLength(11);
+    expect(picker.getByRole('button').elements()).toHaveLength(12);
     await expect.element(picker.getByRole('button', { name: /^6 mm tape/ })).toHaveAttribute('aria-pressed', 'true');
     await expect.element(picker.getByRole('button', { name: /Address · 28 × 89 mm/ })).toBeVisible();
   });

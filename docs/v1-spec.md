@@ -169,6 +169,7 @@ Not in the catalogue: Calibration offsets, tape length limits (a global rule), t
 | `paper-54x101` | Shipping / Versand | 99014 |
 | `paper-59x102` | Large shipping / Versand (groß) | 30256 |
 | `paper-59x190` | Lever arch / Bestätigung | 99019 |
+| `paper-51x89` | Appointment card / Bestell-/Visitenkarte | 30374 (EU S0929100) |
 
 Each paper SKU is confirmed against its `*PageSize` line in `lw450dl.ppd` (FileVersion 3.1); the catalogue module names the lines.
 
