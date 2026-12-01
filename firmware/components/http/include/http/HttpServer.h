@@ -18,6 +18,9 @@ namespace http {
 /// SPA from the embedded asset table for every other GET.
 class HttpServer {
 public:
+    /// Open client connections at most (esp_http_server's default); the server needs 3 more sockets of its own.
+    static constexpr int kMaxOpenSockets = 7;
+
     HttpServer(
         const assets::AssetResponder& assets,
         DesignerApi& api,

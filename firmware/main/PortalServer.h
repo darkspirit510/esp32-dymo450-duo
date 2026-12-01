@@ -9,6 +9,9 @@
 /// Thin esp_http_server glue for the Setup portal on port 80, while the designer's server is not running.
 class PortalServer {
 public:
+    /// Open client connections at most (esp_http_server's default); the server needs 3 more sockets of its own.
+    static constexpr int kMaxOpenSockets = 7;
+
     PortalServer(
         network::SetupPortal& portal,
         const printer::Clock& clock
