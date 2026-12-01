@@ -224,7 +224,8 @@ describe('Settings panel', () => {
 
     await expect.element(screen.getByRole('dialog', { name: 'Einstellungen' })).toBeVisible();
     expect(harness.settings.language()).toBe('de');
-    expect(document.documentElement.lang).toBe('de');
+    // App sets lang in an effect, which can run a frame after the dialog title has switched.
+    await expect.poll(() => document.documentElement.lang).toBe('de');
   });
 });
 
