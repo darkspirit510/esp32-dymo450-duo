@@ -1,110 +1,131 @@
 # esp32-dymo450-duo
 
-A web label designer for the DYMO LabelWriter 450 Duo, served by an ESP32-S3 (N16R8). The browser renders labels; the ESP32 drives the printer over USB. See the [v1 spec](docs/v1-spec.md).
+Print labels on a DYMO LabelWriter 450 Duo from any browser. An ESP32-S3 board plugs into the printer's USB port, joins your Wi-Fi and serves a label designer at `http://dymo.local`. You don't need a PC, a driver or DYMO's software.
 
-## Layout
+![The label designer on a laptop](docs/images/designer-desktop.png)
 
-```
-firmware/            ESP-IDF project: main/ + components/, host tests in each component's host_test/
-web/                 Preact app (src/), build tooling (build/), tests, e2e/
-scripts/             one bash script per verb
-docs/                spec, research and the manual hardware smoke checklist
-.github/workflows/   ci, release (and goldens, run by hand)
-```
+## Contents
 
-## Prerequisites
+- [💡 Why](#-why)
+- [✨ Features](#-features)
+- [🧰 What you need](#-what-you-need)
+- [🚀 Getting started](#-getting-started)
+- [🔄 Updates](#-updates)
+- [🧻 Supported media](#-supported-media)
+- [🚧 Limitations](#-limitations)
+- [🔧 Development](#-development)
+- [🙏 Credits](#-credits)
+- [📄 License](#-license)
 
-Each script checks only what it needs and fails with a one-line hint.
+## 💡 Why
 
-| Needed for | What |
-|---|---|
-| `build-web`, `test web` | Node as pinned in [`web/.nvmrc`](web/.nvmrc) (`nvm install` in `web/`) |
-| `build-firmware`, `flash`, `monitor` | <!-- renovate: espressif/idf -->ESP-IDF v6.1.1 installed natively, `. $IDF_PATH/export.sh` run in the shell |
-| `test browser`, `test e2e`, `test firmware` | Docker, running (the suites run in pinned containers) |
-| `flash`, `monitor` | The board's **UART-bridge** port plugged in; the native USB port is the printer's USB host |
-| `deploy` | `curl`, and the device reachable on the LAN |
+The [LabelWriter 450 Duo](https://www.dymo.com/en_GB/labelwriter-450-duo.html) is two printers in one box: paper labels on one side, plastic D1 tape on the other. It only talks USB. [esp32_usb_over_ip](https://github.com/psdscsv/esp32_usb_over_ip) put it on the network and worked, but printing still needed DYMO's software, which meant a Windows VM just for labels.
 
-Scripts are plain bash and need nothing else on macOS or Linux (Windows via WSL).
+This project moves the whole thing onto the ESP32. You design the label in the browser, and the ESP32 sends it to the printer directly. The printer commands come from DYMO's own technical reference and its open-source CUPS driver ([dymo-cups-drivers](https://github.com/matthiasbock/dymo-cups-drivers)).
 
-## Scripts
+## ✨ Features
 
-| Script | Does |
-|---|---|
-| `scripts/build` | `build-web`, then `build-firmware` |
-| `scripts/build-web` | `npm run build` → hashed files in `web/dist/` + the firmware asset table (`assets.cpp`); fails above the flash budget |
-| `scripts/build-firmware` | `idf.py build` for `esp32s3`, consuming the asset table (never runs npm), plus the merged `firmware/build/full-flash.bin` |
-| `scripts/flash [--erase] [--port P] [--monitor] [--no-build]` | build, then `idf.py flash` over the UART bridge (keeps NVS; `--erase` wipes the chip) |
-| `scripts/deploy [--host H] [--no-build]` | build, then upload the firmware over the LAN (`POST /api/ota/upload`, host default `dymo.local`); refuses while the device is busy, waits for the restart and fails unless the device reports the built Version |
-| `scripts/release-assets v<count>` | for the `release` workflow: checks the tag against the Version (no `-dirty` build) and collects `firmware.bin`, `full-flash.bin` and `SHA256SUMS` in `firmware/build/release/` |
-| `scripts/monitor [--port P]` | `idf.py monitor` with backtrace decoding |
-| `scripts/test [web\|browser\|e2e\|firmware\|all]` | test suites, default `all` |
-| `scripts/dev [--device H]` | Vite dev server with the fake ESP32 API (script it with `POST /__fake/scenario`; `POST /__fake/ntp-sync` stands in for an NTP sync; `POST /__fake/release` with `{ "latest": "150" }` publishes a release), or proxying `/api/*` to a real device at `H` |
-| `scripts/version` | prints the Version, `<count>-g<shorthash>[-dirty]` |
-| `scripts/subset-fonts` | maintenance only, needs [uv](https://docs.astral.sh/uv/): regenerates the bundled WOFF2 subsets and `OFL.txt` files from pinned google/fonts sources; the build never runs it |
+- 🖥️ Design labels in the browser on a laptop, iPad or phone, with a live preview at real size
+- 🏷️ Prints on both sides of the Duo: 5 tape widths (6–24 mm) and 7 paper label sizes
+- 🔤 One text block per label, with font, size, bold/italic/underline and alignment
+- 📐 Text fit: make the text as big as fits, shrink only when needed, or keep your size
+- 📏 Tape length set automatically from the text, or fixed
+- 🎨 Works with every D1 tape colour (black on white, white on black, black on yellow, …)
+- 🔢 Print up to 99 copies at once, and cancel a running job
+- 🚦 Shows whether the printer is ready, out of paper or missing a cassette
+- 🎯 Calibration per label size, using a test pattern you read off with a fold
+- 💾 Remembers your last label and media in the browser, and the last-used media on the device
+- 🌍 English and German, switchable in Settings
+- 📶 Wi-Fi setup from your phone: no passwords in the firmware
+- 🔄 Updates itself from GitHub releases, and goes back to the old version if an update fails
+- 🩺 Built-in diagnostics: device log, job history and log download
 
-**Port:** `--port` wins; otherwise the script uses the only `/dev/cu.usbserial*`, `/dev/cu.wchusbserial*` or `/dev/ttyUSB*`, and fails listing the candidates if there are several.
+<img src="docs/images/designer-phone.png" alt="The label designer on a phone" width="280">
 
-**Version:** `<count>` is `git rev-list --count HEAD`, so clones need full history. The same string is the firmware's `PROJECT_VER` and the web app's build constant; `build-firmware` refuses an asset table built for another Version.
+## 🧰 What you need
 
-## Media
+- A **DYMO LabelWriter 450 Duo**
+- An **ESP32-S3 board with 16 MB flash and 8 MB PSRAM** (N16R8), tested with an ESP32-S3-WROOM-1 dev board with two USB ports[^vbus]
+- A **USB-OTG cable** from the board's native USB port to the printer's USB-B socket
+- A **second USB cable** into the board's UART port, for power and the first flash
+- A 2.4 GHz Wi-Fi network
+- Optional: a case, e.g. [this one on MakerWorld](https://makerworld.com/en/models/1456361-esp32-s3-wroom-case?from=search#profileId-3979002), choosing *N16R8 modified with outside screw holes*
 
-The Media catalogue ([`web/src/media/catalogue.ts`](web/src/media/catalogue.ts)) in picker order. The app never shows product numbers; they are here and in code comments only.
+[^vbus]: The printer only connects if the board's native USB port supplies 5 V. On many ESP32-S3 dev boards you have to bridge a solder jumper first, usually labelled `USB-OTG` or `IN-OUT`. Check your board's documentation.
 
-| ID | Name (en / de) | Size | Product numbers |
-|---|---|---|---|
-| `tape-6` | 6 mm tape / 6-mm-Band | 6 mm | D1 436xx, e.g. 43613 (black on white) |
-| `tape-9` | 9 mm tape / 9-mm-Band | 9 mm | D1 409xx, e.g. 40913 (black on white) |
-| `tape-12` | 12 mm tape / 12-mm-Band | 12 mm | D1 45010–45021 (one per colour) |
-| `tape-19` | 19 mm tape / 19-mm-Band | 19 mm | D1 458xx, e.g. 45803 (black on white) |
-| `tape-24` | 24 mm tape / 24-mm-Band | 24 mm | D1 537xx, e.g. 53713 (black on white) |
-| `paper-28x89` | Address / Adresse | 28 × 89 mm | 99010 |
-| `paper-36x89` | Large address / Adresse (groß) | 36 × 89 mm | 99012 (EU S0722400) |
-| `paper-25x54` | Return address / Absender | 25 × 54 mm | 11352 (EU S0722520) |
-| `paper-54x101` | Shipping / Versand | 54 × 101 mm | 99014 |
-| `paper-59x102` | Large shipping / Versand (groß) | 59 × 102 mm | 30256 |
-| `paper-59x190` | Lever arch / Bestätigung | 59 × 190 mm | 99019 |
-| `paper-51x89` | Appointment card / Bestell-/Visitenkarte | 51 × 89 mm | 30374 (EU S0929100), non-adhesive |
+## 🚀 Getting started
 
-Every paper product number is checked against its `*PageSize` line in DYMO's `lw450dl.ppd`. Any colour of a tape width works; the Tape type picker sets the colours.
+1. **Flash the firmware once.** Download `full-flash.bin` from the [latest release](https://github.com/darkspirit510/esp32-dymo450-duo/releases/latest), plug the board's UART port into your computer, and run:
 
-To add a paper size, follow *Adding a paper size* in the [spec](docs/v1-spec.md#adding-a-paper-size).
+   ```sh
+   pip install esptool
+   esptool.py --chip esp32s3 write_flash 0x0 full-flash.bin
+   ```
 
-## Fonts
+2. **Connect the printer** to the board's native USB port and switch it on.
+3. **Set up Wi-Fi.** The board opens a Wi-Fi network called `DYMO-Setup-XXXX`. Join it with your phone, pick your network and enter its password.
+4. **Open the designer** at [`http://dymo.local`](http://dymo.local), or the IP address shown on the setup page.
+5. **Print.** Pick the tape or label size you've loaded, type your text and press Print.
 
-Arimo (Arial-metric) and Archivo Narrow, 4 styles each, subset to Latin-1 + ẞ, €, German quotes and dashes: about 84 KB of WOFF2 in [`web/src/fonts/`](web/src/fonts/). Both are under the SIL Open Font License 1.1, and each family's `OFL.txt` ships with the app under `/licences/`.
+If labels come out slightly off-centre, open Settings → Printer calibration and print a test pattern.
 
-## First install
+To move the device to another Wi-Fi network, use Settings → Device → Forget Wi-Fi, or hold the board's BOOT button for 5 seconds. It then opens the setup network again.
 
-Either from a clone, with the board's UART port plugged in:
+## 🔄 Updates
 
-```sh
-scripts/flash --erase --monitor
-```
+Settings → Updates shows when a new release is out and installs it with one tap. You can also upload a `firmware.bin` yourself. If the new version doesn't start properly, the device goes back to the previous one on its own.
 
-or with only a release's `full-flash.bin` (bootloader, partition table and app in one image):
+## 🧻 Supported media
 
-```sh
-esptool.py --chip esp32s3 write_flash 0x0 full-flash.bin
-```
+Any colour of a tape width works; set the loaded colours under Tape type. The app shows names and sizes, so the DYMO product numbers are listed here.
 
-The device then opens its Setup Wi-Fi network. Later versions arrive over the air: Settings → Updates installs the latest GitHub release or takes an uploaded `firmware.bin`, and `scripts/deploy` uploads a local build. `full-flash.bin` is never an update: the device refuses it.
+| Name | Size | DYMO product numbers |
+|---|---|---|
+| 6 mm tape | 6 mm | D1 436xx, e.g. 43613 (black on white) |
+| 9 mm tape | 9 mm | D1 409xx, e.g. 40913 (black on white) |
+| 12 mm tape | 12 mm | D1 45010–45021 (one per colour) |
+| 19 mm tape | 19 mm | D1 458xx, e.g. 45803 (black on white) |
+| 24 mm tape | 24 mm | D1 537xx, e.g. 53713 (black on white) |
+| Address | 28 × 89 mm | 99010 |
+| Large address | 36 × 89 mm | 99012 (EU S0722400) |
+| Return address | 25 × 54 mm | 11352 (EU S0722520) |
+| Shipping | 54 × 101 mm | 99014 |
+| Large shipping | 59 × 102 mm | 30256 |
+| Lever arch | 59 × 190 mm | 99019 |
+| Appointment card | 51 × 89 mm | 30374 (EU S0929100), non-adhesive |
 
-## Releases
+Missing a size? Open an issue with the product number.
 
-1. Run the [manual hardware smoke checklist](docs/hardware-smoke-checklist.md) and tick it off in the release PR.
-2. Tag the merged commit `v<count>`, with `<count>` from `scripts/version` there, and push the tag.
-3. The `release` workflow runs the `ci` jobs, checks the tag with `scripts/release-assets`, and publishes the release with `firmware.bin`, `full-flash.bin` and `SHA256SUMS`. Devices see it at their next update check.
+## 🚧 Limitations
 
-## Design notes
+> [!WARNING]
+> **There is no login.** Anyone on your network can print and install firmware. Use it on a home network you trust, never on a public or shared one. ([#26](https://github.com/darkspirit510/esp32-dymo450-duo/issues/26) tracks adding a login.)
 
-### Status is read from one printer at a time
+- One text block per label. No barcodes, QR codes, images, dates or several text boxes.
+- Landscape only, and sizes in cm and mm only.
+- The printer can't tell which tape or label is loaded, so you pick it yourself.
+- The status shows only the printer you're using right now; the other side shows "not checked".
+- Plain HTTP only, so it can't be installed as an app. A home-screen bookmark works.
+- Tested on one board and one printer. The LabelWriter 450 (without Duo) and other DYMO models aren't supported.
 
-The LabelWriter 450 Duo is two printers in one box: the Label printer and the Tape printer. The ESP32 can only read the status of **one of them at a time**. Asking both in turn (`ESC A` alternating between them) makes the Tape printer's replies stall for about 10 s and lose most answers, while asking just one stays reliable (3569/3569 replies over a 1 h soak).
+## 🔧 Development
 
-So the ESP32 checks only the printer that the selected Media needs, as named in the status request (`GET /api/status?printer=tape|label`). The other printer is reported as `not-checked`. When two devices ask for different printers, the ESP32 keeps checking one for at least about 5 s before it switches. The shared print state (`busy` and the current job) doesn't depend on this and is always reported for both.
+Building from source, scripts, tests, releases and design notes are in [docs/development.md](docs/development.md). The full design is in the [v1 spec](docs/v1-spec.md), and the words it uses are defined in the [glossary](GLOSSARY.md).
 
-After both printers were polled, the Tape printer may hold back its next reply until about **10 s after the last `ESC A`** it got. So the ESP32 keeps at most one `ESC A` unanswered and asks again only after the reply, or after 15 s without one. Asking every second restarted the Tape printer's wait each time: it stayed silent for about 100 s, until its input buffer filled, and a tape job meanwhile waited without a word ([#65](https://github.com/darkspirit510/esp32-dymo450-duo/issues/65)). Now a held reply costs about 10 s, and a plain switch from label to tape still answers at once.
+## 🙏 Credits
 
-This is a v1 compromise, kept for now. Revisit it if two devices regularly work on different printers at the same time.
+- [esp32_usb_over_ip](https://github.com/psdscsv/esp32_usb_over_ip): proved that an ESP32-S3 can drive the 450 Duo, and started this project
+- DYMO's [LabelWriter 450 Series Technical Reference](https://download.dymo.com/dymo/technical-data-sheets/LW%20450%20Series%20Technical%20Reference.pdf) and its CUPS driver, mirrored at [matthiasbock/dymo-cups-drivers](https://github.com/matthiasbock/dymo-cups-drivers): printer commands and paper sizes
+- [labelle](https://github.com/labelle-org/labelle), [thermal-label](https://github.com/thermal-label/labelwriter) and [nerdig.es](https://nerdig.es/labelwriter-im-netz-teil1/): notes on the Duo's two USB interfaces and the D1 tape
+- [Arimo](https://github.com/googlefonts/arimo) and [Archivo Narrow](https://github.com/Omnibus-Type/ArchivoNarrow): the bundled fonts
+- Built on [ESP-IDF](https://github.com/espressif/esp-idf) and [Preact](https://preactjs.com/)
 
-Source: the resolutions of *Native ESP-IDF driver spike on the real printer* ([#7](https://github.com/darkspirit510/esp32-dymo450-duo/issues/7)) and *Browser to ESP32 API contract* ([#11](https://github.com/darkspirit510/esp32-dymo450-duo/issues/11)).
+## 📄 License
+
+[MIT](LICENSE). The bundled fonts in [`web/src/fonts/`](web/src/fonts/) are under the SIL Open Font License 1.1; see each family's `OFL.txt`.
+
+---
+
+Built for fun with Claude 🤖❤️ A hobby project with no warranty: use it at your own risk.
+
+Not affiliated with or endorsed by DYMO or Newell Brands. DYMO and LabelWriter are their trademarks.

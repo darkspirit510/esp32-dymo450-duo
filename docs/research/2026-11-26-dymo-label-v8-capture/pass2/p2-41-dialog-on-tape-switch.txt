@@ -1,7 +1,0 @@
-﻿[Window] name='DYMO Label' id='' class='#32770' rect=1188,823,720x309 patterns=Window,Transform
-  [Pane] name='Ja' id='6' class='Button' rect=1420,1047,138x49 patterns=
-  [Pane] name='Nein' id='7' class='Button' rect=1571,1047,138x49 patterns=
-  [Pane] name='Abbrechen' id='2' class='Button' rect=1725,1047,138x49 patterns=
-  [Pane] name='' id='20' class='Static' rect=1239,924,56x56 patterns=
-  [Pane] name='Das aktuelle Etikett wurde geändert. Möchten Sie das Etikett speichern, bevor Sie fortfahren?' id='65535' class='Static' rect=1307,924,531x60 patterns=
-

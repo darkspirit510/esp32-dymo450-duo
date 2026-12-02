@@ -234,7 +234,7 @@ The font picker offers exactly these two families. Underline is drawn by the ren
 
 ### Workbench (iPad and laptop)
 
-Source: *Editor screen layout for iPad and laptop* (#9), variant A. The throwaway prototype is on branch `prototype/editor-layout` (`#a`), never merged.
+Source: *Editor screen layout for iPad and laptop* (#9), variant A.
 
 - **Top bar:** app name on the left, settings gear on the far right. A dot on the gear signals an available update.
 - **Left sidebar, always visible: the media picker.** Two groups, Tape (5 widths) and Paper (6 sizes). Each entry has a to-scale thumbnail, the name and the size in mm. Tape thumbnails take the selected Tape type's colours. One tap selects the Media and, with it, the printer.
@@ -246,7 +246,7 @@ Source: *Editor screen layout for iPad and laptop* (#9), variant A. The throwawa
 
 ### Phone layout
 
-Source: *Workbench layout on a phone* (#23), variant B "Canvas + sheets". The throwaway prototype is on branch `prototype/phone-layout` (`#b`), never merged.
+Source: *Workbench layout on a phone* (#23), variant B "Canvas + sheets".
 
 **Applies when the viewport's shorter side is below 600 CSS px**, in both orientations. Larger screens, including iPad mini portrait, keep the Workbench.
 
@@ -546,7 +546,7 @@ Query: `printer=tape|label` (the printer the selected Media needs), `now=<browse
 }
 ```
 
-- **Only one printer's status is read at a time:** the one named in the request. The other is `not-checked`. If two devices ask for different printers, the ESP32 stays on one for at least about 5 s before switching (README design note). **While a job is waiting or running, the poller stays on the job's printer** [Default].
+- **Only one printer's status is read at a time:** the one named in the request. The other is `not-checked`. If two devices ask for different printers, the ESP32 stays on one for at least about 5 s before switching (design note in [docs/development.md](development.md)). **While a job is waiting or running, the poller stays on the job's printer** [Default].
 - `connected: false` when the 450 Duo is unplugged or switched off.
 - Tape states: `ready`, `no-cassette`, `not-checked`. Label states: `ready`, `paper-out`, `not-checked`. Label `paper-out` appears only after a failed job and clears by itself when paper is reloaded.
 - `busy`: true while a job is `waiting-for-media` or `sending`, or an update is running.
@@ -741,7 +741,7 @@ storage,   data, littlefs, 0x830000, 0x7D0000
 
 ### First install
 
-README only: `scripts/flash` from a clone, or `esptool.py --chip esp32s3 write_flash 0x0 full-flash.bin`.
+README (release file) and docs/development.md (clone): `scripts/flash` from a clone, or `esptool.py --chip esp32s3 write_flash 0x0 full-flash.bin`.
 
 ## 17. Repo, stack and build
 
@@ -802,7 +802,7 @@ Plain bash, `set -euo pipefail`, nothing extra to install on macOS or Linux (Win
 - `flash` and `deploy` always run `scripts/build` first; `--no-build` skips it.
 - `deploy` uploads with `curl` to `POST /api/ota/upload` (host default `dymo.local`), refuses while `busy`, waits for the reboot, and polls status until the reported version equals the built one. Anything else fails the script. Only a new boot counts (its `bootId` from `GET /api/diagnostics` differs from the one before the upload), and only once `lastUpdate.result` is `ok`, which the device reports after the self-test passed [Default].
 - **Version:** `<count>` = `git rev-list --count HEAD`, e.g. `142-gabc1234-dirty`. The same string goes into `PROJECT_VER` and the web build constant.
-- **Prerequisites:** each script checks only what it needs and fails with a one-line fix hint (Node per `.nvmrc`, `IDF_PATH` and `idf.py --version` = v6.1.1, Docker, `curl`, a serial port). The README lists them and the verb table.
+- **Prerequisites:** each script checks only what it needs and fails with a one-line fix hint (Node per `.nvmrc`, `IDF_PATH` and `idf.py --version` = v6.1.1, Docker, `curl`, a serial port). [docs/development.md](development.md) lists them and the verb table.
 
 ### Dependency updates
 
@@ -939,11 +939,11 @@ Decision tickets of the map (closed issues in this repository's tracker):
 - *How to test-drive ESP-IDF firmware and a browser rasterizer* (#3)
 - *Wi-Fi provisioning options on ESP-IDF* (#4)
 - *OTA updates and GitHub release builds for ESP-IDF* (#5)
-- *Screenshot checklist for later DYMO Label features* (#6); text capture in [`docs/research/2026-11-26-dymo-label-v8-capture/`](research/2026-11-26-dymo-label-v8-capture/)
+- *Screenshot checklist for later DYMO Label features* (#6)
 - *Native ESP-IDF driver spike on the real printer* (#7)
 - *How the media catalogue is defined and extended* (#8)
-- *Editor screen layout for iPad and laptop* (#9); prototype branch `prototype/editor-layout`
-- *Text fit and tape auto-length rules* (#10); prototype branch `prototype/text-fit`
+- *Editor screen layout for iPad and laptop* (#9)
+- *Text fit and tape auto-length rules* (#10)
 - *Browser to ESP32 API contract* (#11)
 - *Wi-Fi, hostname and access control* (#12)
 - *Repo layout and web stack* (#13)
@@ -953,10 +953,9 @@ Decision tickets of the map (closed issues in this repository's tracker):
 - *Local build and deploy script* (#17)
 - *OTA update flow and release pipeline* (#18)
 - *Print feedback and failure handling* (#19)
-- *Workbench layout on a phone* (#23); prototype branch `prototype/phone-layout`
+- *Workbench layout on a phone* (#23)
 - *Device logs and diagnostics in the browser* (#27)
 - *Device clock: NTP with configurable server and browser-time fallback* (#30)
 - *Remembering last-used Media and Tape type* (#32)
 - *API code spelling: kebab-case or snake_case* (#35)
 
-Research findings live on the unmerged `research/*` branches linked from tickets #2–#5.

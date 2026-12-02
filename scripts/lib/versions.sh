@@ -1,5 +1,5 @@
 # Pinned toolchain versions, read by the scripts. Renovate updates these lines.
-# The ESP-IDF version must match the CI container in .github/workflows/ci.yml and the README.
+# The ESP-IDF version must match the CI container in .github/workflows/ci.yml and docs/development.md.
 
 IDF_VERSION="v6.1.1"
 IDF_IMAGE="espressif/idf:${IDF_VERSION}"

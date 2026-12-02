@@ -204,15 +204,26 @@ describe('pinned versions', () => {
     expect(pkg.devDependencies['playwright']).toBe(pkg.devDependencies['@playwright/test']);
   });
 
-  it('uses the same ESP-IDF version in the scripts, the CI container and the README', () => {
+  it('uses the same ESP-IDF version in the scripts, the CI container and the development guide', () => {
     const ci = readFileSync(join(repoRoot, '.github/workflows/ci.yml'), 'utf8');
-    const readme = readFileSync(join(repoRoot, 'README.md'), 'utf8');
+    const guide = readFileSync(join(repoRoot, 'docs/development.md'), 'utf8');
     const ciTags = [...ci.matchAll(/espressif\/idf:(\S+)/g)].map((m) => m[1]);
 
     expect(idfVersion).toMatch(/^v\d+\.\d+\.\d+$/);
     expect(ciTags.length).toBeGreaterThan(0);
     expect(new Set(ciTags)).toEqual(new Set([idfVersion]));
-    expect(readme).toContain(`<!-- renovate: espressif/idf -->ESP-IDF ${idfVersion} `);
+    expect(guide).toContain(`<!-- renovate: espressif/idf -->ESP-IDF ${idfVersion} `);
+  });
+
+  it('lets Renovate bump the ESP-IDF version in the development guide', () => {
+    const renovate = JSON.parse(readFileSync(join(repoRoot, 'renovate.json'), 'utf8')) as {
+      customManagers: { managerFilePatterns: string[]; matchStrings: string[] }[];
+    };
+    const marker = renovate.customManagers.find((manager) =>
+      manager.matchStrings.some((match) => match.startsWith('<!-- renovate: espressif/idf -->')),
+    );
+
+    expect(marker?.managerFilePatterns).toEqual(['/^docs/development\\.md$/']);
   });
 });
 

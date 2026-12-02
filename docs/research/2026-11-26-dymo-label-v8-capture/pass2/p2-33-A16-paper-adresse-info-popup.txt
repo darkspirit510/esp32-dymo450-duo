@@ -1,7 +1,0 @@
-﻿SKU  Farbe  Etiketten pro Rolle  Rollen pro Kiste  Material
-Braun  130  1  Festliche Etiketten  Kaufen   
-Grün  130  1  Festliche Etiketten  Kaufen   
-Rot  130  1  Festliche Etiketten  Kaufen   
-Weiß  130  24  Klebend  Kaufen   
-Weiß  130  2  Klebend  Kaufen   
-Gelb/Grün/Rosa/Blau  130  4  Klebend  Kaufen   
