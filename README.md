@@ -19,7 +19,7 @@ Print labels on a DYMO LabelWriter 450 Duo from any browser. An ESP32-S3 board p
 
 ## 💡 Why
 
-The [LabelWriter 450 Duo](https://www.dymo.com/en_GB/labelwriter-450-duo.html) is two printers in one box: paper labels on one side, plastic D1 tape on the other. It only talks USB. [esp32_usb_over_ip](https://github.com/psdscsv/esp32_usb_over_ip) put it on the network and worked, but printing still needed DYMO's software, which meant a Windows VM just for labels.
+The LabelWriter 450 Duo ([DYMO product sheet](https://download.dymo.com/dymo/Sell%20Sheets/LW_450_Duo_Product_Sheet_US.pdf)) is two printers in one box: paper labels on one side, plastic D1 tape on the other. It only talks USB. [esp32_usb_over_ip](https://github.com/psdscsv/esp32_usb_over_ip) put it on the network and worked, but printing still needed DYMO's software, which meant a Windows VM just for labels.
 
 This project moves the whole thing onto the ESP32. You design the label in the browser, and the ESP32 sends it to the printer directly. The printer commands come from DYMO's own technical reference and its open-source CUPS driver ([dymo-cups-drivers](https://github.com/matthiasbock/dymo-cups-drivers)).
 
