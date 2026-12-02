@@ -14,7 +14,7 @@
     {
       "customType": "regex",
       "description": "Documented local ESP-IDF version",
-      "managerFilePatterns": ["/^README\\.md$/"],
+      "managerFilePatterns": ["/^docs/development\\.md$/"],
       "matchStrings": ["<!-- renovate: espressif/idf -->ESP-IDF (?<currentValue>v[0-9.]+)"],
       "depNameTemplate": "espressif/idf",
       "datasourceTemplate": "docker"

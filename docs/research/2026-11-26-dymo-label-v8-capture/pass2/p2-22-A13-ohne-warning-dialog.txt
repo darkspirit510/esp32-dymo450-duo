@@ -1,4 +1,0 @@
-﻿[Window] name='' id='' class='Popup' rect=1115,280,156x45 patterns=SynchronizedInput
-  [ToolTip] name='Textskalierung' id='' class='ToolTip' rect=1115,280,156x45 patterns=SynchronizedInput
-    [Text] name='Textskalierung' id='' class='TextBlock' rect=1127,289,132x28 patterns=SynchronizedInput
-
