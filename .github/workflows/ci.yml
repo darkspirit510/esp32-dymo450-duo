@@ -4,9 +4,10 @@ name: ci
 # Tags are left to the release workflow, which runs these same jobs through workflow_call.
 # Pushes and PRs that only touch docs skip ci (later patterns win); workflow_call has no filter, so
 # releases always build. With required status checks, a skipped run would leave them pending.
+# Pushes run on main only: a branch gets ci through its PR, so each PR runs every job once.
 on:
   push:
-    branches: ['**']
+    branches: ['main']
     paths:
       - '**'
       - '!**.md'
