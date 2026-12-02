@@ -2,10 +2,26 @@ name: ci
 
 # No build logic here: every step calls a script, so CI and local runs do the same thing.
 # Tags are left to the release workflow, which runs these same jobs through workflow_call.
+# Pushes and PRs that only touch docs skip ci (later patterns win); workflow_call has no filter, so
+# releases always build. With required status checks, a skipped run would leave them pending.
 on:
   push:
     branches: ['**']
+    paths:
+      - '**'
+      - '!**.md'
+      - '!LICENSE'
+      - '!docs/images/**'
+      # read by the version tests in web/tests/scripts.test.ts
+      - 'docs/development.md'
   pull_request:
+    paths:
+      - '**'
+      - '!**.md'
+      - '!LICENSE'
+      - '!docs/images/**'
+      # read by the version tests in web/tests/scripts.test.ts
+      - 'docs/development.md'
   workflow_call:
 
 permissions:
