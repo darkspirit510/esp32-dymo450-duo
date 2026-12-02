@@ -26,6 +26,7 @@ esp_err_t PortalServer::start() {
     config.stack_size = kStackBytes;
     config.uri_match_fn = httpd_uri_match_wildcard;
     config.lru_purge_enable = true;
+    config.max_open_sockets = kMaxOpenSockets;
     esp_err_t err = httpd_start(&handle_, &config);
     if (err != ESP_OK) {
         ESP_LOGE(kTag, "httpd_start failed: %s", esp_err_to_name(err));

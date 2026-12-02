@@ -36,3 +36,7 @@ CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
 
 # Browsers send long headers; the default 512 bytes is too tight for some.
 CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
+
+# The socket table is shared by the web server, Setup mode's captive DNS and the update check; the default 10 is
+# filled by one browser's kept-alive connections (see the budget in main/main.cpp).
+CONFIG_LWIP_MAX_SOCKETS=16

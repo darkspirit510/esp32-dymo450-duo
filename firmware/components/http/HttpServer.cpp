@@ -70,6 +70,7 @@ esp_err_t HttpServer::start(uint16_t port) {
     config.max_uri_handlers = 24;
     // Several open pages poll every second; drop the least recently used socket rather than refuse a new one.
     config.lru_purge_enable = true;
+    config.max_open_sockets = kMaxOpenSockets;
     esp_err_t err = httpd_start(&handle_, &config);
     if (err != ESP_OK) {
         ESP_LOGE(kTag, "httpd_start failed: %s", esp_err_to_name(err));

@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <mutex>
 #include <span>
@@ -74,6 +75,16 @@ constexpr TickType_t kUpdatePass = pdMS_TO_TICKS(30 * 1000);
 constexpr TickType_t kSelfTestPass = pdMS_TO_TICKS(500);
 /// TLS with the certificate bundle needs more than the default task stack.
 constexpr uint32_t kTlsStackBytes = 10240;
+
+/// lwIP's socket table is shared by everything. A web server takes its open connections plus 3 of its own (the
+/// portal and the designer's server never run together), Setup mode's captive DNS 1, and the update check or a
+/// GitHub install 2 (an HTTPS request and its redirect). With the default 10, a browser's kept-alive connections
+/// filled the table: Check now failed with "Failed to create socket" and Setup mode refused connections (ENFILE).
+constexpr int kServerSockets = std::max(http::HttpServer::kMaxOpenSockets, PortalServer::kMaxOpenSockets) + 3;
+constexpr int kCaptiveDnsSockets = 1;
+constexpr int kOutgoingSockets = 2;
+static_assert(CONFIG_LWIP_MAX_SOCKETS >= kServerSockets + kCaptiveDnsSockets + kOutgoingSockets,
+              "raise CONFIG_LWIP_MAX_SOCKETS in sdkconfig.defaults");
 
 printer_usb::UsbHostTransport* usbTransport = nullptr;
 printer::PrinterCore* printerCore = nullptr;
