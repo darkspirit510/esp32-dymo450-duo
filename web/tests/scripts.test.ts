@@ -227,9 +227,16 @@ describe('pinned versions', () => {
       "      - 'docs/development.md'",
     ].join('\n');
 
-    expect(ci).toContain(`  push:\n    branches: ['**']\n${filter}\n`);
+    expect(ci).toContain(`  push:\n    branches: ['main']\n${filter}\n`);
     expect(ci).toContain(`  pull_request:\n${filter}\n`);
     expect(ci).toMatch(/\n  workflow_call:\n\n/);
+  });
+
+  it('runs ci on pushes to main only, so each PR runs every job once', () => {
+    const ci = readFileSync(join(repoRoot, '.github/workflows/ci.yml'), 'utf8');
+    const pushBranches = [...ci.matchAll(/^ {2}push:\n {4}branches: (.+)$/gm)].map((m) => m[1]);
+
+    expect(pushBranches).toEqual(["['main']"]);
   });
 
   it('lets Renovate bump the ESP-IDF version in the development guide', () => {
