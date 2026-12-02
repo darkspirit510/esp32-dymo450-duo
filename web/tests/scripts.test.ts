@@ -215,6 +215,23 @@ describe('pinned versions', () => {
     expect(guide).toContain(`<!-- renovate: espressif/idf -->ESP-IDF ${idfVersion} `);
   });
 
+  it('skips ci on push and pull request when only docs change, but not for the development guide', () => {
+    const ci = readFileSync(join(repoRoot, '.github/workflows/ci.yml'), 'utf8');
+    const filter = [
+      '    paths:',
+      "      - '**'",
+      "      - '!**.md'",
+      "      - '!LICENSE'",
+      "      - '!docs/images/**'",
+      '      # read by the version tests in web/tests/scripts.test.ts',
+      "      - 'docs/development.md'",
+    ].join('\n');
+
+    expect(ci).toContain(`  push:\n    branches: ['**']\n${filter}\n`);
+    expect(ci).toContain(`  pull_request:\n${filter}\n`);
+    expect(ci).toMatch(/\n  workflow_call:\n\n/);
+  });
+
   it('lets Renovate bump the ESP-IDF version in the development guide', () => {
     const renovate = JSON.parse(readFileSync(join(repoRoot, 'renovate.json'), 'utf8')) as {
       customManagers: { managerFilePatterns: string[]; matchStrings: string[] }[];
