@@ -341,3 +341,117 @@ describe('FitModel with empty text', () => {
     expect(model.layout(design({ text: ' '.repeat(500) }), media('tape-12')).length).toBe(40);
   });
 });
+
+/** A 10 × 4 pixel image, as uploaded; its pixels don't matter to the layout. */
+const SOURCE = { width: 10, height: 4, data: new Uint8ClampedArray(10 * 4 * 4) };
+
+function withImage(changes: Partial<NonNullable<Design['image']>>, designChanges: Partial<Design> = {}): Design {
+  return design({ image: { source: SOURCE, side: 'left', heightMm: 100, photo: false, ...changes }, ...designChanges });
+}
+
+// 12 mm tape is 64 dots across at 180 dpi. The full band takes the 10 × 4 image 16 times:
+// 160 × 64 dots = 22.578 × 9.031 mm.
+describe('FitModel with an image', () => {
+  it('docks the image at the start and grows Auto length tape by its width and the 2 mm gap', () => {
+    // 'Test' fits the band at 7.853 mm: 2 em = 15.706 mm.
+    const layout = model.layout(withImage({}), media('tape-12'));
+
+    expect(layout.image).toMatchObject({ widthDots: 160, heightDots: 64 });
+    expect(layout.image!.x).toBeCloseTo(10.5, 6);
+    expect(layout.image!.width).toBeCloseTo(22.578, 3);
+    expect(layout.image!.height).toBeCloseTo(9.031, 3);
+    expect(layout.length).toBeCloseTo(15.706 + 22.578 + 2 + 21, 3);
+    expect(layout.frame[0]).toBeCloseTo(10.5 + 22.578 + 2, 3);
+    expect(layout.frame[1]).toBeCloseTo(layout.length - 10.5, 6);
+    expect(layout.contentFrame[0]).toBeCloseTo(10.5, 6);
+  });
+
+  it('docks the image at the end, the text keeping the start', () => {
+    const layout = model.layout(withImage({ side: 'right' }), media('tape-12'));
+
+    expect(layout.frame[0]).toBeCloseTo(10.5, 6);
+    expect(layout.frame[1]).toBeCloseTo(10.5 + 15.706, 3);
+    expect(layout.image!.x).toBeCloseTo(10.5 + 15.706 + 2, 3);
+  });
+
+  it('prints an image without text, centred and without the gap', () => {
+    const layout = model.layout(withImage({}, { text: ' ' }), media('tape-12'));
+
+    expect(layout.empty).toBe(false);
+    expect(layout.lines).toEqual([]);
+    expect(layout.length).toBeCloseTo(22.578 + 21, 3);
+    expect(layout.image!.x).toBeCloseTo(10.5, 6);
+  });
+
+  it('centres an image without text on a Fixed length', () => {
+    const layout = model.layout(withImage({}, { text: '', ...fixed(10) }), media('tape-12'));
+
+    expect(layout.image!.x).toBeCloseTo(10.5 + (79 - 22.578) / 2, 3);
+  });
+
+  it('never draws the image taller than the band', () => {
+    expect(model.layout(withImage({ heightMm: 50 }), media('tape-12')).image!.heightDots).toBe(64);
+  });
+
+  it('snaps a sharp image to whole multiples of its pixels, and scales a photo freely', () => {
+    // 6 mm = 42.5 dots: a sharp image takes 10 × 4 = 40, a photo 43.
+    expect(model.layout(withImage({ heightMm: 6 }), media('tape-12')).image).toMatchObject({ widthDots: 100, heightDots: 40 });
+    expect(model.layout(withImage({ heightMm: 6, photo: true }), media('tape-12')).image).toMatchObject({ widthDots: 108, heightDots: 43 });
+  });
+
+  it('places a smaller image across the band by the vertical alignment', () => {
+    const top = model.layout(withImage({ heightMm: 6 }, { verticalAlign: 'top' }), media('tape-12'));
+    const middle = model.layout(withImage({ heightMm: 6 }), media('tape-12'));
+    const bottom = model.layout(withImage({ heightMm: 6 }, { verticalAlign: 'bottom' }), media('tape-12'));
+    const height = (40 * 25.4) / 180;
+
+    expect(top.image!.y).toBeCloseTo(top.band[0], 9);
+    expect(middle.image!.y).toBeCloseTo(top.band[0] + (9.031 - height) / 2, 3);
+    expect(bottom.image!.y).toBeCloseTo(top.band[1] - height, 9);
+  });
+
+  it('fits the text into the frame the image leaves on paper', () => {
+    // 10 mm = 118.1 dots at 300 dpi: 29 × 4 = 116 dots high, 290 wide = 24.553 mm.
+    // The text frame is 34.995–80.458 mm: 45.463 mm for 8 em.
+    const layout = model.layout(withImage({ heightMm: 10 }, { text: 'Musterfirma GmbH' }), media('paper-28x89'));
+
+    expect(layout.image!.width).toBeCloseTo(24.553, 3);
+    expect(layout.frame[0]).toBeCloseTo(34.995, 3);
+    expect(layout.contentFrame).toEqual([expect.closeTo(8.442, 3), expect.closeTo(80.458, 3)]);
+    expect(layout.sizeMm).toBeCloseTo(45.463 / 8, 3);
+    expect(layout.warnings).toEqual([]);
+  });
+
+  it('warns when the image is wider than the frame, and clips the text that has no room left', () => {
+    // A 40 × 4 image across 12 mm tape is 90.3 mm wide, more than the 19 mm frame of 4 cm tape.
+    const wide = { width: 40, height: 4, data: new Uint8ClampedArray(40 * 4 * 4) };
+    const layout = model.layout(withImage({ source: wide }, fixed(4)), media('tape-12'));
+
+    expect(layout.image!.clipped).toBe(true);
+    expect(layout.warnings).toEqual(['image-clipped', 'text-clipped']);
+  });
+
+  it('has no image without one', () => {
+    const layout = model.layout(design({}), media('tape-12'));
+
+    expect(layout.image).toBeNull();
+    expect(layout.contentFrame).toEqual(layout.frame);
+  });
+});
+
+describe('FitModel content extent', () => {
+  it('spans the image and the text as drawn, past the frame where they overflow', () => {
+    // 'a' × 200 at 12 pt (4.233 mm, 0.5 em each) is 423.3 mm, centred on the 72.016 mm frame.
+    const layout = model.layout(design({ text: 'a'.repeat(200), fit: 'none' }), media('paper-28x89'));
+
+    expect(layout.extent[0]).toBeCloseTo(44.45 - 211.667, 2);
+    expect(layout.extent[1]).toBeCloseTo(44.45 + 211.667, 2);
+  });
+
+  it('is the image alone when there is no text', () => {
+    const layout = model.layout(withImage({}, { text: '' }), media('tape-12'));
+
+    expect(layout.extent[0]).toBeCloseTo(layout.image!.x, 9);
+    expect(layout.extent[1]).toBeCloseTo(layout.image!.x + layout.image!.width, 9);
+  });
+});

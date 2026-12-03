@@ -6,13 +6,14 @@ import { TAPE_MAX_MM, TAPE_MIN_MM } from '../design/FitModel.ts';
 
 /*
  * The Draft: the Design as one versioned localStorage value, without Media or Tape type
- * (those come from Last printed Media). Bad JSON or an unknown version discards it; in a valid
+ * (those come from Last printed Media) and without its Image (kept for the session only). Bad JSON or an unknown version discards it; in a valid
  * Draft each field no longer valid falls back to its own default and the rest is kept.
  */
 const DRAFT_VERSION = 1;
 
 export function serializeDraft(design: Design): string {
-  return JSON.stringify({ version: DRAFT_VERSION, ...design });
+  const { image: _image, ...kept } = design;
+  return JSON.stringify({ version: DRAFT_VERSION, ...kept });
 }
 
 export function parseDraft(json: string | null): Design {
@@ -47,6 +48,7 @@ export function parseDraft(json: string | null): Design {
           ? fixedCm
           : NEW_DESIGN.tapeLength.fixedCm,
     },
+    image: null,
   };
 }
 

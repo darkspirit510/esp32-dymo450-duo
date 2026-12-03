@@ -15,7 +15,7 @@ interface PhoneFootProps {
 
 /**
  * The status line (printer pill and summary, with the print banner above it) and the bottom bar:
- * Format and Tape tabs, copies −/+ and a wide Print, which turns into progress, Cancel and ✓.
+ * Format, Image and Tape tabs, copies −/+ and a wide Print, which turns into progress, Cancel and ✓.
  */
 export function PhoneFoot({ state, ui, shown }: PhoneFootProps) {
   const t = useI18n();
@@ -36,6 +36,7 @@ export function PhoneFoot({ state, ui, shown }: PhoneFootProps) {
       </div>
       <div class="bottom-bar">
         {tab('format', 'Aa', t.t('toolbar.label'))}
+        {tab('image', '▣', t.t('image.label'))}
         {state.media.value.kind === 'tape' && tab('tape', '▭', t.t('media.tape'))}
         <Copies state={state} />
         <PrintButton state={state} />

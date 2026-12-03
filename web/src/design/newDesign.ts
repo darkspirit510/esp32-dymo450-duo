@@ -15,4 +15,5 @@ export const NEW_DESIGN: Design = Object.freeze({
   horizontalAlign: 'center',
   verticalAlign: 'middle',
   tapeLength: Object.freeze({ mode: 'auto', fixedCm: 4 }),
+  image: null,
 });

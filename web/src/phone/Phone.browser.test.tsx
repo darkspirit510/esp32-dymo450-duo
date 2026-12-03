@@ -2,6 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { loadBundledFonts } from '../fonts/loadBundledFonts.ts';
 import { harness, receivedJobs, renderApp } from '../testing/appHarness.tsx';
+import { pictureFile } from '../testing/pictureFile.ts';
 
 type Screen = Awaited<ReturnType<typeof renderApp>>;
 
@@ -74,7 +75,7 @@ describe('Portrait', () => {
     await expect.element(screen.getByRole('textbox', { name: 'Label text' })).toBeVisible();
     await expect.element(screen.getByRole('status').getByText('Tape printer')).toBeVisible();
     await expect.element(screen.getByRole('status').getByText('Ready')).toBeVisible();
-    await expect.element(screen.getByText('Nothing to print: type some text')).toBeVisible();
+    await expect.element(screen.getByText('Nothing to print: type some text or add an image')).toBeVisible();
     for (const name of ['Format', 'Tape', 'Fewer copies', 'More copies']) {
       await expect.element(screen.getByRole('button', { name, exact: true })).toBeVisible();
     }
@@ -131,6 +132,26 @@ describe('Sheets', () => {
 
     await sheet.getByRole('button', { name: 'Close' }).click();
     await expect.element(screen.getByRole('region', { name: 'Format' })).not.toBeInTheDocument();
+  });
+
+  it('opens the Image sheet from the bottom bar: add, then position, height, Photo, Replace and Delete as labelled rows', async () => {
+    const screen = await renderApp();
+
+    await screen.getByRole('button', { name: 'Image', exact: true }).click();
+    const sheet = screen.getByRole('region', { name: 'Image' });
+    await sheet.getByLabelText('Image…').upload(await pictureFile());
+
+    await expect.element(screen.getByRole('img', { name: 'Image' })).toBeVisible();
+    for (const caption of ['Image position', 'Image height', 'Photo', 'Replace']) {
+      await expect.element(sheet.getByText(caption, { exact: true }).first()).toBeVisible();
+    }
+    const targets = [...sheet.element().querySelectorAll('button, label.btn')].filter((element) => !element.matches('.sheet-close'));
+    expect(targets.length).toBeGreaterThanOrEqual(5);
+    for (const target of targets) {
+      expect(rect(target).height).toBeGreaterThanOrEqual(44);
+    }
+    await sheet.getByRole('button', { name: 'Delete image' }).click();
+    await expect.element(screen.getByRole('img', { name: 'Image' })).not.toBeInTheDocument();
   });
 
   it('lays Format out as labelled rows with 44 px targets, formatting the whole block', async () => {

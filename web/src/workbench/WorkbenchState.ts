@@ -4,15 +4,20 @@ import { renderTestPattern } from '../calibration/testPattern.ts';
 import type { DeviceApi } from '../api/DeviceApi.ts';
 import type { Job, PrinterKind } from '../api/Job.ts';
 import type { Design } from '../design/Design.ts';
+import type { DesignImage } from '../design/DesignImage.ts';
 import type { Layout } from '../design/Layout.ts';
 import { FitModel } from '../design/FitModel.ts';
 import type { TextMeasure } from '../design/TextMeasure.ts';
+import type { DotMask } from '../image/DotMask.ts';
+import { toDots } from '../image/toDots.ts';
 import type { MessageKey } from '../i18n/Messages.ts';
 import { MEDIA, TAPE_TYPES } from '../media/catalogue.ts';
+import { bandMm } from '../media/dots.ts';
 import type { Media } from '../media/Media.ts';
 import type { TapeType } from '../media/TapeType.ts';
 import type { BrowserSettings } from '../persistence/BrowserSettings.ts';
 import { printQuery } from '../print/printQuery.ts';
+import type { RgbaImage } from '../raster/rasterize.ts';
 import { rasterize } from '../raster/rasterize.ts';
 import { render } from '../render/render.ts';
 import { lastPrintedSelection } from './lastPrintedSelection.ts';
@@ -24,7 +29,7 @@ export const MIN_COPIES = 1;
 export const MAX_COPIES = 99;
 
 /**
- * What the Workbench shows and edits: the Design (saved as the Draft on every edit), the selected
+ * What the Workbench shows and edits: the Design (saved as the Draft on every edit, without its Image), the selected
  * Media and Tape type, copies, the latest status poll and Print. Components read the signals and call
  * the methods; nothing here touches the DOM, apart from the renderer's offscreen canvas on Print.
  */
@@ -36,6 +41,8 @@ export class WorkbenchState {
   readonly poll = signal<PollResult>({ kind: 'pending' });
   /** True while the print upload is on its way. */
   readonly sending = signal(false);
+  /** The last file picked for the Image could not be read, until the next Image or edit. */
+  readonly imageUnreadable = signal(false);
   /** The API code of the last Print that was refused, until the next edit. */
   readonly printError = signal<string | null>(null);
 
@@ -110,6 +117,8 @@ export class WorkbenchState {
   /** What the last job sent, kept for Retry while its failure banner shows. */
   private snapshot: PrintSnapshot | null = null;
   private printedTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The last Image drawn as dots, kept while picture, size and Photo stay the same. */
+  private dotsCache: { readonly key: readonly unknown[]; readonly mask: DotMask } | null = null;
 
   constructor(
     private readonly api: DeviceApi,
@@ -127,8 +136,53 @@ export class WorkbenchState {
   edit(changes: Partial<Design>): void {
     this.design.value = { ...this.design.value, ...changes };
     this.settings.saveDraft(this.design.value);
+    this.imageUnreadable.value = false;
     this.printError.value = null;
     this.dropBanner();
+  }
+
+  /**
+   * Puts a decoded picture in as the Image. A new Image starts at the start of the Media, as tall as the
+   * band and cut sharp; a replaced one keeps its side, size and Photo.
+   */
+  addImage(source: RgbaImage): void {
+    const current = this.design.value.image;
+    this.edit({
+      image: current === null ? { source, side: 'left', heightMm: bandMm(this.media.value), photo: false } : { ...current, source },
+    });
+  }
+
+  editImage(changes: Partial<Omit<DesignImage, 'source'>>): void {
+    const current = this.design.value.image;
+    if (current !== null) {
+      this.edit({ image: { ...current, ...changes } });
+    }
+  }
+
+  removeImage(): void {
+    this.edit({ image: null });
+  }
+
+  /**
+   * The Image as printer dots at its drawn size, for the preview, or `null` without one. Drawn again only
+   * when the picture, its size in dots or Photo change, so typing never redraws it.
+   */
+  imageDots(): DotMask | null {
+    const image = this.design.value.image;
+    const placed = this.layout.value.image;
+    if (image === null || placed === null) {
+      return null;
+    }
+    const key = [image.source, placed.widthDots, placed.heightDots, image.photo];
+    if (this.dotsCache === null || this.dotsCache.key.some((part, i) => part !== key[i])) {
+      this.dotsCache = { key, mask: toDots(image.source, placed.widthDots, placed.heightDots, image.photo) };
+    }
+    return this.dotsCache.mask;
+  }
+
+  /** A picked file was no image the browser could read: the Image stays as it was. */
+  rejectImage(): void {
+    this.imageUnreadable.value = true;
   }
 
   /** Switching keeps the text and all formatting; Fit re-fits to the new band. */
@@ -139,6 +193,11 @@ export class WorkbenchState {
     }
     this.media.value = media;
     this.printError.value = null;
+    // The Image shrinks to a narrower band, and stays that size when switching back.
+    const image = this.design.value.image;
+    if (image !== null && image.heightMm > bandMm(media)) {
+      this.design.value = { ...this.design.value, image: { ...image, heightMm: bandMm(media) } };
+    }
   }
 
   selectTapeType(tapeType: TapeType): void {
