@@ -3,7 +3,7 @@ import { FONT_SIZES_PT, stepFontSize } from './fontSizes.ts';
 import { NEW_DESIGN } from './newDesign.ts';
 
 describe('NEW_DESIGN', () => {
-  it('is Arimo 12 pt, no bold/italic/underline, Centre, Middle, Fit, Auto length, with no text', () => {
+  it('is Arimo 12 pt, no bold/italic/underline, Centre, Middle, Fit, Auto length, with no text and no Image', () => {
     expect(NEW_DESIGN).toEqual({
       text: '',
       font: 'Arimo',
@@ -15,6 +15,7 @@ describe('NEW_DESIGN', () => {
       horizontalAlign: 'center',
       verticalAlign: 'middle',
       tapeLength: { mode: 'auto', fixedCm: 4 },
+      image: null,
     });
   });
 

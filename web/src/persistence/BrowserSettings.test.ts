@@ -45,6 +45,7 @@ const SAVED: Design = {
   horizontalAlign: 'left',
   verticalAlign: 'top',
   tapeLength: { mode: 'fixed', fixedCm: 7.5 },
+  image: null,
 };
 
 describe('UI language and rulers', () => {
@@ -78,6 +79,15 @@ describe('Draft', () => {
     const storage = memoryStorage();
     new BrowserSettings(storage).saveDraft(SAVED);
 
+    expect(new BrowserSettings(storage).draft()).toEqual(SAVED);
+  });
+
+  it('never keeps the Image: a reload starts without it', () => {
+    const storage = memoryStorage();
+    const image = { source: { width: 1, height: 1, data: new Uint8ClampedArray(4) }, side: 'right', heightMm: 9, photo: true } as const;
+    new BrowserSettings(storage).saveDraft({ ...SAVED, image });
+
+    expect(storage().getItem(DRAFT_KEY)).not.toContain('image');
     expect(new BrowserSettings(storage).draft()).toEqual(SAVED);
   });
 

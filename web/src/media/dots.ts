@@ -24,6 +24,12 @@ export function alongImageablePoints(media: Media): readonly [number, number] {
   return [page - y1, page - y0];
 }
 
+/** The printable band across a Media, in mm: the tallest an Image can be. */
+export function bandMm(media: Media): number {
+  const [x0, , x1] = media.ppd.imageableArea;
+  return ((x1 - x0) / POINTS_PER_INCH) * 25.4;
+}
+
 /** Derives a Media's band (and, for paper, page length) in dots from its PPD points. */
 export function mediaDots(media: Media): MediaDots {
   const dpi = dpiOf(media);

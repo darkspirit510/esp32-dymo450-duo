@@ -1,6 +1,8 @@
 import type { Design } from '../design/Design.ts';
 import { FitModel } from '../design/FitModel.ts';
 import type { TextMeasure } from '../design/TextMeasure.ts';
+import { paintDots } from '../image/paintDots.ts';
+import { toDots } from '../image/toDots.ts';
 import type { Media } from '../media/Media.ts';
 import { rasterGeometry } from '../raster/geometry.ts';
 import { CanvasTextMeasure } from './CanvasTextMeasure.ts';
@@ -16,8 +18,9 @@ let sharedMeasure: TextMeasure | undefined;
 
 /**
  * Draws a Design on a Media at the printer's resolution: 180 dpi over the whole tape length,
- * 300 dpi over the paper's imageable area. Text is laid out by the FitModel, clipped at the text
- * frame, and underlined here (canvas has no underline). The bundled fonts must be loaded first.
+ * 300 dpi over the paper's imageable area. Text and Image are laid out by the FitModel. The Image is
+ * drawn dot for dot at its place, clipped at the frame; text is clipped at the text frame and
+ * underlined here (canvas has no underline). The bundled fonts must be loaded first.
  */
 export function render(design: Design, media: Media, measure?: TextMeasure): RenderedLabel {
   const layout = new FitModel(measure ?? (sharedMeasure ??= new CanvasTextMeasure())).layout(design, media);
@@ -30,6 +33,20 @@ export function render(design: Design, media: Media, measure?: TextMeasure): Ren
   const pxPerMm = geometry.dpi / MM_PER_INCH;
   const x = (mm: number) => mm * pxPerMm - geometry.alongStart;
   const y = (mm: number) => mm * pxPerMm - geometry.acrossStart;
+
+  if (design.image !== null && layout.image !== null) {
+    const placed = layout.image;
+    const mask = toDots(design.image.source, placed.widthDots, placed.heightDots, design.image.photo);
+    const dots = new OffscreenCanvas(mask.width, mask.height);
+    dots.getContext('2d')?.putImageData(new ImageData(paintDots(mask, '#000000'), mask.width, mask.height), 0, 0);
+    context.save();
+    context.beginPath();
+    context.rect(x(layout.contentFrame[0]), 0, (layout.contentFrame[1] - layout.contentFrame[0]) * pxPerMm, geometry.width);
+    context.clip();
+    // On whole dots, so every pixel of the Image prints as the same block of dots.
+    context.drawImage(dots, Math.round(x(placed.x)), Math.round(y(placed.y)));
+    context.restore();
+  }
 
   context.beginPath();
   context.rect(x(layout.frame[0]), y(layout.band[0]), (layout.frame[1] - layout.frame[0]) * pxPerMm, (layout.band[1] - layout.band[0]) * pxPerMm);

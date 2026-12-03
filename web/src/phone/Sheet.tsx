@@ -1,6 +1,7 @@
 import { useI18n } from '../i18n/I18nContext.ts';
 import type { MessageKey } from '../i18n/Messages.ts';
 import { Icon } from '../workbench/Icon.tsx';
+import { ImageControls } from '../workbench/ImageControls.tsx';
 import { MediaPicker } from '../workbench/MediaPicker.tsx';
 import { TapeLength } from '../workbench/TapeLength.tsx';
 import { TapeTypeSwatches } from '../workbench/TapeTypeSwatches.tsx';
@@ -11,6 +12,7 @@ import type { PhoneUi, SheetKind } from './PhoneUi.ts';
 const TITLES: Readonly<Record<SheetKind, MessageKey>> = {
   media: 'media.picker',
   format: 'toolbar.label',
+  image: 'image.label',
   tape: 'media.tape',
 };
 
@@ -24,7 +26,7 @@ interface SheetProps {
 
 /**
  * A bottom sheet above the bottom bar, keeping the label visible: Media (a grid of thumbnails),
- * Format (labelled rows) or Tape (length and Tape type swatches). The Workbench's own controls fill it.
+ * Format (labelled rows), Image (labelled rows) or Tape (length and Tape type swatches). The Workbench's own controls fill it.
  */
 export function Sheet({ state, ui, kind, landscape }: SheetProps) {
   const t = useI18n();
@@ -43,6 +45,7 @@ export function Sheet({ state, ui, kind, landscape }: SheetProps) {
       <div class="sheet-body">
         {kind === 'media' && <MediaPicker state={state} onPicked={() => ui.close()} />}
         {kind === 'format' && <Toolbar state={state} labelled />}
+        {kind === 'image' && <ImageControls state={state} labelled />}
         {kind === 'tape' && (
           <>
             <TapeLength state={state} />

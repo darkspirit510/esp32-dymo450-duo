@@ -4,6 +4,7 @@ import type { Design } from '../design/Design.ts';
 import { NEW_DESIGN } from '../design/newDesign.ts';
 import { loadBundledFonts } from '../fonts/loadBundledFonts.ts';
 import { mediaById } from '../media/catalogue.ts';
+import type { Raster } from '../raster/Raster.ts';
 import { rasterize } from '../raster/rasterize.ts';
 import { render } from './render.ts';
 
@@ -48,6 +49,60 @@ describe('render', () => {
     const raster = rasterize(render(design({ text: '  ' }), mediaById('tape-12')).image);
 
     expect(raster.packRows().every((byte) => byte === 0)).toBe(true);
+  });
+});
+
+/** The rows (positions along the Media) with at least one black dot. */
+function blackRows(raster: Raster): number[] {
+  return Array.from({ length: raster.rows }, (_, row) => row).filter((row) =>
+    Array.from({ length: raster.width }, (_, dot) => raster.isBlack(row, dot)).some(Boolean),
+  );
+}
+
+/** Rows of pixels: `#` black, `.` white. */
+function source(rows: readonly string[]) {
+  const width = rows[0]?.length ?? 0;
+  const data = new Uint8ClampedArray(width * rows.length * 4);
+  rows.forEach((row, y) => [...row].forEach((pixel, x) => data.set(pixel === '#' ? [0, 0, 0, 255] : [255, 255, 255, 255], (y * width + x) * 4)));
+  return { width, height: rows.length, data };
+}
+
+const DOTS_PER_MM_TAPE = 180 / 25.4;
+
+describe('render with an Image', () => {
+  it('draws the Image on whole dots where the layout places it', () => {
+    // Black then white pixel across 12 mm tape: each becomes a 64 × 64 dot block.
+    const label = render(design({ image: { source: source(['#.']), side: 'left', heightMm: 100, photo: false } }), mediaById('tape-12'));
+    const raster = rasterize(label.image);
+    const start = Math.round(label.layout.image!.x * DOTS_PER_MM_TAPE);
+
+    expect(blackRows(raster)).toEqual(Array.from({ length: 64 }, (_, i) => start + i));
+    expect(Array.from({ length: 64 }, (_, dot) => raster.isBlack(start, dot)).every(Boolean)).toBe(true);
+  });
+
+  it('clips an Image wider than the frame at the frame', () => {
+    const label = render(
+      design({ image: { source: source(['#'.repeat(40)]), side: 'left', heightMm: 100, photo: false }, ...fixed(4) }),
+      mediaById('tape-12'),
+    );
+    const rows = blackRows(rasterize(label.image));
+
+    expect(rows.length).toBeGreaterThan(100);
+    expect(Math.min(...rows)).toBeGreaterThanOrEqual(Math.floor(label.layout.contentFrame[0] * DOTS_PER_MM_TAPE));
+    expect(Math.max(...rows)).toBeLessThanOrEqual(Math.ceil(label.layout.contentFrame[1] * DOTS_PER_MM_TAPE));
+  });
+
+  it('draws the text beside the Image, after the gap', () => {
+    const label = render(
+      design({ text: 'Test', image: { source: source(['#']), side: 'left', heightMm: 100, photo: false } }),
+      mediaById('tape-12'),
+    );
+    const rows = blackRows(rasterize(label.image));
+    const imageEnd = Math.round((label.layout.image!.x + label.layout.image!.width) * DOTS_PER_MM_TAPE);
+
+    expect(rows.filter((row) => row < imageEnd)).toHaveLength(64);
+    expect(rows.filter((row) => row >= imageEnd + Math.floor(2 * DOTS_PER_MM_TAPE)).length).toBeGreaterThan(40);
+    expect(rows.filter((row) => row >= imageEnd && row < imageEnd + Math.floor(2 * DOTS_PER_MM_TAPE))).toEqual([]);
   });
 });
 

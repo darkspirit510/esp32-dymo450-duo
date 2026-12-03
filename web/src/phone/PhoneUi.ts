@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 
-export type SheetKind = 'media' | 'format' | 'tape';
+export type SheetKind = 'media' | 'format' | 'image' | 'tape';
 
 /**
  * What the phone layout shows around the label: which sheet is open (one at a time) and whether the

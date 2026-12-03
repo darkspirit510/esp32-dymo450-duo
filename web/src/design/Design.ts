@@ -1,3 +1,4 @@
+import type { DesignImage } from './DesignImage.ts';
 import type { FontFamily } from './FontFamily.ts';
 
 export const FIT_MODES = ['none', 'fit', 'shrink-to-fit'] as const;
@@ -9,7 +10,7 @@ export type FitMode = (typeof FIT_MODES)[number];
 export type HorizontalAlign = (typeof HORIZONTAL_ALIGNS)[number];
 export type VerticalAlign = (typeof VERTICAL_ALIGNS)[number];
 
-/** The editable text block and its formatting, without its Media. */
+/** The editable text block, its formatting and its Image, without its Media. */
 export interface Design {
   /** Lines are split on `\n` only; nothing wraps. */
   readonly text: string;
@@ -24,4 +25,6 @@ export interface Design {
   readonly verticalAlign: VerticalAlign;
   /** Tape only, but kept across Media switches. `fixedCm` is kept while `mode` is `auto`. */
   readonly tapeLength: { readonly mode: (typeof TAPE_LENGTH_MODES)[number]; readonly fixedCm: number };
+  /** At most one Image, docked at one end; `null` without. Never part of the Draft. */
+  readonly image: DesignImage | null;
 }

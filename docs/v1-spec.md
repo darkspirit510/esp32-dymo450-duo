@@ -46,6 +46,7 @@ How to read it:
 - **Print orientation:** landscape only.
 - **Media picker:** 5 tape widths and 7 paper sizes (see [Media catalogue](#4-media-catalogue)). Choosing a Media picks the Label printer or the Tape printer.
 - **One multi-line text block per Design**, formatted as a whole: font, size, bold/italic/underline, horizontal and vertical alignment, text fit.
+- **One Image per Design**, docked at one end beside the text (see [Image](#image)).
 - **Tape:** Auto length or Fixed length, and a Tape type picker (default black on white).
 - **Printer status** and **copies + Print**. Only hard blockers stop printing (see [What blocks Print](#what-blocks-print)).
 - **Settings** behind a gear top right: language (English and German, more can be added), rulers, device info, calibration, updates, diagnostics, about.
@@ -57,8 +58,10 @@ From the map's *Out of scope* section; these come back only as a new effort.
 
 - Layouts and templates (address, text + barcode, badges, …).
 - Recently printed labels and saved labels.
-- Barcodes and QR codes.
+- Barcodes and QR codes. An uploaded barcode prints as an Image; recognising and redrawing it is *Barcode from a picture: upload, detect and rebuild* (#75).
 - Date, counter, rotated text, rules, boxes, clip-art, tape border ("Rahmen").
+- Several Images per Design, freely placed objects with handles, and rotating, inverting, cropping or pasting an Image.
+- A Design running on across several paper labels: *Print a long Design across several paper labels* (#76).
 - Several text objects per Design, or formatting single characters.
 - Portrait print orientation.
 - PWA or offline mode. Plain HTTP can't offer it; a home-screen bookmark still works.
@@ -208,10 +211,32 @@ Source: *Text fit and tape auto-length rules* (#10). The pure `FitModel` module 
    - Vertical: Top, Middle, Bottom place the block in the band.
 8. **Size readout:** with Fit or Shrink to fit, the size box shows the size **actually drawn**, to one decimal (e.g. 22.3 pt).
 9. **Warnings, which never block printing** (shown as amber chips, see [Printing](#8-printing-feedback-and-failures)):
+   - "Image is clipped" (wider than the frame, see [Image](#image)).
    - "Text is clipped" (top/bottom or sides).
    - Small text: strokes under 2 dots, i.e. below 9 pt regular or 6 pt bold on 180 dpi tape, and below 5.5 pt on 300 dpi paper.
    - The tape hit the 325.12 cm maximum.
-10. **Empty text** (whitespace only counts as empty): nothing to print; Print is disabled.
+10. **Empty text** (whitespace only counts as empty) **and no Image**: nothing to print; Print is disabled.
+
+### Image
+
+1. **One Image per Design**, docked at the **left or right end** of the text frame, left for a new one. It never moves freely, so nothing on the label is selected: its controls act on the one Image.
+2. **Source:** a file the user picks (PNG, JPEG, WebP or SVG; on a phone the picker also offers the camera and photo library). It is decoded in the browser and never leaves it. Pictures over 1024 px tall (or 8192 px wide) are scaled down to that; an SVG is drawn 1024 px tall in the proportions of its size or `viewBox`, or square without either. A file the browser can't read shows "Can't read this image" and keeps the Image there was.
+3. **Size:** a slider for the height across the Media, from 2 mm to the printable band, proportions locked. A new Image starts as tall as the band; a replaced one keeps its side, height and Photo.
+4. **Black and white:** the printer has no grey. Each dot averages the pixels it covers, composited over white.
+   - **Sharp** (a new Image starts so), for logos and barcodes: below half grey prints black. When it grows, it grows by **whole multiples of its pixels** (nearest neighbour), so bars keep equal widths; the slider's height snaps down to the next multiple. Shrinking is free.
+   - **Photo:** any size, dithered (Floyd–Steinberg).
+5. **Layout:** the Image sits inside the frame (the band, inset 2.6 mm at both ends). The text frame is what the Image and a **2 mm gap** leave; Fit and Shrink to fit act on the text only and never resize the Image. Across the band the Image follows the vertical alignment.
+   - **Auto length** tape grows by the Image's width plus the gap.
+   - **Without text** the Image is centred along the frame, with no gap; it prints on its own.
+   - An Image wider than the frame is clipped at the frame and warns "Image is clipped". Text with no room left beside it keeps its size and is clipped.
+6. **Switching Media** keeps the Image. A height taller than the new band shrinks to it and stays that size when switching back.
+7. **Not kept:** the Image lives in memory only. A reload starts without it; the Draft never holds it.
+8. The canvas shows the Image as the dots it prints, in the Tape type's ink colour.
+9. Printing uses the same 300×300 mode and normal density as text; the barcode modes are left to #75.
+
+### Overflow on the canvas
+
+Whatever runs past the frame (text or Image) shows faded on the canvas, and a light grey dashed line marks each end of the label it runs past: on paper the label's edge, on tape the fixed length or the 325.12 cm maximum. Neither is printed; the print is still clipped at the frame, with its warning.
 
 **Font sizes offered:** DYMO's 16 sizes 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72 pt, plus A− / A+ steps.
 
@@ -238,7 +263,7 @@ Source: *Editor screen layout for iPad and laptop* (#9), variant A.
 
 - **Top bar:** app name on the left, settings gear on the far right. A dot on the gear signals an available update.
 - **Left sidebar, always visible: the media picker.** Two groups, Tape (5 widths) and Paper (6 sizes). Each entry has a to-scale thumbnail, the name and the size in mm. Tape thumbnails take the selected Tape type's colours. One tap selects the Media and, with it, the printer.
-- **Toolbar above the canvas, one row:** font · size with A−/A+ · B/I/U (F/K/U in German) · horizontal alignment (Left, Centre, Right, Centre block) · vertical alignment (Top, Middle, Bottom) · text fit (None / Fit / Shrink to fit). It wraps onto a second row when narrow.
+- **Toolbar above the canvas, one row:** font · size with A−/A+ · B/I/U (F/K/U in German) · horizontal alignment (Left, Centre, Right, Centre block) · vertical alignment (Top, Middle, Bottom) · text fit (None / Fit / Shrink to fit) · the Image group: an image icon (**Image…**) that opens the file picker, or with an Image its thumbnail, Replace, Delete (✕), left/right end, the height slider with the drawn height in mm, and Photo. It wraps onto a second row when narrow.
 - **Canvas:** the label in landscape at true proportions, centred in a dotted grey work area, with **cm rulers along the top and left edges**, starting at 0 at the label's edge, ticks adjusting to the zoom. Rulers follow the Rulers setting. You type **directly on the label**. A corner readout shows the size in mm, the font size (plus the fitted size) and the fit warnings. Long tape scrolls sideways.
 - **Status bar below the canvas:** the selected Media; for tape also the Tape type picker and Length Auto/Fixed with the cm value (read-only when Auto).
 - **Footer:** printer status on the left (printer name, a dot, text). On the right, the summary line ("N labels will be printed." or why printing is blocked) with the amber fit chips, copies −/+, and a large Print button.
@@ -257,14 +282,15 @@ Portrait:
 - **Bottom sheets** open above the bottom bar and keep the label visible. Each has a grab handle and a close button; only one is open at a time.
   - **Media** (from the top-bar button): Tape and Paper groups as a 3-column grid of to-scale thumbnails. Choosing one closes the sheet.
   - **Format:** Font, Size (A−, sizes, A+), B/I/U, horizontal alignment, vertical alignment and text fit, as labelled rows with 44 px targets.
+  - **Image:** the Workbench's Image group (Image…; thumbnail, Replace and Delete; position; height; Photo) as labelled rows with 44 px targets.
   - **Tape** (tape Media only): Length Auto/Fixed with the cm value, and the 13 Tape types as swatches with names.
 - **Status line** above the bottom bar: the printer pill ("Tape printer · Ready") and the summary or the reason printing is blocked.
-- **Bottom bar:** Format and Tape tab buttons, copies −/+, and a wide Print button. Progress, Cancel and ✓ replace the button as on the Workbench.
+- **Bottom bar:** Format, Image and Tape tab buttons, copies −/+, and a wide Print button. Progress, Cancel and ✓ replace the button as on the Workbench.
 - **While typing:** the sheet, status line and bottom bar hide. Only the top bar (with **Done** in place of the gear) and the label stay above the keyboard. Done, or a tap beside the label, ends typing.
 
 Landscape:
 
-- The sheet becomes a fixed side panel on the right (Format by default; Tape and Media switch it). The status line, Format/Tape tabs, copies and a full-width Print sit at the panel's foot. Top bar and canvas fill the left.
+- The sheet becomes a fixed side panel on the right (Format by default; Image, Tape and Media switch it). The status line, Format/Image/Tape tabs, copies and a full-width Print sit at the panel's foot. Top bar and canvas fill the left.
 - While typing, the side panel hides and the label gets the full width.
 
 ## 8. Printing: feedback and failures
@@ -412,7 +438,7 @@ Every read and write is wrapped so a blocked or empty localStorage falls back to
 
 Source: *Remembering last-used Media and Tape type* (#32).
 
-- The text block and its whole-block formatting (font, size, B/I/U, horizontal and vertical alignment, fit mode), plus the tape length setting (Auto/Fixed and the fixed value) [Default]. **Without Media or Tape type**: those come from Last printed Media.
+- The text block and its whole-block formatting (font, size, B/I/U, horizontal and vertical alignment, fit mode), plus the tape length setting (Auto/Fixed and the fixed value) [Default]. **Without Media or Tape type**: those come from Last printed Media. **Without the Image**: it is gone after a reload.
 - Restored on reload or reconnect, e.g. after an OTA reboot.
 - **Survives a successful print.**
 - One versioned key. Bad JSON or an unknown version discards the Draft. In a valid Draft, each field that is no longer valid (e.g. a removed font) falls back to its own default and the rest is kept. No notices are shown.

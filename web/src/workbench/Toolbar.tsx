@@ -5,6 +5,7 @@ import { FONT_SIZES_PT, stepFontSize } from '../design/fontSizes.ts';
 import { useI18n } from '../i18n/I18nContext.ts';
 import type { MessageKey } from '../i18n/Messages.ts';
 import { Icon } from './Icon.tsx';
+import { ImageControls } from './ImageControls.tsx';
 import type { WorkbenchState } from './WorkbenchState.ts';
 
 const HORIZONTAL: readonly [HorizontalAlign, MessageKey, 'align-left' | 'align-center' | 'align-right' | 'align-center-block'][] = [
@@ -32,7 +33,8 @@ interface ToolbarProps {
 
 /**
  * One row above the canvas, wrapping when narrow: font · size with A−/A+ · B/I/U · horizontal
- * alignment · vertical alignment · text fit. Everything formats the whole text block.
+ * alignment · vertical alignment · text fit · the Image group. Everything formats the whole text block.
+ * The phone's Format sheet leaves the Image out: it has an Image sheet of its own.
  */
 export function Toolbar({ state, labelled = false }: ToolbarProps) {
   const t = useI18n();
@@ -162,6 +164,7 @@ export function Toolbar({ state, labelled = false }: ToolbarProps) {
       {controls.map(([caption, control]) => (
         <Fragment key={caption}>{control}</Fragment>
       ))}
+      <ImageControls state={state} />
     </div>
   );
 }

@@ -10,6 +10,9 @@ const PATHS = {
   'align-top': 'M4 4h16M9 8h6M9 12h6',
   'align-middle': 'M4 4h16M9 10h6M9 14h6M4 20h16',
   'align-bottom': 'M9 12h6M9 16h6M4 20h16',
+  'image': 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5h.01',
+  'image-left': 'M3 7h7v10H3zM13 9h8M13 15h8',
+  'image-right': 'M14 7h7v10h-7zM3 9h8M3 15h8',
 } as const;
 
 interface IconProps {

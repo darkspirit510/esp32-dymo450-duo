@@ -2,6 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { FakeScenario } from '../fake-api/FakeScenario.ts';
 import { loadBundledFonts } from './fonts/loadBundledFonts.ts';
 import { fakeFetch, harness, pause, receivedJobs, renderApp } from './testing/appHarness.tsx';
+import { pictureFile } from './testing/pictureFile.ts';
 
 beforeAll(async () => {
   await loadBundledFonts();
@@ -131,12 +132,90 @@ describe('Workbench', () => {
   });
 });
 
+/** Sets a range input as a drag would. */
+function slide(slider: Element, value: number): void {
+  if (!(slider instanceof HTMLInputElement)) {
+    throw new Error('not an input');
+  }
+  slider.value = String(value);
+  slider.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+describe('Image', () => {
+  it('adds an Image from the toolbar, shows it on the label and prints it without text', async () => {
+    const screen = await renderApp();
+    await screen.getByRole('button', { name: /^12 mm tape/ }).click();
+
+    await screen.getByLabelText('Image…').upload(await pictureFile());
+
+    await expect.element(screen.getByRole('img', { name: 'Image' })).toBeVisible();
+    await screen.getByRole('button', { name: 'Print', exact: true }).click();
+    // Two pixels across 12 mm tape: 128 × 64 dots, 18.1 mm, so the tape stays at the 4 cm minimum.
+    await expect.poll(receivedJobs).toEqual([
+      expect.objectContaining({ query: expect.objectContaining({ media: 'tape-12', rows: '283' }), bytes: 8 * 283 }),
+    ]);
+  });
+
+  it('moves the Image to the other end, resizes it, dithers it as a photo and deletes it', async () => {
+    const screen = await renderApp();
+    await screen.getByRole('button', { name: /^12 mm tape/ }).click();
+    await screen.getByLabelText('Image…').upload(await pictureFile());
+
+    await screen.getByRole('button', { name: 'Image at the right end' }).click();
+    await expect.element(screen.getByRole('button', { name: 'Image at the right end' })).toHaveAttribute('aria-pressed', 'true');
+    // 5 mm is 35.4 dots: a one-pixel-high picture takes 35, 4.9 mm.
+    slide(screen.getByRole('slider', { name: 'Image height' }).element(), 5);
+    await expect.element(screen.getByText('4.9 mm')).toBeVisible();
+    await screen.getByRole('button', { name: 'Photo' }).click();
+    await expect.element(screen.getByRole('button', { name: 'Photo' })).toHaveAttribute('aria-pressed', 'true');
+
+    await screen.getByRole('button', { name: 'Delete image' }).click();
+
+    await expect.element(screen.getByRole('img', { name: 'Image' })).not.toBeInTheDocument();
+    await expect.element(screen.getByLabelText('Image…')).toBeInTheDocument();
+  });
+
+  it("says when it can't read a file, keeping the Image it has", async () => {
+    const screen = await renderApp();
+    await screen.getByLabelText('Image…').upload(await pictureFile());
+
+    await screen.getByLabelText('Replace').upload(new File(['no picture'], 'broken.png', { type: 'image/png' }));
+
+    await expect.element(screen.getByText("Can't read this image")).toBeVisible();
+    await expect.element(screen.getByRole('img', { name: 'Image' })).toBeVisible();
+  });
+
+  it('forgets the Image on a reload while keeping the text', async () => {
+    const first = await renderApp();
+    await first.getByRole('textbox', { name: 'Label text' }).fill('Box 3');
+    await first.getByLabelText('Image…').upload(await pictureFile());
+    first.unmount();
+
+    const again = await renderApp();
+
+    await expect.element(again.getByRole('textbox', { name: 'Label text' })).toHaveValue('Box 3');
+    await expect.element(again.getByRole('img', { name: 'Image' })).not.toBeInTheDocument();
+  });
+
+  it('shows what runs past the end of the label faded, behind a dashed line that is never printed', async () => {
+    const screen = await renderApp();
+    await screen.getByRole('button', { name: /Address · 28 × 89 mm/ }).click();
+    await screen.getByRole('button', { name: 'None' }).click();
+    expect(screen.container.querySelector('.label-end')).toBeNull();
+
+    await screen.getByRole('textbox', { name: 'Label text' }).fill('W'.repeat(40));
+
+    await expect.poll(() => screen.container.querySelectorAll('.label-end').length).toBe(2);
+    expect(screen.container.querySelector('.overflow')).not.toBeNull();
+  });
+});
+
 describe('Print blockers and printer status', () => {
   it('disables Print for empty text', async () => {
     const screen = await renderApp();
     await screen.getByRole('textbox', { name: 'Label text' }).fill('   ');
 
-    await expect.element(screen.getByText('Nothing to print: type some text')).toBeVisible();
+    await expect.element(screen.getByText('Nothing to print: type some text or add an image')).toBeVisible();
     await expect.element(screen.getByRole('button', { name: 'Print', exact: true })).toBeDisabled();
   });
 

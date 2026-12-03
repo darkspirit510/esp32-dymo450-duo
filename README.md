@@ -29,6 +29,7 @@ This project moves the whole thing onto the ESP32. You design the label in the b
 - 🏷️ Prints on both sides of the Duo: 5 tape widths (6–24 mm) and 7 paper label sizes
 - 🔤 One text block per label, with font, size, bold/italic/underline and alignment
 - 📐 Text fit: make the text as big as fits, shrink only when needed, or keep your size
+- 🖼️ Add one image beside the text, such as a logo or barcode, sharp or dithered like a photo
 - 📏 Tape length set automatically from the text, or fixed
 - 🎨 Works with every D1 tape colour (black on white, white on black, black on yellow, …)
 - 🔢 Print up to 99 copies at once, and cancel a running job
@@ -101,7 +102,7 @@ Missing a size? Open an issue with the product number.
 > [!WARNING]
 > **There is no login.** Anyone on your network can print and install firmware. Use it on a home network you trust, never on a public or shared one. ([#26](https://github.com/darkspirit510/esp32-dymo450-duo/issues/26) tracks adding a login.)
 
-- One text block per label. No barcodes, QR codes, images, dates or several text boxes.
+- One text block and one image per label. No generated barcodes or QR codes, dates or several text boxes.
 - Landscape only, and sizes in cm and mm only.
 - The printer can't tell which tape or label is loaded, so you pick it yourself.
 - The status shows only the printer you're using right now; the other side shows "not checked".
