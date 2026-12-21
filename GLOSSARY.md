@@ -54,7 +54,7 @@
 
 **Last printed Media**: for each of the Label printer and the Tape printer, the Media (and for tape, the Tape type) of its most recent Print job that printed at least one copy. A Device setting, and the designer's best guess at what is loaded; picking a Media without printing doesn't change it.
 
-**Draft**: every Element of the Design except Images, without its Media, that a browser keeps between visits. A Browser setting; it survives printing.
+**Draft**: the Design's Elements, with Images as empty slots without their pictures, and the Media it was made for, kept by a browser between visits. A Browser setting; it survives printing.
 
 **Calibration offset**: a small shift, kept for each Media on the designer, that corrects where the Printer actually places the print on that Media: across it, and for paper labels also along the feed.
 
