@@ -12,15 +12,21 @@
 
 **Tape printer**: the printer in the LabelWriter 450 Duo that prints on D1 tape and cuts it.
 
-**Design**: the editable document the user composes and prints: a set of Elements on one Media.
+**Design**: the editable document the user composes and prints: an ordered list of Elements on one Media, last on top. It may be empty.
 
-**Element**: one thing placed freely on a Design inside its own box: a Text, an Image, a Line or a Barcode. _Avoid_: object, item.
+**Element**: one thing placed freely on a Design inside its own box (position and size on the Media, in print orientation): a Text, an Image, a Line or a Barcode. Never rotated; one is selected at a time. _Avoid_: object, item.
 
-**Image**: an Element holding a picture, printed as black and white dots (cut sharp, or dithered as a Photo). A Design may hold several. Kept for the session only, never in the Draft.
+**Text**: an Element holding one or more lines of text with its own formatting (font, style, size, fit, alignment, and invert: white text on a black box). It never wraps; it fits inside its own box.
 
-**Barcode**: an Element that encodes data as a machine-readable code in one symbology. QR is the only symbology offered so far.
+**Image**: an Element holding a picture, printed as black and white dots (cut sharp, or dithered as a Photo) and kept whole inside its box. A Design may hold several, and one may be an empty slot waiting for a picture. Kept for the session only, never in the Draft.
 
-**Template**: a predefined arrangement of Elements from the built-in catalogue, optionally bound to one Media; applying it replaces the Design's Elements. _Avoid_: layout (in code, a layout is the computed placement of a Design).
+**Line**: an Element drawn horizontally or vertically, with a thickness and a style (solid, dashed or dotted), e.g. a cut line between two halves of a label.
+
+**Barcode**: an Element that encodes data (e.g. a pasted link) as a machine-readable code in one symbology. QR is the only symbology offered so far; its size follows its box.
+
+**Locked**: an Element that can be filled in (its text, picture or data) and formatted, but not moved, resized, duplicated, deleted or restacked. Template Elements start Locked; the user can unlock each one.
+
+**Template**: a predefined arrangement of Elements from the built-in catalogue, optionally bound to one Media; applying it replaces the Design's Elements. Read-only: editing the Design never changes it. _Avoid_: layout (in code, a layout is the computed placement of a Design).
 
 **Print job**: one Design on one Media with a number of copies, sent to either the Label printer or the Tape printer.
 
