@@ -12,11 +12,21 @@
 
 **Tape printer**: the printer in the LabelWriter 450 Duo that prints on D1 tape and cuts it.
 
-**Design**: the editable document the user composes and prints; its content laid out on one Media.
+**Design**: the editable document the user composes and prints: an ordered list of Elements laid out on one Media, last on top. It may be empty. Seeded from a Template, then the user's own.
 
-**Image**: the one picture a Design may hold, docked at the left or right end of the Media beside the text, and printed as black and white dots (cut sharp, or dithered as a Photo). Kept for the session only, never in the Draft.
+**Element**: one placed item of a Design, with a box (position and size on the Media, in print orientation) and a kind: Text, Image, Line or Barcode. Never rotated. Only one Element is selected at a time.
 
-**Layout**: a predefined template that seeds a new Design for a given Media.
+**Text**: an Element holding one or more lines of text with its own formatting (font, style, size, fit, alignment, and invert: white text on a black box). It never wraps; it fits inside its own box.
+
+**Image**: an Element holding a picture, printed as black and white dots (cut sharp, or dithered as a Photo) and kept whole inside its box. A Design may hold several. It may be an empty slot waiting for a picture. The picture is kept for the session only, never in the Draft.
+
+**Line**: an Element drawn horizontally or vertically, with a thickness and a style (solid, dashed or dotted), e.g. a cut line between two halves of a label.
+
+**Barcode**: an Element that encodes the data the user types or pastes (e.g. a link) as a machine-readable code of one symbology. QR is the only symbology so far; its size follows its box.
+
+**Locked**: an Element that can be filled in (its text, picture or data) and formatted, but not moved, resized, duplicated, deleted or restacked. Template Elements start Locked; the user can unlock each one.
+
+**Template**: a built-in, read-only starting point from the catalogue that seeds a new Design for a given Media with Elements, e.g. a label split into two halves. Picking one never changes the Template itself.
 
 **Print job**: one Design on one Media with a number of copies, sent to either the Label printer or the Tape printer.
 
@@ -34,7 +44,7 @@
 
 **Last printed Media**: for each of the Label printer and the Tape printer, the Media (and for tape, the Tape type) of its most recent Print job that printed at least one copy. A Device setting, and the designer's best guess at what is loaded; picking a Media without printing doesn't change it.
 
-**Draft**: the text and formatting of the Design, without its Media or Image, that a browser keeps between visits. A Browser setting; it survives printing.
+**Draft**: the Elements of the Design, without its Media or the pictures of its Images, that a browser keeps between visits. A Browser setting; it survives printing.
 
 **Calibration offset**: a small shift, kept for each Media on the designer, that corrects where the Printer actually places the print on that Media: across it, and for paper labels also along the feed.
 
