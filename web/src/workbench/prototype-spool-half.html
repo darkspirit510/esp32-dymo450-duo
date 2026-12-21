@@ -69,7 +69,7 @@ th { color: var(--muted); font-weight: 600; }
 tr.sel td { background: var(--accent-soft); }
 tr { cursor: pointer; }
 .mono { font-family: var(--mono); }
-.ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+.ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); } .info { color: var(--muted); }
 .note { color: var(--muted); font-size: 12px; line-height: 1.45; }
 .switcher { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; background: #111; color: #fff; border-radius: 999px; padding: 4px; box-shadow: 0 6px 24px rgba(0,0,0,.35); z-index: 10; font-size: 13px; max-width: calc(100vw - 32px); }
 .switcher button { background: transparent; color: #fff; border: 0; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; font-size: 16px; }
@@ -118,10 +118,10 @@ const TXT = {
   de: { captions: ['Düse', 'Bett', 'Trocknen', 'Leerspule'],
         hint: { logo: 'Markenlogo', material: 'Material', code: 'Farbcode', colour: 'Farbe', v0: 'Düsentemp.', v1: 'Betttemp.', v2: 'Trocknen', v3: 'Leerspulengewicht', qr: 'Link (QR)' } },
 };
-const EXAMPLE = { material: 'PLA', code: '#1A1A1A', colour: 'Black', v0: '200–220 °C', v1: '60 °C', v2: '50 °C · 6 h', v3: '250 g', qr: 'https://example.com/…' };
+const EXAMPLE = { material: 'PLA', code: '#RRGGBB', colour: 'Black', v0: '200–220 °C', v1: '60 °C', v2: '50 °C · 6 h', v3: '250 g', qr: 'https://example.com/…' };
 const VALUES = {
-  typical: { material: 'PETG', code: 'RAL 9005', colour: 'Galaxy Black', v0: '230–250 °C', v1: '70–80 °C', v2: '65 °C · 4 h', v3: '247 g' },
-  long:    { material: 'PETG-CF', code: 'RAL 5015 M', colour: 'Translucent Ocean Blue', v0: '240–260 °C', v1: '75–85 °C', v2: '65 °C · 8 h', v3: '1,000 g' },
+  typical: { material: 'PETG', code: '#1A1A1A', colour: 'Galaxy Black', v0: '230–250 °C', v1: '70–80 °C', v2: '65 °C · 4 h', v3: '247 g' },
+  long:    { material: 'PETG-CF', code: '#3B7FA5', colour: 'Translucent Ocean Blue', v0: '240–260 °C', v1: '75–85 °C', v2: '65 °C · 8 h', v3: '1,000 g' },
 };
 
 // ---------- variants: Elements in half-local mm {x, y, w, h}; halves are translated copies
@@ -137,12 +137,13 @@ const VARIANTS = {
     name: 'Vertical cut, sample-like',
     split: 'vertical', halves: [{ dx: 0, dy: 0 }, { dx: 50.5, dy: 0 }], half: { w: 50.5, h: 54 },
     elements: [
-      { key: 'logo', kind: 'image', x: 6, y: 2.5, w: 42.5, h: 10 },
-      { key: 'material', kind: 'text', x: 6, y: 14, w: 29, h: 7, pt: 14, bold: true, invert: true },
-      { key: 'code', kind: 'text', x: 36, y: 14, w: 12.5, h: 7, pt: 7, bold: false },
-      { key: 'colour', kind: 'text', x: 6, y: 22.5, w: 42.5, h: 6, pt: 12, bold: true },
-      ...captionAndValues(6, 30, 14, 0.5, 13.5, 21.5, 6.5),
-      { key: 'qr', kind: 'qr', x: 34.5, y: 34, w: 14, h: 17.5 },
+      // round 2 (maintainer: A, a bit smaller, #RRGGBB code, centred bar, less crowded like the sample)
+      { key: 'logo', kind: 'image', x: 6, y: 3, w: 42.5, h: 9 },
+      { key: 'material', kind: 'text', x: 6, y: 14.5, w: 30.5, h: 6.5, pt: 12, bold: true, invert: true, align: 'center' },
+      { key: 'code', kind: 'text', x: 37.5, y: 14.5, w: 11, h: 6.5, pt: 6, bold: false, align: 'center' },
+      { key: 'colour', kind: 'text', x: 6, y: 23, w: 42.5, h: 5.5, pt: 10, bold: true },
+      ...captionAndValues(6, 32, 13.5, 0.5, 13, 19, 6),
+      { key: 'qr', kind: 'qr', x: 34.5, y: 33.5, w: 14, h: 17.5 },
     ],
   },
   B: {
@@ -204,9 +205,26 @@ function content(el) {
 
 // ---------- measuring on an offscreen canvas (in dots, like the printer)
 const mctx = document.createElement('canvas').getContext('2d');
-function fontFor(el, dots) { return `${el.bold ? 700 : 400} ${el.pt * (dots ? DPI / 72 : 1)}px ${FONT}`; }
-function textWidthMm(el, s) { mctx.font = fontFor(el, true); return mctx.measureText(s).width / DPMM; }
+function fontFor(el, dots, pt = el.pt) { return `${el.bold ? 700 : 400} ${pt * (dots ? DPI / 72 : 1)}px ${FONT}`; }
+function textWidthMm(el, s, pt = el.pt) { mctx.font = fontFor(el, true, pt); return mctx.measureText(s).width / DPMM; }
 const PAD = 0.6; // mm inside a text box
+function padOf(el) { return el.invert ? 1.2 : PAD; }
+// single-line Fields shrink to fit (maintainer, round 2), never below the 5.5 pt floor
+function fittedPt(el, s) {
+  if (el.kind !== 'text' || !s) { return el.pt; }
+  const room = el.w - 2 * padOf(el);
+  const w = textWidthMm(el, s);
+  return w <= room ? el.pt : Math.max(MIN_PT, Math.floor(el.pt * room / w * 10) / 10);
+}
+// one line, optically centred on the cap height (not the em box), left or centre aligned
+function drawLine(ctx, el, s, x, y, w, h, pt) {
+  ctx.font = fontFor(el, true, pt);
+  const cap = ctx.measureText('H').actualBoundingBoxAscent;
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = el.align === 'center' ? 'center' : 'left';
+  ctx.fillText(s, el.align === 'center' ? x + w / 2 : x + padOf(el) * DPMM, y + h / 2 + cap / 2);
+  ctx.textAlign = 'left';
+}
 
 function qrGeom(el, data) {
   const v = qrVersion(new TextEncoder().encode(data).length);
@@ -230,9 +248,11 @@ function checks(el, half) {
     const slotH = el.kind === 'captions' ? el.h / 4 : el.h;
     const need = el.pt * PT * LINE_EM;
     if (need > slotH + 1e-6) { out.push(['warn', `line ${need.toFixed(1)} mm > box ${slotH.toFixed(1)} mm high`]); }
-    const widest = Math.max(...lines.map((s) => textWidthMm(el, s)));
-    const room = el.w - 2 * (el.invert ? 1.2 : PAD);
-    if (widest > room) { out.push(['warn', `text ${widest.toFixed(1)} mm > ${room.toFixed(1)} mm room: doesn't fit`]); }
+    const pt = el.kind === 'text' ? fittedPt(el, lines[0]) : el.pt;
+    const widest = Math.max(...lines.map((s) => textWidthMm(el, s, pt)));
+    const room = el.w - 2 * padOf(el);
+    if (pt < el.pt) { out.push(['info', `shrunk to ${pt} pt`]); }
+    if (widest > room + 1e-6) { out.push(['warn', `text ${widest.toFixed(1)} mm > ${room.toFixed(1)} mm room: doesn't fit`]); }
   }
   if (el.kind === 'qr' && S.fill === 'filled') {
     const q = qrGeom(el, c.value);
@@ -272,12 +292,11 @@ function drawDots() {
       ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
       if (el.kind === 'captions') {
         // prefilled, prints even on an untouched Template (but Print counts it as "Nothing to print")
-        ctx.fillStyle = '#000'; ctx.font = fontFor(el, true); ctx.textBaseline = 'middle';
-        c.lines.forEach((s, i) => ctx.fillText(s, x + D(PAD), y + (i + 0.5) * h / 4));
+        ctx.fillStyle = '#000';
+        c.lines.forEach((s, i) => drawLine(ctx, el, s, x, y + i * h / 4, w, h / 4, el.pt));
       } else if (el.kind === 'text' && c.value) {
         if (el.invert) { ctx.fillStyle = '#000'; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#fff'; } else { ctx.fillStyle = '#000'; }
-        ctx.font = fontFor(el, true); ctx.textBaseline = 'middle';
-        ctx.fillText(c.value, x + D(el.invert ? 1.2 : PAD), y + h / 2);
+        drawLine(ctx, el, c.value, x, y, w, h, fittedPt(el, c.value));
       } else if (el.kind === 'image' && c.value) {
         drawFakeLogo(ctx, x, y, w, h);
       } else if (el.kind === 'qr' && c.value) {
@@ -372,7 +391,7 @@ function drawOverlay() {
       const x = el.x + half.dx, y = el.y + half.dy;
       const c = content(el);
       const bad = checks(el, half);
-      const sev = bad.some((b) => b[0] === 'bad') ? 'bad' : bad.length ? 'warn' : '';
+      const sev = bad.some((b) => b[0] === 'bad') ? 'bad' : bad.some((b) => b[0] === 'warn') ? 'warn' : '';
       const sel = el.key === S.selected;
       const color = sev === 'bad' ? 'var(--bad)' : sev === 'warn' ? 'var(--warn)' : 'var(--field)';
       const g = svgEl('g', { style: 'cursor:pointer' });
@@ -380,7 +399,7 @@ function drawOverlay() {
       g.append(svgEl('rect', { x, y, width: el.w, height: el.h, fill: sel ? 'rgba(47,111,224,.10)' : 'transparent', stroke: color, 'stroke-width': sev || sel ? 0.3 : 0.15, 'stroke-dasharray': c.value || el.kind === 'captions' ? '' : '0.8 0.5' }));
       // empty Field: example (grey italic) or slot glyph, hint tag on the top edge
       if (el.kind === 'text' && c.example && !c.value) {
-        g.append(svgEl('text', { x: x + (el.invert ? 1.2 : PAD), y: y + el.h / 2, 'dominant-baseline': 'central', 'font-size': el.pt * PT, 'font-style': 'italic', 'font-weight': el.bold ? 700 : 400, fill: 'var(--example)', 'font-family': FONT }, c.example));
+        g.append(svgEl('text', { x: el.align === 'center' ? x + el.w / 2 : x + padOf(el), 'text-anchor': el.align === 'center' ? 'middle' : 'start', y: y + el.h / 2, 'dominant-baseline': 'central', 'font-size': fittedPt(el, c.example) * PT, 'font-style': 'italic', 'font-weight': el.bold ? 700 : 400, fill: 'var(--example)', 'font-family': FONT }, c.example));
       }
       if (el.kind === 'image' && !c.value) {
         g.append(svgEl('text', { x: x + el.w / 2, y: y + el.h / 2, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 2.2, fill: 'var(--example)', 'font-family': FONT }, '🖼 ' + hints.logo));
@@ -428,7 +447,7 @@ function render() {
   const q = qrGeom(qrEl, link(S.linkLen));
   const minPt = Math.min(...els.filter((e) => e.pt).map((e) => e.pt));
   let problems = 0;
-  for (const half of V.halves) { for (const el of els) { problems += checks(el, half).length; } }
+  for (const half of V.halves) { for (const el of els) { problems += checks(el, half).filter((c) => c[0] !== 'info').length; } }
   const sel = els.find((e) => e.key === S.selected) ?? els[0];
   const rows = els.map((el) => {
     const all = V.halves.flatMap((h, i) => checks(el, h).map((c) => [c[0], (V.halves.length > 1 && checks(el, V.halves[1 - i]).length === 0 ? (i ? 'right/bottom: ' : 'left/top: ') : '') + c[1]]));
