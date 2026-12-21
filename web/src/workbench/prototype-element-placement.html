@@ -89,6 +89,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .dpad { display: grid; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); gap: 4px; justify-content: center; }
 .dpad button { min-width: 0; min-height: 0; }
 textarea { width: 100%; min-height: 56px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); padding: 6px; resize: vertical; }
+.readout { margin: 10px auto 0; text-align: center; font: 13px var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; }
 .hint { color: var(--muted); font-size: 13px; line-height: 1.4; }
 .toast { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); z-index: 40; background: var(--warn-soft); color: var(--warn);
   border: 1px solid var(--warn); border-radius: 8px; padding: 6px 12px; font-weight: 600; }
@@ -144,17 +145,21 @@ const S = {
   media: 'paper-54x101', els: [], sel: null, editing: null, zoom: 1, snap: true, fine: false, sizeMode: false,
   past: [], future: [], showState: false, last: 'loaded', guides: [], sheetOpen: true,
 };
-if (!['A', 'B', 'C'].includes(S.variant)) { S.variant = 'A'; }
+if (!['A', 'B', 'C', 'D'].includes(S.variant)) { S.variant = 'A'; }
 S.els = seed(S.media);
-const VARIANTS = { A: 'Handles', B: 'Inspector', C: 'Precision touch' };
+const VARIANTS = { A: 'Handles', B: 'Inspector', C: 'Precision touch', D: 'Hybrid' };
 const HELP = {
   A: 'Drag an Element to move it, drag a handle to resize. Tap a selected Text again (or double-click) to type in the box. Arrow keys nudge 0.5 mm (Shift: 5 mm).',
   B: 'Drag and resize on the canvas, or use the fields, steppers and nudge pad. Text is typed in the panel. On a phone, the canvas only selects; the sheet does the rest.',
+  D: 'A for a mouse or trackpad, C for a finger, chosen per press. No tooltip at the cursor: the numbers sit in the readout under the label.',
   C: 'Tap to select. Then drag anywhere on the canvas to move it, at 1:1 or 1/4 speed with Fine. Drag the blue knob to resize. Use the floating bar for 0.5 mm nudges. Tap a selected Text again to type.',
 };
 const coarse = () => matchMedia('(pointer: coarse)').matches;
 const phone = () => Math.min(innerWidth, innerHeight) < 600;
 const media = () => MEDIA[S.media];
+S.ptr = coarse() ? 'touch' : 'mouse';
+// D (Hybrid) behaves as A for a mouse/pen and as C for touch, decided by the last press
+function mode() { return S.variant === 'D' ? (S.ptr === 'touch' ? 'C' : 'A') : S.variant; }
 const selEl = () => S.els.find(function (e) { return e.id === S.sel; }) || null;
 const r1 = (v) => Math.round(v * 10) / 10;
 const fmt = (v) => v.toFixed(1);
@@ -226,13 +231,15 @@ function handlesFor(e) {
   if (coarse()) { return e.kind === 'text' ? ['nw', 'ne', 'se', 'sw', 'e', 'w'] : ['nw', 'ne', 'se', 'sw']; }
   return ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 }
-function canvasDragAllowed() { return !(S.variant === 'B' && phone()); }
+function canvasDragAllowed() { return !(mode() === 'B' && phone()); }
 
 function onDown(ev) {
   if (S.editing && ev.target.closest('[contenteditable="true"]')) { return; }
   if (S.editing) { endEdit(); }
   if (ev.pointerType === 'mouse') { ev.preventDefault(); }
-  const handle = ev.target.closest('[data-handle]');
+  const switched = S.ptr !== ev.pointerType;
+  S.ptr = ev.pointerType;
+  const handle = switched ? null : ev.target.closest('[data-handle]');
   const hit = ev.target.closest('[data-id]');
   const before = S.sel;
   G = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, started: false, start: toMm(ev), wasSelected: null, type: null, ptype: ev.pointerType };
@@ -241,10 +248,10 @@ function onDown(ev) {
   } else if (hit) {
     const id = hit.dataset.id;
     G.wasSelected = before === id ? id : null;
-    S.sel = id; G.type = (S.variant === 'C' && before !== id) ? 'none' : 'move';
+    S.sel = id; G.type = (mode() === 'C' && before !== id) ? 'none' : 'move';
     if (before !== id) { S.last = 'select ' + id; }
   } else {
-    G.type = (S.variant === 'C' && S.sel) ? 'trackpad' : 'empty';
+    G.type = (mode() === 'C' && S.sel) ? 'trackpad' : 'empty';
   }
   const e = selEl();
   if (e) { G.b0 = { x: e.x, y: e.y, w: e.w, h: e.h }; }
@@ -325,8 +332,8 @@ function onUp(ev) {
     if (g.type === 'empty' || (g.type === 'trackpad')) { S.sel = null; S.last = 'tap empty → deselect'; }
     else if (g.wasSelected && g.type !== 'resize') {
       const e = selEl();
-      if (e && e.kind === 'text' && S.variant !== 'B') { startEdit(e.id); S.last = 'tap selected Text → edit in box'; }
-      else if (e && e.kind === 'text' && S.variant === 'B') { focusPanelText(); S.last = 'tap selected Text → panel field'; }
+      if (e && e.kind === 'text' && mode() !== 'B') { startEdit(e.id); S.last = 'tap selected Text → edit in box'; }
+      else if (e && e.kind === 'text' && mode() === 'B') { focusPanelText(); S.last = 'tap selected Text → panel field'; }
     } else if (g.type === 'move' || g.type === 'none') {
       const d = Math.round(Math.hypot(ev.clientX - g.sx, ev.clientY - g.sy));
       S.last = 'tap → select ' + S.sel + (d ? ' (moved ' + d + ' px, below threshold)' : '');
@@ -414,7 +421,7 @@ function toast(msg) {
   toastTimer = setTimeout(function () { t.hidden = true; }, 1600);
 }
 function showTip(ev, e) {
-  if (S.variant === 'B' && !phone()) { return; }
+  if ((S.variant === 'B' && !phone()) || S.variant === 'D') { return; }
   let t = document.querySelector('.tip');
   if (!t) { t = document.createElement('div'); t.className = 'tip'; document.body.appendChild(t); }
   t.hidden = false;
@@ -520,7 +527,7 @@ function renderSelection(e) {
   out.push(frame);
   if (e.locked || S.editing === e.id || !canvasDragAllowed()) { return out; }
   const L = e.x * scale, T = e.y * scale, W = e.w * scale, H = e.h * scale;
-  if (S.variant === 'C') {
+  if (mode() === 'C') {
     // one offset knob, diagonal from the bottom-right (or line end), clear of the finger
     const ax = e.kind === 'line' && e.orient === 'v' ? L + W / 2 : L + W, ay = e.kind === 'line' && e.orient !== 'v' ? T + H / 2 : T + H;
     const off = 30, kx = ax + off * 0.75, ky = ay + off * 0.75;
@@ -536,7 +543,7 @@ function renderSelection(e) {
   return out;
 }
 function renderFloatBar(e) {
-  if (S.variant !== 'C' || !e || S.editing) { return null; }
+  if (mode() !== 'C' || !e || S.editing) { return null; }
   const L = e.x * scale, T = e.y * scale;
   const bar = h('div', { class: 'floatbar', style: { left: Math.max(0, L) + 'px', top: Math.max(-46, T - (coarse() ? 58 : 44)) + 'px' } }, [
     h('span', { class: 'num' }, [fmt(e.x) + ', ' + fmt(e.y) + ' · ' + fmt(e.w) + '×' + fmt(e.h)]),
@@ -666,6 +673,9 @@ function render() {
   if (fb) { labelEl.append(fb); }
   pad.append(labelEl);
   workEl.replaceChildren(pad);
+  if (S.variant === 'D') {
+    pad.append(h('div', { class: 'readout' }, [e ? 'x ' + fmt(e.x) + '  y ' + fmt(e.y) + '  ·  ' + fmt(e.w) + ' × ' + fmt(e.h) + ' mm' + (e.locked ? '  · locked' : '') : 'Nothing selected']));
+  }
   pad.append(h('div', { class: 'hint', style: { maxWidth: Math.max(260, m.w * scale) + 'px', margin: '14px auto 0' } }, [VARIANTS[S.variant] + ': ' + HELP[S.variant]]));
 
   // inspector (B): side panel on laptop/iPad, sheet on phone
@@ -697,7 +707,7 @@ function render() {
   shell.state.replaceChildren();
   if (S.showState) {
     shell.state.append(h('div', { class: 'state' }, [JSON.stringify({
-      variant: S.variant, device: { coarsePointer: co, phoneLayout: ph, viewport: innerWidth + '×' + innerHeight, pxPerMm: r1(scale) },
+      variant: S.variant, pointer: S.ptr, mode: mode(), device: { coarsePointer: co, phoneLayout: ph, viewport: innerWidth + '×' + innerHeight, pxPerMm: r1(scale) },
       last: S.last, undo: S.past.length, redo: S.future.length, selected: e, elements: S.els.map(function (x) {
         return x.id + ' ' + x.kind + (x.locked ? ' 🔒' : '') + ' ' + fmt(x.x) + ',' + fmt(x.y) + ' ' + fmt(x.w) + '×' + fmt(x.h);
       }),
