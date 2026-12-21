@@ -11,6 +11,7 @@ All codes decode in software (`zbarimg` on the generated previews); the real pri
 | File | Media | Codes, left to right along the Media |
 |---|---|---|
 | `paper-54x101` | 54 × 101 mm label | 100 chars, version 6 (41 modules), at **6, 4, 3, 2** dots per module (20.8 / 13.9 / 10.4 / 6.9 mm); then one column with a 45-char link, version 4: on top an **uneven ~5.3** dots per module (fixed 14.8 mm, module edges rounded to whole dots, so modules are 5 or 6 dots wide, ends in `-u53`), below it the same link at an even **5** (14.0 mm, `-d5`) to compare |
+| `paper-59x190` | 59 × 190 mm (99019) label | the same six codes as `paper-54x101`, spaced further apart; printed instead of it when the 54 × 101 labels ran out |
 | `tape-12` | 12 mm tape, black on white | 40 chars, version 3, at **2** dots (8.2 mm); then `HTTPS://EXAMPLE.COM`, version 1, at **3** dots (8.9 mm). 3 dots fits only version 1 in the 64-dot band. |
 | `tape-24` (optional) | 24 mm tape, black on white | 100 chars, version 6, at **2** and **3** dots (11.6 / 17.4 mm) |
 

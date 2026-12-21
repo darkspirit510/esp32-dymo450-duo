@@ -1,0 +1,62 @@
+[
+  {
+    "text": "https://example.com/qr-test/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-d6",
+    "chars": 100,
+    "dpm": 6,
+    "version": 6,
+    "modules": 41,
+    "sideDots": 246,
+    "alongStartDots": 120,
+    "acrossStartDots": 209
+  },
+  {
+    "text": "https://example.com/qr-test/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-d4",
+    "chars": 100,
+    "dpm": 4,
+    "version": 6,
+    "modules": 41,
+    "sideDots": 164,
+    "alongStartDots": 486,
+    "acrossStartDots": 250
+  },
+  {
+    "text": "https://example.com/qr-test/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-d3",
+    "chars": 100,
+    "dpm": 3,
+    "version": 6,
+    "modules": 41,
+    "sideDots": 123,
+    "alongStartDots": 770,
+    "acrossStartDots": 271
+  },
+  {
+    "text": "https://example.com/qr-test/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-d2",
+    "chars": 100,
+    "dpm": 2,
+    "version": 6,
+    "modules": 41,
+    "sideDots": 82,
+    "alongStartDots": 1013,
+    "acrossStartDots": 291
+  },
+  {
+    "text": "https://example.com/qr-test/xxxxxxxxxxxxx-u53",
+    "chars": 45,
+    "dpm": 5.3,
+    "version": 4,
+    "modules": 33,
+    "sideDots": 175,
+    "alongStartDots": 1215,
+    "acrossStartDots": 132
+  },
+  {
+    "text": "https://example.com/qr-test/xxxxxxxxxxxxxx-d5",
+    "chars": 45,
+    "dpm": 5,
+    "version": 4,
+    "modules": 33,
+    "sideDots": 165,
+    "alongStartDots": 1215,
+    "acrossStartDots": 367
+  }
+]

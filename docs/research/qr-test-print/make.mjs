@@ -107,6 +107,22 @@ build('paper-54x101', {
   },
 });
 
+// 59 x 190 mm (paper-59x190, DYMO 99019): band 665 dots, 2160 rows, pageLength 2246. Same codes as 54 x 101,
+// used when 54 x 101 labels are out; QR scannability doesn't depend on which paper label it is printed on.
+build('paper-59x190', {
+  width: 665,
+  rows: 2160,
+  query: 'printer=label&media=paper-59x190&pageLength=2246',
+  codes: { leadDots: 120, gapDots: 120, items: [
+      ...[6, 4, 3, 2].map((dpm) => ({ dpm, text: link(100, `d${dpm}`) })),
+      [
+        { side: 175, text: link(45, 'u53') },
+        { dpm: 5, text: link(45, 'd5') },
+      ],
+    ],
+  },
+});
+
 // 12 mm tape (tape-12): band 64 dots; 7.9 mm (56 dots) blank at each end like the app.
 build('tape-12', {
   width: 64,
