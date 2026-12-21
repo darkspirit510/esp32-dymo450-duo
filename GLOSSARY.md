@@ -24,9 +24,13 @@
 
 **Print job**: one Design on one Media with a number of copies, sent to either the Label printer or the Tape printer.
 
+**Printable area**: the part of the Media the Printer can print on: across, the printable band; along, the paper label's imageable length or the whole tape length. Anything outside it is not printed. _Avoid_: frame.
+
 **Print orientation**: how the Design sits on the Media. Always landscape: text runs along the long side of a paper label and along the length of tape.
 
 **Auto length**: tape only; the tape length grows with the content, down to a minimum length.
+
+**Auto width**: tape only; a Text whose box grows and shrinks with its widest line while the tape has Auto length, moving the Elements after it along. Resizing the box by hand turns it off.
 
 **Setup mode**: the state in which the designer offers its own open Wi-Fi network so the home Wi-Fi can be entered. It is entered only on first start or after a Wi-Fi reset, never because the home Wi-Fi dropped.
 
