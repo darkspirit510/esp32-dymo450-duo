@@ -1,0 +1,22 @@
+[
+  {
+    "text": "https://example.com/qr-test/xxxxxxxxx-d2",
+    "chars": 40,
+    "dpm": 2,
+    "version": 3,
+    "modules": 29,
+    "sideDots": 58,
+    "alongStartDots": 56,
+    "acrossStartDots": 3
+  },
+  {
+    "text": "HTTPS://EXAMPLE.COM",
+    "chars": 19,
+    "dpm": 3,
+    "version": 1,
+    "modules": 21,
+    "sideDots": 63,
+    "alongStartDots": 154,
+    "acrossStartDots": 0
+  }
+]

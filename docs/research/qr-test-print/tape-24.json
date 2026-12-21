@@ -1,0 +1,22 @@
+[
+  {
+    "text": "https://example.com/qr-test/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-d2",
+    "chars": 100,
+    "dpm": 2,
+    "version": 6,
+    "modules": 41,
+    "sideDots": 82,
+    "alongStartDots": 56,
+    "acrossStartDots": 23
+  },
+  {
+    "text": "https://example.com/qr-test/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx-d3",
+    "chars": 100,
+    "dpm": 3,
+    "version": 6,
+    "modules": 41,
+    "sideDots": 123,
+    "alongStartDots": 178,
+    "acrossStartDots": 2
+  }
+]

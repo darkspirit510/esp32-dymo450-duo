@@ -1,0 +1,112 @@
+// Builds QR test rasters for POST /api/print, in the app's raster orientation (see web/src/raster/rasterize.ts):
+// label orientation has x along the Media, y across; raster row = x, raster dot = width - 1 - y.
+import { encode } from 'uqr';
+import { writeFileSync, mkdirSync } from 'node:fs';
+
+const OUT = new URL('./', import.meta.url).pathname;
+mkdirSync(OUT, { recursive: true });
+
+function link(length, tag) {
+  const base = 'https://example.com/qr-test/';
+  const suffix = `-${tag}`;
+  const result = base + 'x'.repeat(length - base.length - suffix.length) + suffix;
+  if (result.length !== length) {
+    throw new Error('bad length');
+  }
+  return result;
+}
+
+function build(name, { width, rows, codes, query }) {
+  const dots = new Uint8Array(width * rows);
+  let x = codes.leadDots;
+  const placed = [];
+  for (const code of codes.items) {
+    const qr = encode(code.text, { ecc: 'M', border: 0 });
+    const side = qr.size * code.dpm;
+    if (side > width) {
+      throw new Error(`${name} ${code.text}: ${side} dots > band ${width}`);
+    }
+    const y0 = Math.floor((width - side) / 2);
+    for (let r = 0; r < qr.size; r++) {
+      for (let c = 0; c < qr.size; c++) {
+        if (qr.data[r][c]) {
+          for (let dy = 0; dy < code.dpm; dy++) {
+            for (let dx = 0; dx < code.dpm; dx++) {
+              const lx = x + c * code.dpm + dx;
+              const ly = y0 + r * code.dpm + dy;
+              dots[lx * width + (width - 1 - ly)] = 1;
+            }
+          }
+        }
+      }
+    }
+    placed.push({ text: code.text, chars: code.text.length, dpm: code.dpm, version: qr.version, modules: qr.size, sideDots: side, alongStartDots: x, acrossStartDots: y0 });
+    x += side + codes.gapDots;
+  }
+  if (x - codes.gapDots > rows) {
+    throw new Error(`${name}: codes need ${x} rows > ${rows}`);
+  }
+  const bytesPerRow = Math.ceil(width / 8);
+  const body = new Uint8Array(bytesPerRow * rows);
+  for (let r = 0; r < rows; r++) {
+    for (let d = 0; d < width; d++) {
+      if (dots[r * width + d]) {
+        body[r * bytesPerRow + (d >> 3)] |= 0x80 >> (d & 7);
+      }
+    }
+  }
+  writeFileSync(`${OUT}${name}.bin`, body);
+  writeFileSync(`${OUT}${name}.query`, `${query}&bytesPerRow=${bytesPerRow}&rows=${rows}&copies=1`);
+  // Label-orientation preview (x along, y across), 2x, with a white margin: for zbarimg and for eyes.
+  const S = 2;
+  const M = 40;
+  const pw = rows * S + 2 * M;
+  const ph = width * S + 2 * M;
+  const pix = new Uint8Array(pw * ph).fill(255);
+  for (let lx = 0; lx < rows; lx++) {
+    for (let ly = 0; ly < width; ly++) {
+      if (dots[lx * width + (width - 1 - ly)]) {
+        for (let a = 0; a < S; a++) {
+          for (let b = 0; b < S; b++) {
+            pix[(M + ly * S + a) * pw + (M + lx * S + b)] = 0;
+          }
+        }
+      }
+    }
+  }
+  const header = Buffer.from(`P5\n${pw} ${ph}\n255\n`);
+  writeFileSync(`${OUT}${name}.pgm`, Buffer.concat([header, Buffer.from(pix)]));
+  writeFileSync(`${OUT}${name}.json`, JSON.stringify(placed, null, 2));
+  console.log(name, `${width}x${rows}`, placed.map((p) => `${p.dpm}dpm v${p.version} ${p.chars}ch ${p.sideDots}dots`).join(' | '));
+}
+
+// 54 x 101 mm (paper-54x101): band 608 dots, 1109 rows, pageLength 1192 (web/src/media/dots.ts).
+build('paper-54x101', {
+  width: 608,
+  rows: 1109,
+  query: 'printer=label&media=paper-54x101&pageLength=1192',
+  codes: { leadDots: 60, gapDots: 60, items: [6, 4, 3, 2].map((dpm) => ({ dpm, text: link(100, `d${dpm}`) })) },
+});
+
+// 12 mm tape (tape-12): band 64 dots; 7.9 mm (56 dots) blank at each end like the app.
+build('tape-12', {
+  width: 64,
+  rows: 56 + 58 + 40 + 63 + 56,
+  query: 'printer=tape&media=tape-12&tapeType=0',
+  codes: {
+    leadDots: 56,
+    gapDots: 40,
+    items: [
+      { dpm: 2, text: link(40, 'd2') },
+      { dpm: 3, text: 'HTTPS://EXAMPLE.COM' },
+    ],
+  },
+});
+
+// 24 mm tape (tape-24): band 128 dots.
+build('tape-24', {
+  width: 128,
+  rows: 56 + 82 + 40 + 123 + 56,
+  query: 'printer=tape&media=tape-24&tapeType=0',
+  codes: { leadDots: 56, gapDots: 40, items: [2, 3].map((dpm) => ({ dpm, text: link(100, `d${dpm}`) })) },
+});

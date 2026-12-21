@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Sends one QR test raster to the board: send <paper-54x101|tape-12|tape-24> [host]
+# Bodies are built by make.mjs (uqr, ECC M) in the app's raster orientation.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+name="${1:-}"
+host="${2:-dymo.local}"
+if [ ! -f "$here/$name.bin" ]; then
+  echo "usage: $0 <paper-54x101|tape-12|tape-24> [host]" >&2
+  exit 2
+fi
+query="$(cat "$here/$name.query")"
+curl -sS --fail-with-body -X POST -H 'Content-Type: application/octet-stream' \
+  --data-binary @"$here/$name.bin" "http://$host/api/print?$query"
+echo
