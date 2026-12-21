@@ -31,18 +31,18 @@ html, body { height: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--ui); font-size: 14px; overflow: hidden; }
 #app { height: 100%; display: flex; flex-direction: column; }
 button, select, input, textarea { font: inherit; color: inherit; }
-button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-height: 32px; min-width: 32px; padding: 0 8px; cursor: pointer; }
+button { display: inline-flex; align-items: center; justify-content: center; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-height: 32px; min-width: 32px; padding: 0 8px; cursor: pointer; }
 button:disabled { opacity: .4; cursor: default; }
 button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .coarse button { min-height: 44px; min-width: 44px; }
-.topbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: var(--panel); border-bottom: 1px solid var(--line);
+.topbar { user-select: none; -webkit-user-select: none; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: var(--panel); border-bottom: 1px solid var(--line);
   padding-block: 6px; padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
 .topbar .grp { display: flex; gap: 4px; align-items: center; }
 .topbar .sep { width: 1px; align-self: stretch; background: var(--line); }
 .topbar .name { font-weight: 600; margin-right: 6px; }
 .main { flex: 1; display: flex; min-height: 0; }
-.work { flex: 1; position: relative; overflow: auto; background-color: var(--work);
+.work { flex: 1; position: relative; overflow: auto; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background-color: var(--work);
   background-image: radial-gradient(var(--dot) 1px, transparent 1px); background-size: 14px 14px; touch-action: none; }
 .work.scrolly { touch-action: pan-x pan-y; }
 .pad { padding: 48px; display: inline-block; min-width: 100%; }
@@ -55,7 +55,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .coarse .el.line .hit { inset: -18px; }
 .el .txt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; white-space: pre; overflow: hidden;
   font-family: Arimo, Arial, Helvetica, sans-serif; line-height: 1.15; text-align: center; outline: none; }
-.el .txt[contenteditable="true"] { cursor: text; background: rgba(28,86,212,.06); white-space: pre; overflow: visible; }
+.el .txt[contenteditable="true"] { cursor: text; user-select: text; -webkit-user-select: text; background: rgba(28,86,212,.06); white-space: pre; overflow: visible; }
 .el svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .sel-frame { position: absolute; pointer-events: none; outline: 1.5px solid var(--accent); outline-offset: 1px; }
 .sel-frame.locked { outline: 1.5px dashed var(--locked); }
@@ -231,6 +231,7 @@ function canvasDragAllowed() { return !(S.variant === 'B' && phone()); }
 function onDown(ev) {
   if (S.editing && ev.target.closest('[contenteditable="true"]')) { return; }
   if (S.editing) { endEdit(); }
+  if (ev.pointerType === 'mouse') { ev.preventDefault(); }
   const handle = ev.target.closest('[data-handle]');
   const hit = ev.target.closest('[data-id]');
   const before = S.sel;
@@ -437,9 +438,27 @@ function h(tag, attrs, kids) {
   (kids || []).forEach(function (c) { if (c != null) { n.append(c); } });
   return n;
 }
+const ICONS = {
+  undo: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+  redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
+  lock: 'M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8 11V7a4 4 0 0 1 8 0v4',
+  unlock: 'M7 11h10a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2zM8 11V7a4 4 0 0 1 7.5-2',
+  copy: 'M11 9h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM5 15V5a2 2 0 0 1 2-2h8',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  left: 'M19 12H5M11 6l-6 6 6 6', right: 'M5 12h14M13 6l6 6-6 6',
+  up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6',
+  prev: 'M15 6l-6 6 6 6', next: 'M9 6l6 6-6 6',
+  resize: 'M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7',
+};
+function ic(name, size) {
+  const n = document.createElement('span');
+  n.style.display = 'inline-flex';
+  n.innerHTML = '<svg width="' + (size || 18) + '" height="' + (size || 18) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + ICONS[name] + '"/></svg>';
+  return n;
+}
 function btn(label, fn, opts) {
   opts = opts || {};
-  return h('button', { type: 'button', title: opts.title || label, class: opts.on ? 'on' : null, disabled: opts.disabled ? '' : false, onclick: fn }, [label]);
+  return h('button', { type: 'button', title: opts.title || (typeof label === 'string' ? label : null), class: opts.on ? 'on' : null, disabled: opts.disabled ? '' : false, onclick: fn }, [label]);
 }
 function qrSvg(data) {
   // fake QR: deterministic modules + 3 finder patterns + 4-module quiet zone (25 modules + 8)
@@ -497,7 +516,7 @@ function fitText() {
 function renderSelection(e) {
   const out = [];
   const frame = h('div', { class: 'sel-frame' + (e.locked ? ' locked' : ''), style: { left: e.x * scale + 'px', top: e.y * scale + 'px', width: e.w * scale + 'px', height: e.h * scale + 'px' } });
-  if (e.locked) { frame.append(h('div', { class: 'badge', 'aria-label': 'Locked' }, ['🔒'])); }
+  if (e.locked) { frame.append(h('div', { class: 'badge', 'aria-label': 'Locked' }, [ic('lock', 12)])); }
   out.push(frame);
   if (e.locked || S.editing === e.id || !canvasDragAllowed()) { return out; }
   const L = e.x * scale, T = e.y * scale, W = e.w * scale, H = e.h * scale;
@@ -507,7 +526,7 @@ function renderSelection(e) {
     const off = 30, kx = ax + off * 0.75, ky = ay + off * 0.75;
     const hName = e.kind === 'line' ? (e.orient === 'v' ? 's' : 'e') : 'se';
     out.push(h('div', { class: 'knob-stem', style: { left: ax + 'px', top: ay + 'px', width: Math.hypot(kx - ax, ky - ay) + 'px', transform: 'rotate(45deg)' } }));
-    out.push(h('div', { class: 'knob', 'data-handle': hName, style: { left: kx + 'px', top: ky + 'px' } }, ['⤡']));
+    out.push(h('div', { class: 'knob', 'data-handle': hName, style: { left: kx + 'px', top: ky + 'px' } }, [ic('resize', 16)]));
     return out;
   }
   const pos = { nw: [0, 0], n: [.5, 0], ne: [1, 0], e: [1, .5], se: [1, 1], s: [.5, 1], sw: [0, 1], w: [0, .5] };
@@ -527,8 +546,8 @@ function renderFloatBar(e) {
     bar.append(
       btn('Fine', function () { S.fine = !S.fine; render(); }, { on: S.fine, title: 'Drag at 1/4 speed' }),
       btn(sz ? 'Size' : 'Move', function () { S.sizeMode = !S.sizeMode; render(); }, { on: sz, title: 'Arrows move or resize' }),
-      btn('←', function () { nudge(-0.5, 0, sz); }), btn('↑', function () { nudge(0, -0.5, sz); }),
-      btn('↓', function () { nudge(0, 0.5, sz); }), btn('→', function () { nudge(0.5, 0, sz); })
+      btn(ic('left'), function () { nudge(-0.5, 0, sz); }, { title: 'Left 0.5 mm' }), btn(ic('up'), function () { nudge(0, -0.5, sz); }, { title: 'Up 0.5 mm' }),
+      btn(ic('down'), function () { nudge(0, 0.5, sz); }, { title: 'Down 0.5 mm' }), btn(ic('right'), function () { nudge(0.5, 0, sz); }, { title: 'Right 0.5 mm' })
     );
   }
   bar.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
@@ -561,9 +580,9 @@ function renderInspector(e) {
   const dis = e.locked;
   kids.push(h('div', { class: 'h' }, ['Nudge 0.5 mm']));
   kids.push(h('div', { class: 'dpad' }, [
-    h('span'), btn('↑', function () { nudge(0, -0.5); }, { disabled: dis }), h('span'),
-    btn('←', function () { nudge(-0.5, 0); }, { disabled: dis }), btn(e.locked ? '🔒' : '🔓', toggleLock, { title: 'Padlock' }), btn('→', function () { nudge(0.5, 0); }, { disabled: dis }),
-    h('span'), btn('↓', function () { nudge(0, 0.5); }, { disabled: dis }), h('span'),
+    h('span'), btn(ic('up'), function () { nudge(0, -0.5); }, { disabled: dis, title: 'Up 0.5 mm' }), h('span'),
+    btn(ic('left'), function () { nudge(-0.5, 0); }, { disabled: dis, title: 'Left 0.5 mm' }), btn(ic(e.locked ? 'lock' : 'unlock'), toggleLock, { title: 'Padlock' }), btn(ic('right'), function () { nudge(0.5, 0); }, { disabled: dis, title: 'Right 0.5 mm' }),
+    h('span'), btn(ic('down'), function () { nudge(0, 0.5); }, { disabled: dis, title: 'Down 0.5 mm' }), h('span'),
   ]));
   return kids;
 }
@@ -589,14 +608,14 @@ function render() {
   const locked = e && e.locked;
   const top = h('div', { class: 'topbar' }, [
     h('span', { class: 'name' }, ['Element placement']),
-    h('div', { class: 'grp' }, [btn('↶', undo, { title: 'Undo (⌘Z)', disabled: !S.past.length }), btn('↷', redo, { title: 'Redo (⇧⌘Z)', disabled: !S.future.length })]),
+    h('div', { class: 'grp' }, [btn(ic('undo'), undo, { title: 'Undo (⌘Z)', disabled: !S.past.length }), btn(ic('redo'), redo, { title: 'Redo (⇧⌘Z)', disabled: !S.future.length })]),
     h('span', { class: 'sep' }),
     h('div', { class: 'grp' }, [
-      btn(locked ? '🔒' : '🔓', toggleLock, { title: 'Padlock: lock or unlock the selected Element', disabled: !e, on: locked }),
+      btn(ic(locked ? 'lock' : 'unlock'), toggleLock, { title: 'Padlock: lock or unlock the selected Element', disabled: !e, on: locked }),
       btn('Front', function () { restack(true); }, { disabled: !e || locked, title: 'To front' }),
       btn('Back', function () { restack(false); }, { disabled: !e || locked, title: 'To back' }),
-      btn('⧉', duplicate, { disabled: !e || locked, title: 'Duplicate (⌘D)' }),
-      btn('🗑', remove, { disabled: !e || locked, title: 'Delete' }),
+      btn(ic('copy'), duplicate, { disabled: !e || locked, title: 'Duplicate (⌘D)' }),
+      btn(ic('trash'), remove, { disabled: !e || locked, title: 'Delete' }),
     ]),
     h('span', { class: 'sep' }),
     h('div', { class: 'grp' }, [btn('+T', function () { add('text'); }, { title: 'Add Text' }), btn('+QR', function () { add('barcode'); }, { title: 'Add Barcode' }),
@@ -669,9 +688,9 @@ function render() {
   // prototype switcher + state
   const keys = Object.keys(VARIANTS), idx = keys.indexOf(S.variant);
   const proto = h('div', { class: 'proto' + (S.variant === 'B' && ph && e ? ' lift' : '') }, [
-    btn('‹', function () { switchVariant(keys[(idx + keys.length - 1) % keys.length]); }, { title: 'Previous variant ([)' }),
+    btn(ic('prev', 16), function () { switchVariant(keys[(idx + keys.length - 1) % keys.length]); }, { title: 'Previous variant ([)' }),
     h('span', { class: 'lbl' }, [S.variant + ' (' + VARIANTS[S.variant] + ')']),
-    btn('›', function () { switchVariant(keys[(idx + 1) % keys.length]); }, { title: 'Next variant (])' }),
+    btn(ic('next', 16), function () { switchVariant(keys[(idx + 1) % keys.length]); }, { title: 'Next variant (])' }),
     btn('{ }', function () { S.showState = !S.showState; render(); }, { title: 'Show state', on: S.showState }),
   ]);
   shell.proto.replaceChildren(proto);
