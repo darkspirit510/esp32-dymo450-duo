@@ -26,7 +26,13 @@
 
 **Locked**: an Element that can be filled in (its text, picture or data) and formatted, but not moved, resized, duplicated, deleted or restacked. Template Elements start Locked; the user can unlock each one.
 
-**Template**: a predefined arrangement of Elements from the built-in catalogue, optionally bound to one Media; applying it replaces the Design's Elements. Read-only: editing the Design never changes it. _Avoid_: layout (in code, a layout is the computed placement of a Design).
+**Template**: a predefined arrangement of Elements from the built-in catalogue, optionally bound to one Media; applying it replaces the Design's Elements with its Fields. Read-only: editing the Design never changes it. _Avoid_: layout (in code, a layout is the computed placement of a Design).
+
+**Field**: an Element seeded from a Template that tells the user what to fill in, by its Hint and Example. It may instead carry a prefilled value, which is printed. An empty Field prints nothing. _Avoid_: placeholder, input.
+
+**Hint**: what goes in a Field (e.g. "Colour"), shown beside it in the user's language. Never printed.
+
+**Example**: a sample value drawn inside an empty Field (e.g. "Red") so the user sees the kind of entry expected. It disappears once the Field is filled. Never printed.
 
 **Print job**: one Design on one Media with a number of copies, sent to either the Label printer or the Tape printer.
 
