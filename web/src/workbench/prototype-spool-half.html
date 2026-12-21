@@ -1,0 +1,490 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Filament spool half layout (map: Element designer with Templates, ticket
+  "Filament spool half layout"). Three layouts of the Template "Filament spools (2 per label)" on
+  Shipping 54 x 101, switchable via ?variant=A|B|C (or the bottom bar, or the arrow keys):
+    A  vertical cut: two nearly square halves 50.5 x 54, close to the sample label
+       (logo across the top, Material bar + Colour code, Colour, captions/values bottom left, QR bottom right)
+    B  horizontal cut: two strips 101 x 27, left to right (logo/Material/Colour block, captions/values, big QR)
+    C  vertical cut, QR at the top right beside the logo, wide captions/values across the bottom
+  The label is drawn as the real 300 dpi dots (1-bit, clipped to the PPD printable area), with the
+  Field frames, hints and examples as an overlay on top. Every Element is checked live: text fits its
+  box, text >= 5.5 pt, QR dots per module (>= 4 fine, 2-3 warn, < 2 blocked), inside the printable area.
+  Fonts are the browser's sans, not the app's subset fonts. The QR is a fake pattern with the right
+  module count for the link length at error correction M; it does not scan.
+  Open the file directly in a browser; nothing is saved, nothing prints.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spool half prototype</title>
+<style>
+:root {
+  --bg: #eef1f4; --panel: #ffffff; --ink: #16202b; --muted: #5a6775; --line: #d6dde4; --work: #dde3e9;
+  --accent: #1c56d4; --accent-ink: #fff; --accent-soft: #e3ebfd; --warn: #b06a00; --bad: #c0262d; --ok: #1d7a3a;
+  --field: #2f6fe0; --example: #8b96a3;
+  --shadow: 0 1px 2px rgba(22,32,43,.08), 0 6px 20px rgba(22,32,43,.08);
+  --ui: system-ui, -apple-system, 'Segoe UI', sans-serif; --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #11161c; --panel: #192029; --ink: #e5eaf0; --muted: #94a1ae; --line: #2b3541; --work: #0c1015;
+    --accent: #6d98ff; --accent-ink: #0b1020; --accent-soft: #1d2a47; --warn: #e3a23b; --bad: #ff6b6b; --ok: #5fcf83;
+    --field: #6d98ff;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.35);
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 14px var(--ui); padding-bottom: 80px; }
+button, select, input { font: inherit; color: inherit; }
+.app { display: grid; grid-template-columns: minmax(0,1fr) 360px; gap: 16px; padding: 16px; align-items: start; }
+@media (max-width: 900px) { .app { grid-template-columns: minmax(0,1fr); } }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
+.stage { padding: 16px; }
+.stage h1 { font-size: 16px; margin: 0 0 2px; }
+.stage .sub { color: var(--muted); margin-bottom: 12px; }
+.work { background: repeating-linear-gradient(45deg, var(--work) 0 8px, var(--bg) 8px 16px); border-radius: 8px; padding: 24px; overflow: auto; }
+.label-wrap { position: relative; margin: 0 auto; box-shadow: 0 2px 10px rgba(0,0,0,.25); border-radius: 6px; overflow: hidden; background: #fff; }
+.label-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.label-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; background: var(--panel); padding: 6px 10px; cursor: pointer; min-height: 34px; }
+.seg button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.ctl { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.ctl b { color: var(--ink); font-family: var(--mono); font-weight: 500; }
+.panel { padding: 14px 16px; }
+.panel h2 { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; }
+.panel h2:first-child { margin-top: 0; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 13px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-family: var(--mono); font-size: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+td, th { text-align: left; padding: 4px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; }
+tr.sel td { background: var(--accent-soft); }
+tr { cursor: pointer; }
+.mono { font-family: var(--mono); }
+.ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+.note { color: var(--muted); font-size: 12px; line-height: 1.45; }
+.switcher { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; background: #111; color: #fff; border-radius: 999px; padding: 4px; box-shadow: 0 6px 24px rgba(0,0,0,.35); z-index: 10; font-size: 13px; max-width: calc(100vw - 32px); }
+.switcher button { background: transparent; color: #fff; border: 0; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; font-size: 16px; }
+.switcher button:hover { background: #333; }
+.switcher span { padding: 0 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="card stage">
+    <h1 id="title"></h1>
+    <div class="sub" id="subtitle"></div>
+    <div class="work"><div class="label-wrap" id="label"><canvas id="dots"></canvas><svg id="overlay" viewBox="0 0 101 54"></svg></div></div>
+    <div class="controls">
+      <span class="seg" id="fill"><button data-v="filled">Filled</button><button data-v="empty">Untouched</button></span>
+      <span class="seg" id="lang"><button data-v="en">en</button><button data-v="de">de</button></span>
+      <span class="seg" id="text"><button data-v="typical">Typical text</button><button data-v="long">Long text</button></span>
+      <span class="seg" id="code"><button data-v="on">Colour code</button><button data-v="off">none (clear)</button></span>
+      <span class="seg" id="view"><button data-v="overlay">Frames</button><button data-v="print">Print only</button></span>
+      <label class="ctl">Link <input type="range" id="linklen" min="20" max="150" value="45"> <b id="linklenv"></b> chars</label>
+      <label class="ctl">Zoom <input type="range" id="zoom" min="4" max="24" value="9"> <b id="zoomv"></b> px/mm</label>
+    </div>
+    <p class="note" id="linknote"></p>
+  </div>
+  <div class="card panel" id="panel"></div>
+</div>
+<div class="switcher" id="switcher"><button id="prev" aria-label="Previous variant">◀</button><span id="vlabel"></span><button id="next" aria-label="Next variant">▶</button></div>
+
+<script>
+// ---------- fixed geometry: Shipping 54 x 101 (99014), PPD page w154 h286.2, imageable 4.32 4.32 150.24 270.48 pt
+const PT = 25.4 / 72;                 // mm per point
+const DPI = 300, DPMM = DPI / 25.4;   // dots per mm
+const LABEL = { w: 101, h: 54 };
+// along: leading blank = page - ury, trailing = lly; across: llx .. urx. Leading end drawn on the left.
+const PRINTABLE = { x0: (286.2 - 270.48) * PT, x1: (286.2 - 4.32) * PT, y0: 4.32 * PT, y1: 150.24 * PT };
+const INSET = 2.6;                    // old text-frame inset, now a non-clipping guide
+const MIN_PT = 5.5;                   // paper: strokes under 2 dots below 5.5 pt
+const LINE_EM = 1.2;
+const FONT = 'Helvetica, Arial, sans-serif';
+const QR_M_BYTES = [14, 26, 42, 62, 84, 106, 122, 152, 180, 213, 251, 287, 331, 362, 412, 450, 504, 560, 624, 666];
+
+// ---------- catalogue text (looked up per language, as Fields would be)
+const TXT = {
+  en: { captions: ['Nozzle', 'Bed', 'Drying', 'Empty spool'],
+        hint: { logo: 'Brand logo', material: 'Material', code: 'Colour code', colour: 'Colour', v0: 'Nozzle temp.', v1: 'Bed temp.', v2: 'Drying', v3: 'Empty spool weight', qr: 'Link (QR)' } },
+  de: { captions: ['Düse', 'Bett', 'Trocknen', 'Leerspule'],
+        hint: { logo: 'Markenlogo', material: 'Material', code: 'Farbcode', colour: 'Farbe', v0: 'Düsentemp.', v1: 'Betttemp.', v2: 'Trocknen', v3: 'Leerspulengewicht', qr: 'Link (QR)' } },
+};
+const EXAMPLE = { material: 'PLA', code: '#1A1A1A', colour: 'Black', v0: '200–220 °C', v1: '60 °C', v2: '50 °C · 6 h', v3: '250 g', qr: 'https://example.com/…' };
+const VALUES = {
+  typical: { material: 'PETG', code: 'RAL 9005', colour: 'Galaxy Black', v0: '230–250 °C', v1: '70–80 °C', v2: '65 °C · 4 h', v3: '247 g' },
+  long:    { material: 'PETG-CF', code: 'RAL 5015 M', colour: 'Translucent Ocean Blue', v0: '240–260 °C', v1: '75–85 °C', v2: '65 °C · 8 h', v3: '1,000 g' },
+};
+
+// ---------- variants: Elements in half-local mm {x, y, w, h}; halves are translated copies
+const VALUE_KEYS = ['v0', 'v1', 'v2', 'v3'];
+function captionAndValues(x, y, cw, gap, vw, h, pt) {
+  const slot = h / 4;
+  const els = [{ key: 'captions', kind: 'captions', x, y, w: cw, h, pt, bold: false }];
+  VALUE_KEYS.forEach((k, i) => els.push({ key: k, kind: 'text', x: x + cw + gap, y: y + i * slot, w: vw, h: slot, pt, bold: false }));
+  return els;
+}
+const VARIANTS = {
+  A: {
+    name: 'Vertical cut, sample-like',
+    split: 'vertical', halves: [{ dx: 0, dy: 0 }, { dx: 50.5, dy: 0 }], half: { w: 50.5, h: 54 },
+    elements: [
+      { key: 'logo', kind: 'image', x: 6, y: 2.5, w: 42.5, h: 10 },
+      { key: 'material', kind: 'text', x: 6, y: 14, w: 29, h: 7, pt: 14, bold: true, invert: true },
+      { key: 'code', kind: 'text', x: 36, y: 14, w: 12.5, h: 7, pt: 7, bold: false },
+      { key: 'colour', kind: 'text', x: 6, y: 22.5, w: 42.5, h: 6, pt: 12, bold: true },
+      ...captionAndValues(6, 30, 14, 0.5, 13.5, 21.5, 6.5),
+      { key: 'qr', kind: 'qr', x: 34.5, y: 34, w: 14, h: 17.5 },
+    ],
+  },
+  B: {
+    name: 'Horizontal cut, wide strips',
+    split: 'horizontal', halves: [{ dx: 0, dy: 0 }, { dx: 0, dy: 27 }], half: { w: 101, h: 27 },
+    elements: [
+      { key: 'logo', kind: 'image', x: 6, y: 2, w: 30, h: 8.5 },
+      { key: 'material', kind: 'text', x: 6, y: 11.5, w: 18, h: 7, pt: 14, bold: true, invert: true },
+      { key: 'code', kind: 'text', x: 24.5, y: 11.5, w: 12.5, h: 7, pt: 7, bold: false },
+      { key: 'colour', kind: 'text', x: 6, y: 19.5, w: 31, h: 6, pt: 12, bold: true },
+      ...captionAndValues(39, 2, 17, 0.5, 18.5, 23.5, 8),
+      { key: 'qr', kind: 'qr', x: 76, y: 2, w: 22.5, h: 23.5 },
+    ],
+  },
+  C: {
+    name: 'Vertical cut, QR beside the logo',
+    split: 'vertical', halves: [{ dx: 0, dy: 0 }, { dx: 50.5, dy: 0 }], half: { w: 50.5, h: 54 },
+    elements: [
+      { key: 'logo', kind: 'image', x: 6, y: 2.5, w: 25, h: 10 },
+      { key: 'qr', kind: 'qr', x: 32.5, y: 2.5, w: 16, h: 16 },
+      { key: 'material', kind: 'text', x: 6, y: 13.5, w: 25, h: 7, pt: 14, bold: true, invert: true },
+      { key: 'colour', kind: 'text', x: 6, y: 21.5, w: 29.5, h: 6.5, pt: 12, bold: true },
+      { key: 'code', kind: 'text', x: 36, y: 21.5, w: 12.5, h: 6.5, pt: 7, bold: false },
+      ...captionAndValues(6, 29.5, 17, 0.5, 25, 22, 8),
+    ],
+  },
+};
+const KEYS = Object.keys(VARIANTS);
+
+// ---------- state
+const params = new URLSearchParams(location.search);
+const S = {
+  variant: KEYS.includes(params.get('variant')) ? params.get('variant') : 'A',
+  fill: 'filled', lang: 'en', text: 'typical', code: 'on', view: 'overlay',
+  linkLen: 45, zoom: 9, selected: 'qr',
+};
+
+function link(n) {
+  const base = 'https://example.com/filament/petg-galaxy-black-1kg-spool-';
+  let s = base;
+  while (s.length < n) { s += 'abcdefghij'; }
+  return s.slice(0, n);
+}
+function qrVersion(bytes) {
+  const i = QR_M_BYTES.findIndex((c) => c >= bytes);
+  return i < 0 ? null : i + 1;
+}
+
+// what an Element shows right now: {value} (prints) or {example} (overlay only) or {} for empty slots
+function content(el) {
+  const filled = S.fill === 'filled';
+  const vals = VALUES[S.text];
+  if (el.kind === 'captions') { return { lines: TXT[S.lang].captions }; }
+  if (el.kind === 'image') { return filled ? { value: true } : {}; }
+  if (el.kind === 'qr') { return filled ? { value: link(S.linkLen) } : { example: EXAMPLE.qr }; }
+  if (el.key === 'code' && S.code === 'off') { return filled ? { value: '' } : { example: EXAMPLE.code }; }
+  return filled ? { value: vals[el.key] } : { example: EXAMPLE[el.key] };
+}
+
+// ---------- measuring on an offscreen canvas (in dots, like the printer)
+const mctx = document.createElement('canvas').getContext('2d');
+function fontFor(el, dots) { return `${el.bold ? 700 : 400} ${el.pt * (dots ? DPI / 72 : 1)}px ${FONT}`; }
+function textWidthMm(el, s) { mctx.font = fontFor(el, true); return mctx.measureText(s).width / DPMM; }
+const PAD = 0.6; // mm inside a text box
+
+function qrGeom(el, data) {
+  const v = qrVersion(new TextEncoder().encode(data).length);
+  if (!v) { return { v: null }; }
+  const modules = 17 + 4 * v;
+  const sideDots = Math.floor(Math.min(el.w, el.h) * DPMM);
+  const dpm = Math.floor(sideDots / (modules + 8)); // quiet zone of 4 modules each side, inside the box
+  return { v, modules, dpm, sizeMm: (modules + 8) * dpm / DPMM, codeMm: modules * dpm / DPMM };
+}
+
+function checks(el, half) {
+  const out = [];
+  const c = content(el);
+  const g = { x: el.x + half.dx, y: el.y + half.dy };
+  if (g.x < PRINTABLE.x0 - 1e-6 || g.y < PRINTABLE.y0 - 1e-6 || g.x + el.w > PRINTABLE.x1 + 1e-6 || g.y + el.h > PRINTABLE.y1 + 1e-6) {
+    out.push(['bad', 'outside the printable area (clipped)']);
+  }
+  if (el.kind === 'text' || el.kind === 'captions') {
+    if (el.pt < MIN_PT) { out.push(['warn', `Text is too small (${el.pt} pt < ${MIN_PT})`]); }
+    const lines = el.kind === 'captions' ? c.lines : [c.value ?? c.example ?? ''];
+    const slotH = el.kind === 'captions' ? el.h / 4 : el.h;
+    const need = el.pt * PT * LINE_EM;
+    if (need > slotH + 1e-6) { out.push(['warn', `line ${need.toFixed(1)} mm > box ${slotH.toFixed(1)} mm high`]); }
+    const widest = Math.max(...lines.map((s) => textWidthMm(el, s)));
+    const room = el.w - 2 * (el.invert ? 1.2 : PAD);
+    if (widest > room) { out.push(['warn', `text ${widest.toFixed(1)} mm > ${room.toFixed(1)} mm room: doesn't fit`]); }
+  }
+  if (el.kind === 'qr' && S.fill === 'filled') {
+    const q = qrGeom(el, c.value);
+    if (!q.v) { out.push(['bad', 'link too long for a QR at M']); }
+    else if (q.dpm < 2) { out.push(['bad', `${q.dpm} dots/module: Print blocked`]); }
+    else if (q.dpm < 4) { out.push(['warn', `${q.dpm} dots/module: may not scan`]); }
+  }
+  return out;
+}
+
+// ---------- drawing the dots (what would print)
+function drawDots() {
+  const V = VARIANTS[S.variant];
+  const cv = document.getElementById('dots');
+  const W = Math.round(LABEL.w * DPMM), H = Math.round(LABEL.h * DPMM);
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+  const D = (mm) => mm * DPMM;
+
+  // cut Line: dotted, full length across the split
+  ctx.fillStyle = '#000';
+  const dot = 3, gapd = 9;
+  if (V.split === 'vertical') {
+    const x = Math.round(D(V.half.w)) - 1;
+    for (let y = 0; y < H; y += gapd) { ctx.fillRect(x, y, dot, dot); }
+  } else {
+    const y = Math.round(D(V.half.h)) - 1;
+    for (let x = 0; x < W; x += gapd) { ctx.fillRect(x, y, dot, dot); }
+  }
+
+  for (const half of V.halves) {
+    for (const el of V.elements) {
+      const x = D(el.x + half.dx), y = D(el.y + half.dy), w = D(el.w), h = D(el.h);
+      const c = content(el);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+      if (el.kind === 'captions') {
+        // prefilled, prints even on an untouched Template (but Print counts it as "Nothing to print")
+        ctx.fillStyle = '#000'; ctx.font = fontFor(el, true); ctx.textBaseline = 'middle';
+        c.lines.forEach((s, i) => ctx.fillText(s, x + D(PAD), y + (i + 0.5) * h / 4));
+      } else if (el.kind === 'text' && c.value) {
+        if (el.invert) { ctx.fillStyle = '#000'; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#fff'; } else { ctx.fillStyle = '#000'; }
+        ctx.font = fontFor(el, true); ctx.textBaseline = 'middle';
+        ctx.fillText(c.value, x + D(el.invert ? 1.2 : PAD), y + h / 2);
+      } else if (el.kind === 'image' && c.value) {
+        drawFakeLogo(ctx, x, y, w, h);
+      } else if (el.kind === 'qr' && c.value) {
+        drawFakeQr(ctx, el, x, y, w, h, c.value);
+      }
+      ctx.restore();
+    }
+  }
+  // nothing prints outside the PPD imageable area; then make it 1-bit
+  const img = ctx.getImageData(0, 0, W, H), px = img.data;
+  const px0 = D(PRINTABLE.x0), px1 = D(PRINTABLE.x1), py0 = D(PRINTABLE.y0), py1 = D(PRINTABLE.y1);
+  for (let yy = 0; yy < H; yy++) {
+    for (let xx = 0; xx < W; xx++) {
+      const i = (yy * W + xx) * 4;
+      const inside = xx >= px0 && xx < px1 && yy >= py0 && yy < py1;
+      const lum = 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2];
+      const v = inside && lum < 128 ? 0 : 255;
+      px[i] = px[i + 1] = px[i + 2] = v; px[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function drawFakeLogo(ctx, x, y, w, h) {
+  // a stand-in brand logo: outlined pill with a bold word, scaled into the slot (contain)
+  const ar = 3.2; let lw = w, lh = w / ar;
+  if (lh > h) { lh = h; lw = h * ar; }
+  const lx = x + (w - lw) / 2, ly = y + (h - lh) / 2, r = lh / 2;
+  ctx.fillStyle = '#000';
+  ctx.beginPath(); ctx.roundRect(lx, ly, lw, lh, r); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.roundRect(lx + lh * 0.08, ly + lh * 0.08, lw - lh * 0.16, lh * 0.84, r * 0.84); ctx.fill();
+  ctx.fillStyle = '#000'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `800 ${lh * 0.55}px ${FONT}`;
+  ctx.fillText('ACME', lx + lw / 2, ly + lh / 2 + lh * 0.03);
+  ctx.textAlign = 'left';
+}
+
+function drawFakeQr(ctx, el, x, y, w, h, data) {
+  const q = qrGeom(el, data);
+  if (!q.v || q.dpm < 1) { return; }
+  const n = q.modules, m = q.dpm;
+  const side = (n + 8) * m;
+  const ox = Math.round(x + w - side + 4 * m), oy = Math.round(y + h - side + 4 * m); // bottom-right aligned in its box
+  let seed = data.length * 2654435761 >>> 0;
+  const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
+  const finder = (r, c) => {
+    for (const [fr, fc] of [[0, 0], [0, n - 7], [n - 7, 0]]) {
+      const rr = r - fr, cc = c - fc;
+      if (rr >= -1 && rr <= 7 && cc >= -1 && cc <= 7) {
+        if (rr < 0 || rr > 6 || cc < 0 || cc > 6) { return 0; }
+        const ring = Math.max(Math.abs(rr - 3), Math.abs(cc - 3));
+        return ring === 2 ? 0 : 1;
+      }
+    }
+    return null;
+  };
+  ctx.fillStyle = '#000';
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      let on = finder(r, c);
+      if (on === null) { on = r === 6 ? (c % 2 === 0 ? 1 : 0) : c === 6 ? (r % 2 === 0 ? 1 : 0) : (rnd() < 0.5 ? 1 : 0); }
+      if (on) { ctx.fillRect(ox + c * m, oy + r * m, m, m); }
+    }
+  }
+}
+
+// ---------- overlay: printable area, inset guide, Field frames, hints and examples (never printed)
+function svgEl(tag, attrs, text) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) { e.setAttribute(k, v); }
+  if (text !== undefined) { e.textContent = text; }
+  return e;
+}
+function drawOverlay() {
+  const V = VARIANTS[S.variant];
+  const svg = document.getElementById('overlay');
+  svg.replaceChildren();
+  const hatch = svgEl('pattern', { id: 'hatch', width: 1.2, height: 1.2, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' });
+  hatch.append(svgEl('rect', { width: 0.4, height: 1.2, fill: 'rgba(120,130,145,.35)' }));
+  const defs = svgEl('defs', {}); defs.append(hatch); svg.append(defs);
+  // non-printable margins
+  const P = PRINTABLE;
+  const mask = `M0 0H101V54H0Z M${P.x0} ${P.y0}V${P.y1}H${P.x1}V${P.y0}Z`;
+  svg.append(svgEl('path', { d: mask, fill: 'url(#hatch)', 'fill-rule': 'evenodd' }));
+  if (S.view === 'print') { return; }
+  // inset guide (doesn't clip)
+  svg.append(svgEl('rect', { x: P.x0 + INSET, y: P.y0, width: P.x1 - P.x0 - 2 * INSET, height: P.y1 - P.y0, fill: 'none', stroke: '#c27ad6', 'stroke-width': 0.15, 'stroke-dasharray': '0.6 0.6' }));
+  const hints = TXT[S.lang].hint;
+  V.halves.forEach((half) => {
+    for (const el of V.elements) {
+      const x = el.x + half.dx, y = el.y + half.dy;
+      const c = content(el);
+      const bad = checks(el, half);
+      const sev = bad.some((b) => b[0] === 'bad') ? 'bad' : bad.length ? 'warn' : '';
+      const sel = el.key === S.selected;
+      const color = sev === 'bad' ? 'var(--bad)' : sev === 'warn' ? 'var(--warn)' : 'var(--field)';
+      const g = svgEl('g', { style: 'cursor:pointer' });
+      g.addEventListener('click', () => { S.selected = el.key; render(); });
+      g.append(svgEl('rect', { x, y, width: el.w, height: el.h, fill: sel ? 'rgba(47,111,224,.10)' : 'transparent', stroke: color, 'stroke-width': sev || sel ? 0.3 : 0.15, 'stroke-dasharray': c.value || el.kind === 'captions' ? '' : '0.8 0.5' }));
+      // empty Field: example (grey italic) or slot glyph, hint tag on the top edge
+      if (el.kind === 'text' && c.example && !c.value) {
+        g.append(svgEl('text', { x: x + (el.invert ? 1.2 : PAD), y: y + el.h / 2, 'dominant-baseline': 'central', 'font-size': el.pt * PT, 'font-style': 'italic', 'font-weight': el.bold ? 700 : 400, fill: 'var(--example)', 'font-family': FONT }, c.example));
+      }
+      if (el.kind === 'image' && !c.value) {
+        g.append(svgEl('text', { x: x + el.w / 2, y: y + el.h / 2, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 2.2, fill: 'var(--example)', 'font-family': FONT }, '🖼 ' + hints.logo));
+      }
+      if (el.kind === 'qr' && !c.value) {
+        const s = Math.min(el.w, el.h);
+        g.append(svgEl('rect', { x: x + el.w - s + 1, y: y + el.h - s + 1, width: s - 2, height: s - 2, fill: 'none', stroke: 'var(--example)', 'stroke-width': 0.15, 'stroke-dasharray': '0.5 0.5' }));
+        g.append(svgEl('text', { x: x + el.w - s / 2, y: y + el.h - s / 2, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 1.8, fill: 'var(--example)', 'font-family': FONT }, 'QR'));
+      }
+      if (S.fill === 'empty' && el.kind !== 'captions') {
+        const tag = hints[el.key];
+        const tw = tag.length * 0.62 + 0.8;
+        g.append(svgEl('rect', { x, y: y - 1.3, width: tw, height: 1.4, rx: 0.3, fill: 'var(--field)' }));
+        g.append(svgEl('text', { x: x + 0.4, y: y - 0.6, 'dominant-baseline': 'central', 'font-size': 1.05, fill: '#fff', 'font-family': FONT }, tag));
+      }
+      svg.append(g);
+    }
+  });
+}
+
+// ---------- panel
+function fmt(n) { return n.toFixed(1); }
+function render() {
+  const V = VARIANTS[S.variant];
+  document.getElementById('title').textContent = `${S.variant} · ${V.name}`;
+  const hp = V.split === 'vertical'
+    ? `halves ${V.half.w} × ${V.half.h} mm; printable per half: left ${fmt(PRINTABLE.x0)}–${fmt(V.half.w)}, right ${fmt(V.half.w)}–${fmt(PRINTABLE.x1)} mm along`
+    : `strips ${V.half.w} × ${V.half.h} mm; printable per strip: top ${fmt(PRINTABLE.y0)}–${V.half.h}, bottom ${V.half.h}–${fmt(PRINTABLE.y1)} mm across`;
+  document.getElementById('subtitle').textContent = `Shipping 54 × 101 · ${hp}`;
+  for (const id of ['fill', 'lang', 'text', 'code', 'view']) {
+    for (const b of document.querySelectorAll(`#${id} button`)) { b.setAttribute('aria-pressed', String(b.dataset.v === S[id])); }
+  }
+  document.getElementById('linklenv').textContent = S.linkLen;
+  document.getElementById('zoomv').textContent = S.zoom;
+  document.getElementById('linknote').textContent = `Link: ${link(S.linkLen)}`;
+  const wrap = document.getElementById('label');
+  wrap.style.width = `${LABEL.w * S.zoom}px`; wrap.style.height = `${LABEL.h * S.zoom}px`;
+  document.getElementById('vlabel').textContent = `${S.variant} (${V.name})`;
+  drawDots(); drawOverlay();
+
+  // panel: summary, selected Element, all Elements
+  const panel = document.getElementById('panel');
+  const els = V.elements;
+  const qrEl = els.find((e) => e.kind === 'qr');
+  const q = qrGeom(qrEl, link(S.linkLen));
+  const minPt = Math.min(...els.filter((e) => e.pt).map((e) => e.pt));
+  let problems = 0;
+  for (const half of V.halves) { for (const el of els) { problems += checks(el, half).length; } }
+  const sel = els.find((e) => e.key === S.selected) ?? els[0];
+  const rows = els.map((el) => {
+    const all = V.halves.flatMap((h, i) => checks(el, h).map((c) => [c[0], (V.halves.length > 1 && checks(el, V.halves[1 - i]).length === 0 ? (i ? 'right/bottom: ' : 'left/top: ') : '') + c[1]]));
+    const uniq = [...new Map(all.map((c) => [c[1], c])).values()];
+    const st = uniq.length ? uniq.map((c) => `<div class="${c[0]}">${c[1]}</div>`).join('') : '<span class="ok">ok</span>';
+    return `<tr data-k="${el.key}" class="${el.key === sel.key ? 'sel' : ''}"><td>${label(el)}</td><td class="mono">${fmt(el.x)},${fmt(el.y)}<br>${fmt(el.w)}×${fmt(el.h)}</td><td class="mono">${el.pt ? el.pt + (el.bold ? 'b' : '') : '–'}</td><td>${st}</td></tr>`;
+  }).join('');
+  const qrLine = q.v
+    ? `v${q.v} · ${q.modules} modules · <b class="${q.dpm >= 4 ? 'ok' : q.dpm >= 2 ? 'warn' : 'bad'}">${q.dpm} dots/module</b> · code ${fmt(q.codeMm)} mm, with quiet zone ${fmt(q.sizeMm)} mm`
+    : '<b class="bad">too long</b>';
+  const maxFor4 = QR_M_BYTES.filter((b, i) => Math.floor(Math.min(qrEl.w, qrEl.h) * DPMM / (17 + 4 * (i + 1) + 8)) >= 4).pop() ?? 0;
+  panel.innerHTML = `
+    <h2>Summary</h2>
+    <dl class="kv">
+      <dt>Split</dt><dd>${V.split === 'vertical' ? 'vertical cut at 50.5 mm' : 'horizontal cut at 27 mm'}</dd>
+      <dt>QR box</dt><dd>${fmt(qrEl.w)} × ${fmt(qrEl.h)} mm</dd>
+      <dt>QR now</dt><dd>${S.fill === 'filled' ? qrLine : 'untouched'}</dd>
+      <dt>QR ≥ 4 dots</dt><dd>links up to ${maxFor4} bytes</dd>
+      <dt>Smallest text</dt><dd>${minPt} pt (warning below ${MIN_PT} pt)</dd>
+      <dt>Problems</dt><dd class="${problems ? 'warn' : 'ok'}">${problems ? problems + ' (both halves)' : 'none'}</dd>
+    </dl>
+    <h2>Elements per half (half-local mm)</h2>
+    <table><thead><tr><th>Field</th><th>x,y / w×h</th><th>pt</th><th>check</th></tr></thead><tbody>${rows}</tbody></table>
+    <h2>Notes</h2>
+    <p class="note">Halves are translated copies, so each Element's local box must fit the printable part of <i>both</i> halves.
+    The leading 5.5 mm (left) never prints; that is why a vertical cut leaves less room in the left half.
+    Captions are one prefilled multi-line Text; each value is its own single-line Field, one per caption line.
+    Click an Element (on the label or in the table) to highlight it.</p>`;
+  for (const tr of panel.querySelectorAll('tr[data-k]')) { tr.addEventListener('click', () => { S.selected = tr.dataset.k; render(); }); }
+}
+function label(el) {
+  if (el.kind === 'captions') { return 'Captions <span class="note">(prefill)</span>'; }
+  if (el.key.startsWith('v')) { return `Value: ${TXT[S.lang].captions[+el.key[1]]}`; }
+  return { logo: 'Logo slot', material: 'Material <span class="note">(inverted)</span>', code: 'Colour code', colour: 'Colour', qr: 'QR (link)' }[el.key];
+}
+
+// ---------- controls and the variant switcher
+for (const id of ['fill', 'lang', 'text', 'code', 'view']) {
+  document.getElementById(id).addEventListener('click', (e) => { const v = e.target.dataset?.v; if (v) { S[id] = v; render(); } });
+}
+document.getElementById('linklen').addEventListener('input', (e) => { S.linkLen = +e.target.value; render(); });
+document.getElementById('zoom').addEventListener('input', (e) => { S.zoom = +e.target.value; render(); });
+function go(step) {
+  const i = (KEYS.indexOf(S.variant) + step + KEYS.length) % KEYS.length;
+  S.variant = KEYS[i];
+  const u = new URL(location.href); u.searchParams.set('variant', S.variant); history.replaceState(null, '', u);
+  render();
+}
+document.getElementById('prev').addEventListener('click', () => go(-1));
+document.getElementById('next').addEventListener('click', () => go(1));
+addEventListener('keydown', (e) => {
+  if (e.target.closest?.('input, textarea, [contenteditable]')) { return; }
+  if (e.key === 'ArrowLeft') { go(-1); }
+  if (e.key === 'ArrowRight') { go(1); }
+});
+render();
+</script>
+</body>
+</html>
