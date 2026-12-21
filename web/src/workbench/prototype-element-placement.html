@@ -8,6 +8,7 @@
   A: Handles        drag + handles on canvas, same on every device, text typed in the box, no fields
   B: Inspector      drag + handles, plus X/Y/W/H fields, steppers and a nudge pad; phone: canvas only selects, sheet does the rest
   C: Precision      select first, then drag anywhere = trackpad move (Fine = 1/4 speed), one offset size knob, floating nudge bar
+  Tune (in the floating bar, ticket "Touch placement on the iPad and phone" #102): live knobs for the finger half of D.
 -->
 <style>
 :root {
@@ -102,6 +103,16 @@ textarea { width: 100%; min-height: 56px; border: 1px solid var(--line); border-
 .state { position: fixed; z-index: 45; right: max(12px, env(safe-area-inset-right, 0px)); bottom: 64px; width: min(380px, calc(100% - 24px)); max-height: 45%;
   overflow: auto; background: var(--proto); color: var(--proto-ink); font: 11px/1.45 var(--mono); padding: 10px; border-radius: 8px; white-space: pre; }
 .phone .topbar .name { display: none; }
+.tune { position: fixed; z-index: 46; left: max(12px, env(safe-area-inset-left, 0px)); bottom: 64px; width: min(340px, calc(100% - 24px)); max-height: 55%;
+  overflow: auto; background: var(--proto); color: var(--proto-ink); font: 12px/1.4 var(--ui); padding: 10px; border-radius: 8px; display: grid; gap: 6px; }
+.tune .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tune .row > span:first-child { flex: 1; }
+.tune .v { font: 12px var(--mono); min-width: 52px; text-align: center; }
+.tune button { background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 6px; min-height: 34px; min-width: 34px; }
+.tune button.on { background: var(--proto-ink); color: var(--proto); }
+.tune .sum { font: 11px/1.4 var(--mono); white-space: pre-wrap; border-top: 1px solid currentColor; padding-top: 6px; user-select: text; -webkit-user-select: text; }
+.floatbar.dock { position: fixed; left: 50% !important; top: auto !important; bottom: calc(60px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); }
+.phone.typing .proto { display: none; }
 @media (prefers-reduced-motion: no-preference) { .toast { transition: opacity .2s; } }
 </style>
 
@@ -141,12 +152,14 @@ function seed(mediaId) {
 // ---------- state ----------
 const params = new URLSearchParams(location.search);
 const S = {
-  variant: (location.hash.slice(1) || params.get('variant') || 'A').toUpperCase(),
+  variant: (location.hash.slice(1) || params.get('variant') || 'D').toUpperCase(),
   media: 'paper-54x101', els: [], sel: null, editing: null, zoom: 1, snap: true, fine: false, sizeMode: false,
   past: [], future: [], showState: false, last: 'loaded', guides: [], sheetOpen: true,
 };
-if (!['A', 'B', 'C', 'D'].includes(S.variant)) { S.variant = 'A'; }
+if (!['A', 'B', 'C', 'D'].includes(S.variant)) { S.variant = 'D'; }
 S.els = seed(S.media);
+// finger tuning (ticket #102); mouse values stay fixed at 3 px threshold and 6 px snap
+const TUNE = { thr: 8, snap: 10, knob: 28, off: 30, fine: 4, phoneDrag: true, bar: 'above', below: 'off' };
 const VARIANTS = { A: 'Handles', B: 'Inspector', C: 'Precision touch', D: 'Hybrid' };
 const HELP = {
   A: 'Drag an Element to move it, drag a handle to resize. Tap a selected Text again (or double-click) to type in the box. Arrow keys nudge 0.5 mm (Shift: 5 mm).',
@@ -217,7 +230,7 @@ function bestSnap(values, targets, tol) {
   });
   return best;
 }
-function snapTol() { return (coarse() ? 10 : 6) / scale; }
+function snapTol() { return (S.ptr === 'mouse' ? 6 : TUNE.snap) / scale; }
 
 // ---------- gestures ----------
 let scale = 4, G = null;
@@ -231,7 +244,7 @@ function handlesFor(e) {
   if (coarse()) { return e.kind === 'text' ? ['nw', 'ne', 'se', 'sw', 'e', 'w'] : ['nw', 'ne', 'se', 'sw']; }
   return ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
 }
-function canvasDragAllowed() { return !(mode() === 'B' && phone()); }
+function canvasDragAllowed() { return !(mode() === 'B' && phone()) && !(mode() === 'C' && phone() && !TUNE.phoneDrag); }
 
 function onDown(ev) {
   if (S.editing && ev.target.closest('[contenteditable="true"]')) { return; }
@@ -251,19 +264,42 @@ function onDown(ev) {
     S.sel = id; G.type = (mode() === 'C' && before !== id) ? 'none' : 'move';
     if (before !== id) { S.last = 'select ' + id; }
   } else {
-    G.type = (mode() === 'C' && S.sel) ? 'trackpad' : 'empty';
+    G.type = (mode() === 'C' && S.sel && canvasDragAllowed()) ? 'trackpad' : 'empty';
   }
   const e = selEl();
   if (e) { G.b0 = { x: e.x, y: e.y, w: e.w, h: e.h }; }
+  if (TUNE.below === 'hold' && mode() === 'C' && hit) {
+    const px = ev.clientX, py = ev.clientY;
+    G.hold = setTimeout(function () { if (G && !G.started) { G.held = true; selectBelow(px, py); } }, 500);
+  }
   workEl.setPointerCapture(ev.pointerId);
   render();
 }
+// ids of Elements under a screen point, topmost first
+function stackAt(px, py) {
+  const out = [];
+  document.elementsFromPoint(px, py).forEach(function (n) {
+    const b = n.closest && n.closest('[data-id]');
+    if (b && out.indexOf(b.dataset.id) < 0) { out.push(b.dataset.id); }
+  });
+  return out;
+}
+function selectBelow(px, py) {
+  const ids = stackAt(px, py);
+  if (ids.length < 2) { S.last = 'below: only one Element here'; render(); return false; }
+  const i = ids.indexOf(S.sel);
+  S.sel = ids[(i + 1) % ids.length];
+  if (navigator.vibrate) { navigator.vibrate(15); }
+  S.last = 'below → ' + S.sel + ' (stack ' + ids.join(' > ') + ')';
+  render(); return true;
+}
 function onMove(ev) {
-  if (!G || ev.pointerId !== G.id) { return; }
+  if (!G || ev.pointerId !== G.id || G.held) { return; }
   const dist = Math.hypot(ev.clientX - G.sx, ev.clientY - G.sy);
-  const threshold = G.ptype === 'mouse' ? 3 : 8;
+  const threshold = G.ptype === 'mouse' ? 3 : TUNE.thr;
   if (!G.started) {
     if (dist < threshold) { return; }
+    clearTimeout(G.hold);
     if (G.type === 'empty' || G.type === 'none') { return; }
     if ((G.type === 'move' || G.type === 'resize') && !canvasDragAllowed()) { return; }
     const e = selEl();
@@ -282,7 +318,7 @@ function onMove(ev) {
   const T = snapTargets(e.id);
   S.guides = [];
   if (G.type === 'move' || G.type === 'trackpad') {
-    if (G.type === 'trackpad' && S.fine) { dx /= 4; dy /= 4; }
+    if (G.type === 'trackpad' && S.fine) { dx /= TUNE.fine; dy /= TUNE.fine; }
     const b = { x: G.b0.x + dx, y: G.b0.y + dy, w: e.w, h: e.h };
     if (S.snap && !ev.altKey) {
       const sx = bestSnap([b.x, b.x + b.w / 2, b.x + b.w], T.xs, tol);
@@ -326,7 +362,12 @@ function resizeTo(e, h, dx, dy, T, tol, noSnap) {
 function onUp(ev) {
   if (!G || ev.pointerId !== G.id) { return; }
   const g = G; G = null; S.guides = []; hideTip();
-  if (g.warned) {
+  clearTimeout(g.hold);
+  if (g.held) {
+    // long-press already picked the Element below
+  } else if (!g.started && g.wasSelected && g.type !== 'resize' && TUNE.below === 'tap' && mode() === 'C' && selectBelow(ev.clientX, ev.clientY)) {
+    // tap again on a stack picks the next Element down (a lone Text still starts typing)
+  } else if (g.warned) {
     // a refused drag on a locked Element is not a tap
   } else if (!g.started) {
     if (g.type === 'empty' || (g.type === 'trackpad')) { S.sel = null; S.last = 'tap empty → deselect'; }
@@ -530,10 +571,10 @@ function renderSelection(e) {
   if (mode() === 'C') {
     // one offset knob, diagonal from the bottom-right (or line end), clear of the finger
     const ax = e.kind === 'line' && e.orient === 'v' ? L + W / 2 : L + W, ay = e.kind === 'line' && e.orient !== 'v' ? T + H / 2 : T + H;
-    const off = 30, kx = ax + off * 0.75, ky = ay + off * 0.75;
+    const off = TUNE.off, kx = ax + off * 0.75, ky = ay + off * 0.75;
     const hName = e.kind === 'line' ? (e.orient === 'v' ? 's' : 'e') : 'se';
     out.push(h('div', { class: 'knob-stem', style: { left: ax + 'px', top: ay + 'px', width: Math.hypot(kx - ax, ky - ay) + 'px', transform: 'rotate(45deg)' } }));
-    out.push(h('div', { class: 'knob', 'data-handle': hName, style: { left: kx + 'px', top: ky + 'px' } }, [ic('resize', 16)]));
+    out.push(h('div', { class: 'knob', 'data-handle': hName, style: { left: kx + 'px', top: ky + 'px', width: TUNE.knob + 'px', height: TUNE.knob + 'px', margin: (-TUNE.knob / 2) + 'px 0 0 ' + (-TUNE.knob / 2) + 'px' } }, [ic('resize', Math.round(TUNE.knob * 0.57))]));
     return out;
   }
   const pos = { nw: [0, 0], n: [.5, 0], ne: [1, 0], e: [1, .5], se: [1, 1], s: [.5, 1], sw: [0, 1], w: [0, .5] };
@@ -544,14 +585,16 @@ function renderSelection(e) {
 }
 function renderFloatBar(e) {
   if (mode() !== 'C' || !e || S.editing) { return null; }
-  const L = e.x * scale, T = e.y * scale;
-  const bar = h('div', { class: 'floatbar', style: { left: Math.max(0, L) + 'px', top: Math.max(-46, T - (coarse() ? 58 : 44)) + 'px' } }, [
+  const L = e.x * scale, T = e.y * scale, B = (e.y + e.h) * scale;
+  const below = TUNE.bar === 'below' ? B + Math.max(16, TUNE.off * 0.75 + TUNE.knob / 2 + 6) : null;
+  const top = below != null ? below : Math.max(-46, T - (coarse() ? 58 : 44));
+  const bar = h('div', { class: 'floatbar' + (TUNE.bar === 'dock' ? ' dock' : ''), style: { left: Math.max(0, L) + 'px', top: top + 'px' } }, [
     h('span', { class: 'num' }, [fmt(e.x) + ', ' + fmt(e.y) + ' · ' + fmt(e.w) + '×' + fmt(e.h)]),
   ]);
   if (!e.locked) {
     const sz = S.sizeMode;
     bar.append(
-      btn('Fine', function () { S.fine = !S.fine; render(); }, { on: S.fine, title: 'Drag at 1/4 speed' }),
+      btn('Fine', function () { S.fine = !S.fine; render(); }, { on: S.fine, title: 'Drag at 1/' + TUNE.fine + ' speed' }),
       btn(sz ? 'Size' : 'Move', function () { S.sizeMode = !S.sizeMode; render(); }, { on: sz, title: 'Arrows move or resize' }),
       btn(ic('left'), function () { nudge(-0.5, 0, sz); }, { title: 'Left 0.5 mm' }), btn(ic('up'), function () { nudge(0, -0.5, sz); }, { title: 'Up 0.5 mm' }),
       btn(ic('down'), function () { nudge(0, 0.5, sz); }, { title: 'Down 0.5 mm' }), btn(ic('right'), function () { nudge(0.5, 0, sz); }, { title: 'Right 0.5 mm' })
@@ -702,9 +745,11 @@ function render() {
     h('span', { class: 'lbl' }, [S.variant + ' (' + VARIANTS[S.variant] + ')']),
     btn(ic('next', 16), function () { switchVariant(keys[(idx + 1) % keys.length]); }, { title: 'Next variant (])' }),
     btn('{ }', function () { S.showState = !S.showState; render(); }, { title: 'Show state', on: S.showState }),
+    btn('Tune', function () { S.showTune = !S.showTune; render(); }, { title: 'Tune the finger half of D', on: S.showTune }),
   ]);
   shell.proto.replaceChildren(proto);
   shell.state.replaceChildren();
+  if (S.showTune) { shell.state.append(renderTune(co, ph)); }
   if (S.showState) {
     shell.state.append(h('div', { class: 'state' }, [JSON.stringify({
       variant: S.variant, pointer: S.ptr, mode: mode(), device: { coarsePointer: co, phoneLayout: ph, viewport: innerWidth + '×' + innerHeight, pxPerMm: r1(scale) },
@@ -717,9 +762,42 @@ function render() {
   fitText();
   if (lastScroll) { workEl.scrollLeft = lastScroll[0]; workEl.scrollTop = lastScroll[1]; }
   if (focusId && focusId !== 'ptext') { const f = document.getElementById(focusId); if (f && f.tagName === 'INPUT') { f.focus(); } }
-  if (S.editing) { const c = document.querySelector('[contenteditable="true"]'); if (c && document.activeElement !== c) { c.focus(); placeCaretEnd(c); } }
+  document.documentElement.classList.toggle('typing', !!S.editing);
+  if (S.editing) { const c = document.querySelector('[contenteditable="true"]'); if (c && document.activeElement !== c) { c.focus(); placeCaretEnd(c); setTimeout(function () { c.scrollIntoView({ block: 'center', inline: 'nearest' }); }, 350); } }
   if (S.focusText) { S.focusText = false; const f = document.getElementById('ptext'); if (f) { f.focus(); } }
   else if (focusId === 'ptext') { const f = document.getElementById('ptext'); if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }
+}
+function renderTune(co, ph) {
+  function num(label, k, step, min, max, unit) {
+    return h('div', { class: 'row' }, [h('span', {}, [label]),
+      btn('−', function () { TUNE[k] = Math.max(min, TUNE[k] - step); S.last = 'tune ' + k + ' = ' + TUNE[k]; render(); }, { title: label + ' down' }),
+      h('span', { class: 'v' }, [TUNE[k] + unit]),
+      btn('+', function () { TUNE[k] = Math.min(max, TUNE[k] + step); S.last = 'tune ' + k + ' = ' + TUNE[k]; render(); }, { title: label + ' up' })]);
+  }
+  function pick(label, k, opts) {
+    return h('div', { class: 'row' }, [h('span', {}, [label])].concat(opts.map(function (o) {
+      return btn(o[1], function () { TUNE[k] = o[0]; S.last = 'tune ' + k + ' = ' + o[0]; render(); }, { on: TUNE[k] === o[0] });
+    })));
+  }
+  const vv = window.visualViewport;
+  const sum = 'pointer ' + S.ptr + (co ? ' (coarse)' : '') + (ph ? ', phone layout' : '') + ', ' + innerWidth + '×' + innerHeight +
+    (vv ? ', visible ' + Math.round(vv.height) : '') + '\n' + r1(scale) + ' px/mm at zoom ' + Math.round(S.zoom * 100) + '%\n' +
+    'threshold ' + TUNE.thr + ' · snap ' + TUNE.snap + ' · knob ' + TUNE.knob + '/' + TUNE.off + ' · fine 1/' + TUNE.fine +
+    ' · phone drag ' + (TUNE.phoneDrag ? 'on' : 'off') + ' · bar ' + TUNE.bar + ' · below ' + TUNE.below;
+  const panel = h('div', { class: 'tune' }, [
+    h('div', { style: { fontWeight: 700 } }, ['Tune (finger only)']),
+    num('Drag threshold', 'thr', 2, 2, 24, ' px'),
+    num('Snap tolerance', 'snap', 2, 0, 30, ' px'),
+    num('Knob size', 'knob', 4, 16, 56, ' px'),
+    num('Knob offset', 'off', 6, 0, 72, ' px'),
+    num('Fine = 1/', 'fine', 1, 2, 8, ''),
+    pick('Phone drag', 'phoneDrag', [[true, 'On'], [false, 'Tap + nudge']]),
+    pick('Bar', 'bar', [['above', 'Above'], ['below', 'Below'], ['dock', 'Docked']]),
+    pick('Element below', 'below', [['off', 'Off'], ['tap', 'Tap again'], ['hold', 'Hold']]),
+    h('div', { class: 'sum' }, [sum]),
+  ]);
+  panel.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
+  return panel;
 }
 function renderCanvasOnly() { render(); }
 function switchVariant(v) {
@@ -750,5 +828,6 @@ addEventListener('keydown', function (ev) {
 });
 let rz = null;
 addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(render, 120); });
+if (window.visualViewport) { visualViewport.addEventListener('resize', function () { if (S.showTune && !S.editing) { clearTimeout(rz); rz = setTimeout(render, 120); } }); }
 render();
 </script>
