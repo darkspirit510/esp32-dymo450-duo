@@ -145,7 +145,8 @@ const VARIANTS = {
       { key: 'colour', kind: 'text', x: 6, y: 23, w: 42.5, h: 5.5, pt: 10, bold: true },
       // round 3: QR box flush with the values (its quiet zone is the gap) and larger, quiet zone may lie on blank margin
       ...captionAndValues(6, 32, 15, 0, 12.5, 19, 6),
-      { key: 'qr', kind: 'qr', x: 33.5, y: 35.5, w: 17, h: 17 },
+      // round 4: 16 mm so the right half's code ends ~0.9 mm inside the printable edge (along calibration headroom)
+      { key: 'qr', kind: 'qr', x: 33.5, y: 36.5, w: 16, h: 16 },
     ],
   },
   B: {
