@@ -113,9 +113,10 @@ const QR_M_BYTES = [14, 26, 42, 62, 84, 106, 122, 152, 180, 213, 251, 287, 331, 
 
 // ---------- catalogue text (looked up per language, as Fields would be)
 const TXT = {
-  en: { captions: ['Nozzle', 'Bed', 'Drying', 'Empty spool'],
+  // round 3: English captions follow the sample label's wording (assumed: 3D Filament Profiles style prefixes)
+  en: { captions: ['Nozzle:', 'Bed Temp:', 'Drying:', 'Empty Weight:'],
         hint: { logo: 'Brand logo', material: 'Material', code: 'Colour code', colour: 'Colour', v0: 'Nozzle temp.', v1: 'Bed temp.', v2: 'Drying', v3: 'Empty spool weight', qr: 'Link (QR)' } },
-  de: { captions: ['Düse', 'Bett', 'Trocknen', 'Leerspule'],
+  de: { captions: ['Düse:', 'Bett:', 'Trocknen:', 'Leergewicht:'],
         hint: { logo: 'Markenlogo', material: 'Material', code: 'Farbcode', colour: 'Farbe', v0: 'Düsentemp.', v1: 'Betttemp.', v2: 'Trocknen', v3: 'Leerspulengewicht', qr: 'Link (QR)' } },
 };
 const EXAMPLE = { material: 'PLA', code: '#RRGGBB', colour: 'Black', v0: '200–220 °C', v1: '60 °C', v2: '50 °C · 6 h', v3: '250 g', qr: 'https://example.com/…' };
@@ -142,8 +143,9 @@ const VARIANTS = {
       { key: 'material', kind: 'text', x: 6, y: 14.5, w: 30.5, h: 6.5, pt: 12, bold: true, invert: true, align: 'center' },
       { key: 'code', kind: 'text', x: 37.5, y: 14.5, w: 11, h: 6.5, pt: 6, bold: false, align: 'center' },
       { key: 'colour', kind: 'text', x: 6, y: 23, w: 42.5, h: 5.5, pt: 10, bold: true },
-      ...captionAndValues(6, 32, 13.5, 0.5, 13, 19, 6),
-      { key: 'qr', kind: 'qr', x: 34.5, y: 33.5, w: 14, h: 17.5 },
+      // round 3: QR box flush with the values (its quiet zone is the gap) and larger, quiet zone may lie on blank margin
+      ...captionAndValues(6, 32, 15, 0, 12.5, 19, 6),
+      { key: 'qr', kind: 'qr', x: 33.5, y: 35.5, w: 17, h: 17 },
     ],
   },
   B: {
@@ -230,16 +232,25 @@ function qrGeom(el, data) {
   const v = qrVersion(new TextEncoder().encode(data).length);
   if (!v) { return { v: null }; }
   const modules = 17 + 4 * v;
+  // round 3: the whole code (with its 4-module quiet zone) always fills the box; modules get a fractional
+  // number of dots, rounded per module edge, so a longer link means thinner modules, never a smaller code
   const sideDots = Math.floor(Math.min(el.w, el.h) * DPMM);
-  const dpm = Math.floor(sideDots / (modules + 8)); // quiet zone of 4 modules each side, inside the box
-  return { v, modules, dpm, sizeMm: (modules + 8) * dpm / DPMM, codeMm: modules * dpm / DPMM };
+  const unit = sideDots / (modules + 8);
+  const dpm = Math.floor(unit); // the thinnest module, what the scan thresholds judge
+  return { v, modules, unit, dpm, sizeMm: sideDots / DPMM, codeMm: modules * unit / DPMM, quietMm: 4 * unit / DPMM };
 }
 
 function checks(el, half) {
   const out = [];
   const c = content(el);
-  const g = { x: el.x + half.dx, y: el.y + half.dy };
-  if (g.x < PRINTABLE.x0 - 1e-6 || g.y < PRINTABLE.y0 - 1e-6 || g.x + el.w > PRINTABLE.x1 + 1e-6 || g.y + el.h > PRINTABLE.y1 + 1e-6) {
+  const g = { x: el.x + half.dx, y: el.y + half.dy, w: el.w, h: el.h };
+  if (el.kind === 'qr') {
+    // only the code must print; its quiet zone may lie on the blank margin (Smallest scannable QR)
+    const q = qrGeom(el, link(S.linkLen));
+    const s = Math.min(el.w, el.h), qz = q.quietMm ?? 0;
+    g.x += el.w - s + qz; g.y += el.h - s + qz; g.w = g.h = s - 2 * qz;
+  }
+  if (g.x < PRINTABLE.x0 - 1e-6 || g.y < PRINTABLE.y0 - 1e-6 || g.x + g.w > PRINTABLE.x1 + 1e-6 || g.y + g.h > PRINTABLE.y1 + 1e-6) {
     out.push(['bad', 'outside the printable area (clipped)']);
   }
   if (el.kind === 'text' || el.kind === 'captions') {
@@ -338,9 +349,10 @@ function drawFakeLogo(ctx, x, y, w, h) {
 function drawFakeQr(ctx, el, x, y, w, h, data) {
   const q = qrGeom(el, data);
   if (!q.v || q.dpm < 1) { return; }
-  const n = q.modules, m = q.dpm;
-  const side = (n + 8) * m;
-  const ox = Math.round(x + w - side + 4 * m), oy = Math.round(y + h - side + 4 * m); // bottom-right aligned in its box
+  const n = q.modules, u = q.unit;
+  const side = Math.min(w, h);
+  const bx = Math.round(x + w - side), by = Math.round(y + h - side); // bottom-right aligned in its box
+  const edge = (i) => Math.round((i + 4) * u);                       // module edges on whole dots
   let seed = data.length * 2654435761 >>> 0;
   const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
   const finder = (r, c) => {
@@ -359,7 +371,7 @@ function drawFakeQr(ctx, el, x, y, w, h, data) {
     for (let c = 0; c < n; c++) {
       let on = finder(r, c);
       if (on === null) { on = r === 6 ? (c % 2 === 0 ? 1 : 0) : c === 6 ? (r % 2 === 0 ? 1 : 0) : (rnd() < 0.5 ? 1 : 0); }
-      if (on) { ctx.fillRect(ox + c * m, oy + r * m, m, m); }
+      if (on) { ctx.fillRect(bx + edge(c), by + edge(r), edge(c + 1) - edge(c), edge(r + 1) - edge(r)); }
     }
   }
 }
@@ -456,7 +468,7 @@ function render() {
     return `<tr data-k="${el.key}" class="${el.key === sel.key ? 'sel' : ''}"><td>${label(el)}</td><td class="mono">${fmt(el.x)},${fmt(el.y)}<br>${fmt(el.w)}×${fmt(el.h)}</td><td class="mono">${el.pt ? el.pt + (el.bold ? 'b' : '') : '–'}</td><td>${st}</td></tr>`;
   }).join('');
   const qrLine = q.v
-    ? `v${q.v} · ${q.modules} modules · <b class="${q.dpm >= 4 ? 'ok' : q.dpm >= 2 ? 'warn' : 'bad'}">${q.dpm} dots/module</b> · code ${fmt(q.codeMm)} mm, with quiet zone ${fmt(q.sizeMm)} mm`
+    ? `v${q.v} · ${q.modules} modules · <b class="${q.dpm >= 4 ? 'ok' : q.dpm >= 2 ? 'warn' : 'bad'}">${q.unit.toFixed(2)} dots/module</b> (${q.dpm}–${q.dpm + 1}) · code ${fmt(q.codeMm)} mm, with quiet zone ${fmt(q.sizeMm)} mm`
     : '<b class="bad">too long</b>';
   const maxFor4 = QR_M_BYTES.filter((b, i) => Math.floor(Math.min(qrEl.w, qrEl.h) * DPMM / (17 + 4 * (i + 1) + 8)) >= 4).pop() ?? 0;
   panel.innerHTML = `
