@@ -38,5 +38,25 @@
     "sideDots": 82,
     "alongStartDots": 773,
     "acrossStartDots": 263
+  },
+  {
+    "text": "https://example.com/qr-test/xxxxxxxxxxxxx-u53",
+    "chars": 45,
+    "dpm": 5.3,
+    "version": 4,
+    "modules": 33,
+    "sideDots": 175,
+    "alongStartDots": 915,
+    "acrossStartDots": 104
+  },
+  {
+    "text": "https://example.com/qr-test/xxxxxxxxxxxxxx-d5",
+    "chars": 45,
+    "dpm": 5,
+    "version": 4,
+    "modules": 33,
+    "sideDots": 165,
+    "alongStartDots": 915,
+    "acrossStartDots": 339
   }
 ]

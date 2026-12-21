@@ -20,28 +20,38 @@ function build(name, { width, rows, codes, query }) {
   const dots = new Uint8Array(width * rows);
   let x = codes.leadDots;
   const placed = [];
-  for (const code of codes.items) {
-    const qr = encode(code.text, { ecc: 'M', border: 0 });
-    const side = qr.size * code.dpm;
-    if (side > width) {
-      throw new Error(`${name} ${code.text}: ${side} dots > band ${width}`);
+  for (const entry of codes.items) {
+    // An entry is one code, or an array of codes stacked across the band in one column.
+    const column = Array.isArray(entry) ? entry : [entry];
+    const qrs = column.map((code) => encode(code.text, { ecc: 'M', border: 0 }));
+    // side: whole dots; dpm may be fractional, then module edges are rounded to whole dots.
+    const sides = column.map((code, i) => code.side ?? Math.round(qrs[i].size * code.dpm));
+    const acrossGap = 60;
+    const total = sides.reduce((a, b) => a + b, 0) + acrossGap * (column.length - 1);
+    if (total > width) {
+      throw new Error(`${name}: column needs ${total} dots > band ${width}`);
     }
-    const y0 = Math.floor((width - side) / 2);
-    for (let r = 0; r < qr.size; r++) {
-      for (let c = 0; c < qr.size; c++) {
-        if (qr.data[r][c]) {
-          for (let dy = 0; dy < code.dpm; dy++) {
-            for (let dx = 0; dx < code.dpm; dx++) {
-              const lx = x + c * code.dpm + dx;
-              const ly = y0 + r * code.dpm + dy;
-              dots[lx * width + (width - 1 - ly)] = 1;
+    let y0 = Math.floor((width - total) / 2);
+    column.forEach((code, i) => {
+      const qr = qrs[i];
+      const side = sides[i];
+      const edge = (m) => Math.round((m * side) / qr.size);
+      for (let r = 0; r < qr.size; r++) {
+        for (let c = 0; c < qr.size; c++) {
+          if (qr.data[r][c]) {
+            for (let ly = y0 + edge(r); ly < y0 + edge(r + 1); ly++) {
+              for (let lx = x + edge(c); lx < x + edge(c + 1); lx++) {
+                dots[lx * width + (width - 1 - ly)] = 1;
+              }
             }
           }
         }
       }
-    }
-    placed.push({ text: code.text, chars: code.text.length, dpm: code.dpm, version: qr.version, modules: qr.size, sideDots: side, alongStartDots: x, acrossStartDots: y0 });
-    x += side + codes.gapDots;
+      const dpm = Math.round((side / qr.size) * 100) / 100;
+      placed.push({ text: code.text, chars: code.text.length, dpm, version: qr.version, modules: qr.size, sideDots: side, alongStartDots: x, acrossStartDots: y0 });
+      y0 += side + acrossGap;
+    });
+    x += Math.max(...sides) + codes.gapDots;
   }
   if (x - codes.gapDots > rows) {
     throw new Error(`${name}: codes need ${x} rows > ${rows}`);
@@ -85,7 +95,16 @@ build('paper-54x101', {
   width: 608,
   rows: 1109,
   query: 'printer=label&media=paper-54x101&pageLength=1192',
-  codes: { leadDots: 60, gapDots: 60, items: [6, 4, 3, 2].map((dpm) => ({ dpm, text: link(100, `d${dpm}`) })) },
+  codes: { leadDots: 60, gapDots: 60, items: [
+      ...[6, 4, 3, 2].map((dpm) => ({ dpm, text: link(100, `d${dpm}`) })),
+      // Spool Template case (#104): fixed 14.8 mm box, so a v4 code gets ~5.3 dots per module, edges rounded.
+      // Beside it the same link at an even 5 dots, to compare.
+      [
+        { side: 175, text: link(45, 'u53') },
+        { dpm: 5, text: link(45, 'd5') },
+      ],
+    ],
+  },
 });
 
 // 12 mm tape (tape-12): band 64 dots; 7.9 mm (56 dots) blank at each end like the app.
