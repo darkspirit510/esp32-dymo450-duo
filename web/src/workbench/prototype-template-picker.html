@@ -1,0 +1,745 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Template picker (map: Element designer with Templates, ticket "Template picker").
+  Three variants of where the Templates of the selected Media show, switchable via ?variant=A|B|C:
+    A  a row of to-scale thumbnails directly under the selected Media (sidebar, strip, phone Media sheet)
+    B  DYMO-style: hover (mouse) or long-press (touch) any paper Media shows its Templates; picking one
+       switches Media and applies in one step, behind one confirm
+    C  a Templates button in the top bar opens a gallery of the current Media's Templates
+  ?layout=auto|desk|ipad|phone simulates the laptop, iPad portrait and phone layouts in one browser.
+  Open the file directly in a browser; nothing is saved, nothing prints.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Template picker prototype</title>
+<style>
+:root {
+  --bg: #eef1f4; --panel: #ffffff; --ink: #16202b; --muted: #5a6775; --line: #d6dde4; --work: #dde3e9;
+  --dot: #c7d0d9; --accent: #1c56d4; --accent-ink: #ffffff; --accent-soft: #e3ebfd; --warn: #a86400;
+  --field: #2f6fe0; --example: #8b96a3; --paper: #ffffff; --print: #111111;
+  --shadow: 0 1px 2px rgba(22,32,43,.08), 0 6px 20px rgba(22,32,43,.08);
+  --ui: system-ui, -apple-system, 'Segoe UI', sans-serif; --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #11161c; --panel: #192029; --ink: #e5eaf0; --muted: #94a1ae; --line: #2b3541; --work: #0c1015;
+    --dot: #1e2631; --accent: #6d98ff; --accent-ink: #0b1020; --accent-soft: #1d2a47; --warn: #e3a23b;
+    --field: #6d98ff; --example: #8b96a3;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.35);
+    color-scheme: dark;
+  }
+}
+:root[data-theme='dark'] {
+    --bg: #11161c; --panel: #192029; --ink: #e5eaf0; --muted: #94a1ae; --line: #2b3541; --work: #0c1015;
+    --dot: #1e2631; --accent: #6d98ff; --accent-ink: #0b1020; --accent-soft: #1d2a47; --warn: #e3a23b;
+    --field: #6d98ff; --example: #8b96a3;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.35);
+    color-scheme: dark;
+  }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 14px var(--ui); overflow: hidden; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; cursor: pointer; }
+h1, h2, h3 { margin: 0; }
+.caption { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.btn { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; min-height: 36px; min-width: 36px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.icon { width: 18px; height: 18px; flex: none; }
+
+/* host frame: the real viewport, or a simulated device scaled to fit */
+#host { position: fixed; inset: 0; display: grid; place-items: center; }
+#frame { position: relative; overflow: hidden; background: var(--bg); transform-origin: center; }
+#host.sim { background: repeating-linear-gradient(45deg, var(--work) 0 10px, var(--bg) 10px 20px); }
+#host.sim #frame { border-radius: 18px; box-shadow: 0 0 0 8px #222a, var(--shadow); }
+
+.app { position: absolute; inset: 0; display: grid; }
+.app.desk { grid-template-columns: 232px minmax(0,1fr); grid-template-rows: auto auto minmax(0,1fr) auto; grid-template-areas: 'top top' 'side tool' 'side main' 'side foot'; }
+.app.strip { grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto auto auto minmax(0,1fr) auto; grid-template-areas: 'top' 'side' 'tpl' 'tool' 'main' 'foot'; }
+.app.phone { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr) auto auto; grid-template-areas: 'top' 'main' 'sheet' 'foot'; }
+
+.top-bar { grid-area: top; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); min-height: 52px; }
+.brand { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.brand-mark { width: 22px; height: 14px; border-radius: 3px; background: var(--ink); position: relative; }
+.brand-mark::after { content: ''; position: absolute; inset: 4px; background: var(--panel); border-radius: 1px; }
+.spacer { flex: 1; }
+.phone .top-bar { padding: 4px 8px; gap: 8px; }
+.media-button { display: inline-flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 0 14px 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); flex: 0 1 auto; }
+.media-button[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); }
+.media-button .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tpl-button { border-radius: 999px; min-height: 40px; }
+.tpl-button .cur { color: var(--muted); font-weight: 400; max-width: 140px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phone .tpl-button, .phone .gear { min-height: 44px; min-width: 44px; }
+
+.toolbar { grid-area: tool; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 8px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.toolbar .fake { color: var(--muted); font-size: 12px; }
+.foot { grid-area: foot; display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--panel); border-top: 1px solid var(--line); }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.pill::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #1d8a4e; }
+
+/* media picker */
+.media-picker { grid-area: side; background: var(--panel); overflow: auto; padding: 14px 12px; display: flex; flex-direction: column; gap: 16px; border-right: 1px solid var(--line); }
+.media-group { display: flex; flex-direction: column; gap: 6px; }
+.media-list { display: flex; flex-direction: column; gap: 4px; }
+.media-entry { display: flex; align-items: center; gap: 12px; padding: 8px; border: 1.5px solid transparent; border-radius: 8px; background: transparent; text-align: left; position: relative; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.media-entry:hover { border-color: var(--line); }
+.media-entry[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); }
+.media-entry.peek { border-color: var(--accent); }
+.thumb-box { width: 88px; display: flex; justify-content: center; flex: none; }
+.media-thumb { display: block; border: 1px solid #b9c3cd; box-shadow: 0 1px 2px rgba(0,0,0,.08); background: #fff; border-radius: 2px; }
+.media-thumb.tape { background: #fff; border-radius: 0; }
+.meta { display: flex; flex-direction: column; gap: 2px; }
+.mname { font-size: 12px; font-weight: 600; line-height: 1.2; }
+.msize { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+.count { font-size: 10px; color: var(--accent); font-weight: 600; }
+.press-ring { position: absolute; inset: -2px; border-radius: 9px; border: 2px solid var(--accent); opacity: 0; pointer-events: none; }
+.media-entry.pressing .press-ring { animation: ring .45s linear forwards; }
+@keyframes ring { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: scale(1); } }
+
+.app.strip .media-picker { border-right: 0; border-bottom: 1px solid var(--line); flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 8px 12px; gap: 12px; }
+.app.strip .media-group { flex-direction: row; align-items: center; }
+.app.strip .media-group > .caption { writing-mode: vertical-rl; transform: rotate(180deg); }
+.app.strip .media-list { flex-direction: row; }
+.app.strip .media-entry { flex-direction: column; justify-content: flex-end; min-width: 96px; text-align: center; }
+.app.strip .meta { align-items: center; }
+
+/* template tiles, shared look */
+.tpl-tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--panel); min-width: 0; }
+.tpl-tile:hover { border-color: var(--muted); }
+.tpl-tile[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); }
+.tpl-tile .tname { font-size: 11px; font-weight: 600; line-height: 1.15; text-align: center; }
+.tpl-tile .tfields { font-size: 10px; color: var(--muted); text-align: center; line-height: 1.2; }
+.tpl-svg { display: block; background: #fff; border: 1px solid #b9c3cd; border-radius: 2px; }
+
+/* A: row under the selected media */
+.a-row { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; padding: 4px 4px 8px 12px; margin-left: 8px; border-left: 2px solid var(--accent); }
+.a-row .tpl-tile { padding: 4px; }
+.a-row .caption { grid-column: 1 / -1; font-size: 10px; }
+.a-strip { grid-area: tpl; display: flex; gap: 8px; align-items: center; padding: 6px 12px; background: var(--accent-soft); border-bottom: 1px solid var(--line); overflow-x: auto; }
+.a-strip .tpl-tile { flex-direction: row; gap: 8px; padding: 4px 10px 4px 4px; }
+.a-strip .tpl-tile .tname { text-align: left; }
+
+/* B: flyout */
+.flyout { position: absolute; z-index: 30; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 10px; display: flex; flex-direction: column; gap: 8px; width: 300px; }
+.flyout h3 { font-size: 12px; }
+.flyout .list { display: flex; flex-direction: column; gap: 6px; }
+.flyout .tpl-tile { flex-direction: row; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; }
+.flyout .tpl-tile .tname, .flyout .tpl-tile .tfields { text-align: left; }
+.flyout .note { font-size: 11px; color: var(--muted); }
+
+/* C: gallery */
+.scrim { position: absolute; inset: 0; background: rgba(10,15,20,.38); z-index: 40; display: grid; place-items: center; padding: 16px; }
+.dialog { background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); padding: 18px; max-width: min(760px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
+.dialog h2 { font-size: 16px; }
+.dialog p { margin: 0; color: var(--muted); line-height: 1.4; }
+.dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.gallery .tpl-tile { padding: 12px; gap: 8px; }
+.gallery .tpl-tile .tname { font-size: 13px; }
+.gallery .tpl-tile .tfields { font-size: 11px; }
+
+/* work area */
+.main { grid-area: main; min-height: 0; min-width: 0; position: relative; background-color: var(--work); background-image: radial-gradient(var(--dot) 1px, transparent 1px); background-size: 14px 14px; display: grid; place-items: center; overflow: hidden; }
+.label { position: relative; background: var(--paper); box-shadow: var(--shadow); border-radius: 3px; }
+.label.tape { border-radius: 0; }
+.label svg.art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fld { position: absolute; outline: none; color: var(--print); line-height: 1.08; white-space: pre; overflow: hidden; display: flex; flex-direction: column; justify-content: center; cursor: text; }
+.fld.empty { outline: 1.5px dashed var(--field); outline-offset: -1px; }
+.fld.empty::before { content: attr(data-example); color: var(--example); font-style: italic; position: absolute; inset: 0; display: flex; align-items: center; white-space: pre; pointer-events: none; padding-left: 2px; }
+.fld.ml.empty::before { align-items: flex-start; }
+.fld.center.empty::before { justify-content: center; padding-left: 0; }
+.fld.invert:not(.empty) { background: var(--print); color: #fff; padding: 0 3px; }
+.fld.bold { font-weight: 700; }
+.fld:focus { outline: 1.5px solid var(--field); outline-offset: -1px; }
+.fld .tag { display: none; }
+.hinttag { position: absolute; font-size: 9px; background: var(--field); color: #fff; padding: 0 4px; border-radius: 3px 3px 0 0; transform: translateY(-100%); white-space: nowrap; pointer-events: none; opacity: .85; }
+.slot { position: absolute; cursor: pointer; }
+.cutline { pointer-events: none; }
+.empty-state { color: var(--muted); }
+
+/* phone */
+.phone .sheet { grid-area: sheet; display: flex; flex-direction: column; max-height: calc(var(--fh) * 0.5); background: var(--panel); border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgba(0,0,0,.08); min-height: 0; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); gap: 8px; }
+.sheet-head h2 { font-size: 14px; }
+.sheet-body { overflow: auto; padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 12px; }
+.sheet .media-list { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; }
+.sheet .media-entry { flex-direction: column; text-align: center; padding: 6px 4px; }
+.sheet .meta { align-items: center; }
+.sheet .thumb-box { width: auto; }
+.sheet .a-row { grid-column: 1 / -1; margin: 0; padding: 6px; border-left: 0; border: 1.5px solid var(--accent); border-radius: 8px; background: var(--accent-soft); }
+.sheet .gallery { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+.sheet .gallery .tpl-tile { padding: 8px; }
+.sheet .blist { display: flex; flex-direction: column; gap: 8px; }
+.sheet .blist .tpl-tile { flex-direction: row; gap: 12px; padding: 8px; }
+.sheet .blist .tname, .sheet .blist .tfields { text-align: left; }
+.phone .foot { flex-direction: column; align-items: stretch; gap: 6px; padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); }
+.bottom-bar { display: flex; gap: 6px; align-items: center; }
+.tab { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; gap: 1px; min-width: 56px; min-height: 48px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.tab[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.tab .g { font-size: 15px; line-height: 1; }
+.print { flex: 1; min-height: 48px; }
+
+/* prototype chrome: never part of the design */
+.proto { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 100; background: #111; color: #fff; border-radius: 999px; box-shadow: 0 6px 24px rgba(0,0,0,.35); display: flex; align-items: center; gap: 4px; padding: 4px; font-size: 12px; max-width: calc(100vw - 16px); }
+.proto button, .proto select { background: transparent; color: #fff; border: 0; min-height: 32px; min-width: 32px; border-radius: 999px; font: inherit; }
+.proto button:hover { background: #333; }
+.proto .lbl { padding: 0 6px; white-space: nowrap; font-weight: 600; }
+.proto select { background: #222; padding: 0 6px; }
+.proto.mini .hide-mini { display: none; }
+.proto.phoneish { bottom: 132px; left: auto; right: 8px; transform: none; }
+.state.phoneish { top: 64px; font-size: 10px; }
+.state { position: fixed; right: 8px; top: 8px; z-index: 99; background: #111d; color: #cfe; font: 11px/1.35 var(--mono); padding: 6px 8px; border-radius: 6px; white-space: pre; pointer-events: none; max-width: 46vw; overflow: hidden; }
+.state.off { display: none; }
+.toast { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 50; background: var(--ink); color: var(--panel); padding: 8px 14px; border-radius: 8px; font-size: 13px; box-shadow: var(--shadow); pointer-events: none; transition: opacity .3s; }
+</style>
+</head>
+<body>
+<div id="host"><div id="frame"></div></div>
+<div id="proto" class="proto"></div>
+<div id="state" class="state"></div>
+<script>
+'use strict';
+// ---------- catalogue: the real Media list, the Templates from "Templates: catalogue, picker, hints and placeholders" ----------
+const MEDIA = [
+  { id: 'tape-6', kind: 'tape', name: '6 mm tape', w: 6 }, { id: 'tape-9', kind: 'tape', name: '9 mm tape', w: 9 },
+  { id: 'tape-12', kind: 'tape', name: '12 mm tape', w: 12 }, { id: 'tape-19', kind: 'tape', name: '19 mm tape', w: 19 },
+  { id: 'tape-24', kind: 'tape', name: '24 mm tape', w: 24 },
+  { id: 'paper-28x89', kind: 'paper', name: 'Address', s: [28, 89] },
+  { id: 'paper-36x89', kind: 'paper', name: 'Large address', s: [36, 89] },
+  { id: 'paper-25x54', kind: 'paper', name: 'Return address', s: [25, 54] },
+  { id: 'paper-54x101', kind: 'paper', name: 'Shipping', s: [54, 101] },
+  { id: 'paper-59x102', kind: 'paper', name: 'Large shipping', s: [59, 102] },
+  { id: 'paper-59x190', kind: 'paper', name: 'Lever arch', s: [59, 190] },
+  { id: 'paper-51x89', kind: 'paper', name: 'Appointment card', s: [51, 89] },
+];
+const TAPE_LEN = 70;
+const dims = (m) => (m.kind === 'tape' ? [TAPE_LEN, m.w] : [m.s[1], m.s[0]]); // [along, across] in mm, landscape
+const sizeText = (m) => (m.kind === 'tape' ? `${m.w} mm` : `${m.s[0]} × ${m.s[1]} mm`);
+
+// Elements in mm, landscape. t: text Field, img: Image slot, qr: Barcode, line.
+const T = (key, x, y, w, h, hint, example, o = {}) => ({ k: 't', key, x, y, w, h, hint, example, ...o });
+const IMG = (key, x, y, w, h, hint) => ({ k: 'img', key, x, y, w, h, hint });
+const QR = (key, x, y, s, hint) => ({ k: 'qr', key, x, y, w: s, h: s, hint });
+const LINE = (x1, y1, x2, y2, dash) => ({ k: 'line', x1, y1, x2, y2, dash });
+function addressFields(x, y, w, h, pre = '') {
+  const r = h / 3;
+  return [
+    T(pre + 'name', x, y, w, r * 0.9, 'Name', 'Alex Example', { single: 1 }),
+    T(pre + 'street', x, y + r, w, r * 0.9, 'Street and number', 'Sample Street 1', { single: 1 }),
+    T(pre + 'town', x, y + 2 * r, w, r * 0.9, 'Postcode and town', '12345 Sampletown', { single: 1 }),
+  ];
+}
+function textTemplate(m) {
+  const [a, c] = dims(m);
+  const inset = m.kind === 'tape' ? 1 : 2.6;
+  return { id: 'text', name: 'Text', fields: 'One text', els: [T('text', inset, inset, a - 2 * inset, c - 2 * inset, 'Text', 'Your text', { center: 1 })] };
+}
+function spoolHalf(ox, p) {
+  return [
+    IMG(p + 'logo', ox + 3, 3, 44.5, 9, 'Brand logo'),
+    T(p + 'material', ox + 3, 13.5, 30, 6.5, 'Material', 'PLA', { single: 1, bold: 1, invert: 1 }),
+    T(p + 'code', ox + 34, 13.5, 13.5, 6.5, 'Colour code', '#1A1A1A', { single: 1 }),
+    T(p + 'colour', ox + 3, 21, 44.5, 6, 'Colour', 'Galaxy Black', { single: 1, bold: 1 }),
+    T(p + 'captions', ox + 3, 30, 18, 20, 'Captions', '', { prefill: 'Nozzle\nBed\nDrying\nEmpty spool', ml: 1 }),
+    T(p + 'values', ox + 21.5, 30, 10, 20, 'One value per line', '215 °C\n60 °C\n4 h\n220 g', { ml: 1 }),
+    QR(p + 'link', ox + 31.5, 34, 16, 'Link'),
+  ];
+}
+function shippingLabel(a, c) {
+  const k = c / 54;
+  return [
+    T('sender', 4, 3 * k, a - 8, 4.5 * k, 'Sender, one line', 'Alex Example · Sample Street 1 · 12345 Sampletown', { single: 1 }),
+    LINE(4, 10 * k, a - 4, 10 * k, 'solid'),
+    ...addressFields(10, 16 * k, a - 20, 22 * k),
+    T('country', 10, 40 * k, a - 20, 6 * k, 'Country', 'Germany', { single: 1, bold: 1 }),
+  ];
+}
+const PAPER_TEMPLATES = {
+  'paper-28x89': [
+    { id: 'address', name: 'Address', fields: 'Name, street, town', els: addressFields(6, 3.5, 77, 21) },
+    { id: 'logo-address', name: 'Logo + address', fields: 'Logo, name, street, town', els: [IMG('logo', 3, 3, 22, 22, 'Logo'), ...addressFields(29, 3.5, 57, 21)] },
+  ],
+  'paper-36x89': [
+    { id: 'address', name: 'Address', fields: 'Name, street, town', els: addressFields(6, 4, 77, 28) },
+    { id: 'logo-address', name: 'Logo + address', fields: 'Logo, name, street, town', els: [IMG('logo', 3, 4, 28, 28, 'Logo'), ...addressFields(35, 4, 51, 28)] },
+  ],
+  'paper-25x54': [{ id: 'return-address', name: 'Return address', fields: 'Name, street, town', els: addressFields(3.5, 3.5, 47, 18) }],
+  'paper-54x101': [
+    { id: 'filament-spools', name: 'Filament spools (2 per label)', fields: 'Per half: logo, material, colour, settings, QR', els: [...spoolHalf(0, 'left-'), LINE(50.5, 1.5, 50.5, 52.5, 'dot'), ...spoolHalf(50.5, 'right-')] },
+    { id: 'shipping', name: 'Shipping label', fields: 'Sender, recipient', els: shippingLabel(101, 54) },
+  ],
+  'paper-59x102': [{ id: 'shipping', name: 'Shipping label', fields: 'Sender, recipient', els: shippingLabel(102, 59) }],
+  'paper-59x190': [{
+    id: 'spine', name: 'Lever arch spine', fields: 'Title, subtitle',
+    els: [T('title', 8, 7, 174, 30, 'Title', 'Invoices', { bold: 1, center: 1, single: 1 }), T('subtitle', 8, 40, 174, 12, 'Subtitle', '2026', { center: 1, single: 1 })],
+  }],
+  'paper-51x89': [{
+    id: 'business-card', name: 'Business card', fields: 'Logo, name, role, phone, email, QR',
+    els: [
+      IMG('logo', 4, 4, 24, 18, 'Logo'),
+      T('name', 32, 5, 53, 8, 'Name', 'Alex Example', { single: 1, bold: 1 }),
+      T('role', 32, 14, 53, 5.5, 'Role', 'Maker', { single: 1 }),
+      T('phone', 4, 29, 56, 6, 'Phone', '+49 123 456789', { single: 1 }),
+      T('email', 4, 37, 56, 6, 'Email', 'alex@example.org', { single: 1 }),
+      QR('link', 65, 26, 20, 'Link'),
+    ],
+  }],
+};
+const templatesFor = (m) => (m.kind === 'tape' ? [textTemplate(m)] : [textTemplate(m), ...(PAPER_TEMPLATES[m.id] || [])]);
+const mediaById = (id) => MEDIA.find((m) => m.id === id);
+const templateOf = (m, id) => templatesFor(m).find((t) => t.id === id);
+
+// ---------- state (memory only) ----------
+const params = new URLSearchParams(location.search);
+const S = {
+  variant: (params.get('variant') || 'A').toUpperCase(),
+  layoutOverride: params.get('layout') || 'auto',
+  media: 'paper-54x101',
+  template: 'text',
+  values: {}, // key -> text / true for filled slots / QR data
+  undo: [],
+  sheet: null, // phone: 'media' | 'templates' | null
+  bMedia: null, // B: media whose templates are shown (flyout or phone sub-sheet)
+  galleryOpen: false,
+  confirm: null,
+  log: [],
+};
+if (!['A', 'B', 'C'].includes(S.variant)) { S.variant = 'A'; }
+const NAMES = { A: 'Row under the Media', B: 'Hover / long-press a Media', C: 'Templates button + gallery' };
+const hasContent = () => Object.values(S.values).some((v) => v !== '' && v !== false && v != null);
+const curMedia = () => mediaById(S.media);
+function snapshot() { return { media: S.media, template: S.template, values: { ...S.values } }; }
+function log(msg) { S.log.unshift(msg); S.log.length = Math.min(S.log.length, 4); }
+
+// ---------- actions ----------
+function askThen(needed, dialog, go) {
+  if (!needed) { go(); return; }
+  S.confirm = { ...dialog, go };
+  render();
+}
+function applyTemplate(mediaId, tplId) {
+  const m = mediaById(mediaId);
+  const tpl = templateOf(m, tplId);
+  const switching = mediaId !== S.media;
+  if (!switching && tplId === S.template && !hasContent()) { closeTransient(); render(); return; }
+  const what = switching ? `switch to ${m.name} ${sizeText(m)} and apply ${tpl.name}` : `apply ${tpl.name}`;
+  askThen(hasContent(), {
+    title: switching ? `Switch to ${m.name} and apply ${tpl.name}?` : `Apply ${tpl.name}?`,
+    body: `This replaces everything on the label, pictures included. Undo brings it back.`,
+    ok: 'Replace',
+  }, () => {
+    S.undo.push(snapshot());
+    S.media = mediaId; S.template = tplId; S.values = {};
+    log(`${what} (one Undo step)`);
+    closeTransient();
+    toast(`${tpl.name} applied`);
+    render();
+  });
+}
+function selectMedia(mediaId) {
+  if (mediaId === S.media) { if (S.sheet === 'media' && S.variant !== 'A') { S.sheet = null; } render(); return; }
+  const m = mediaById(mediaId);
+  const singleText = S.template === 'text';
+  const go = () => {
+    S.undo.push(snapshot());
+    S.media = mediaId;
+    if (singleText) { S.values = S.values.text ? { text: S.values.text } : {}; } else { S.values = {}; }
+    S.template = 'text';
+    log(`Media → ${m.name}${singleText ? ' (single Text kept)' : ' (Design reset to Text)'}`);
+    if (S.layout === 'phone' && S.variant !== 'A') { S.sheet = null; }
+    render();
+  };
+  askThen(!singleText && hasContent(), { title: `Switch to ${m.name}?`, body: 'Only a single-Text Design follows another Media. This one starts over as Text. Undo brings it back.', ok: 'Switch' }, go);
+}
+function undo() {
+  const s = S.undo.pop();
+  if (!s) { return; }
+  S.media = s.media; S.template = s.template; S.values = s.values;
+  log('Undo'); render();
+}
+function closeTransient() { S.bMedia = null; S.galleryOpen = false; if (S.layout === 'phone') { S.sheet = null; } }
+let toastTimer;
+function toast(msg) {
+  clearTimeout(toastTimer);
+  S.toast = msg;
+  toastTimer = setTimeout(() => { S.toast = null; const el = document.querySelector('.toast'); if (el) { el.remove(); } }, 1600);
+}
+
+// ---------- drawing ----------
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function qrGlyph(x, y, s, solid) {
+  const n = 7, d = s / n;
+  let out = '';
+  const finder = (fx, fy) => `<rect x="${fx}" y="${fy}" width="${d * 3}" height="${d * 3}" fill="none" stroke="currentColor" stroke-width="${d * 0.7}"/>`;
+  out += finder(x + d * 0.35, y + d * 0.35) + finder(x + s - d * 3.35, y + d * 0.35) + finder(x + d * 0.35, y + s - d * 3.35);
+  const bits = [[4, 4], [5, 3], [3, 5], [5, 5], [4, 6], [6, 4], [3, 3.6]];
+  for (const [i, j] of bits) { out += `<rect x="${x + i * d}" y="${y + j * d}" width="${d * 0.9}" height="${d * 0.9}"/>`; }
+  return `<g fill="currentColor" color="${solid ? '#111' : '#9aa6b2'}">${out}</g>`;
+}
+// A to-scale miniature of a Template: examples as grey bars, prefill and Lines in ink, slots dashed.
+function tplSvg(m, tpl, pxPerMm) {
+  const [a, c] = dims(m);
+  let g = '';
+  for (const e of tpl.els) {
+    if (e.k === 'line') {
+      g += `<line x1="${e.x1}" y1="${e.y1}" x2="${e.x2}" y2="${e.y2}" stroke="#111" stroke-width="0.5" ${e.dash === 'dot' ? 'stroke-dasharray="0.6 1.2"' : ''}/>`;
+    } else if (e.k === 'img') {
+      g += `<rect x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}" fill="#eef3fb" stroke="#7a9ad8" stroke-width="0.5" stroke-dasharray="1.5 1"/>`;
+      const s = Math.min(e.w, e.h) * 0.5;
+      g += `<path d="M${e.x + e.w / 2 - s / 2} ${e.y + e.h / 2 + s / 3} l${s / 3} ${-s / 2} l${s / 4} ${s / 3} l${s / 6} ${-s / 6} l${s / 4} ${s / 3} z" fill="#7a9ad8"/>`;
+    } else if (e.k === 'qr') {
+      g += qrGlyph(e.x, e.y, e.w, false);
+    } else {
+      const lines = (e.prefill || e.example || 'x').split('\n');
+      const lh = e.h / Math.max(lines.length, 1);
+      lines.forEach((ln, i) => {
+        const bh = Math.min(lh * 0.55, e.single ? e.h * 0.6 : lh * 0.55);
+        const frac = Math.min(1, (ln.length * bh * 0.55) / e.w);
+        const bw = Math.max(e.w * 0.15, e.w * frac);
+        const bx = e.center ? e.x + (e.w - bw) / 2 : e.x;
+        const by = e.y + i * lh + (lh - bh) / 2;
+        if (e.invert) { g += `<rect x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}" fill="#111"/>`; }
+        g += `<rect x="${bx + (e.invert ? 1 : 0)}" y="${by}" width="${bw - (e.invert ? 2 : 0)}" height="${bh}" rx="${bh / 3}" fill="${e.invert ? '#ffffff' : e.prefill ? '#111' : '#b6c0ca'}"/>`;
+      });
+    }
+  }
+  return `<svg class="tpl-svg" width="${(a * pxPerMm).toFixed(1)}" height="${(c * pxPerMm).toFixed(1)}" viewBox="0 0 ${a} ${c}" aria-hidden="true">${g}</svg>`;
+}
+function tile(m, tpl, px, extraClass = '', showFields = false) {
+  const inUse = m.id === S.media && tpl.id === S.template;
+  return `<button type="button" class="tpl-tile ${extraClass}" aria-pressed="${inUse}" data-apply="${m.id}|${tpl.id}">
+    ${tplSvg(m, tpl, px)}
+    <span><span class="tname">${esc(tpl.name)}</span>${showFields ? `<br><span class="tfields">${esc(tpl.fields)}</span>` : ''}</span>
+  </button>`;
+}
+function mediaThumb(m, px = 0.45) {
+  const [a, c] = dims(m);
+  const along = m.kind === 'tape' ? 160 : a;
+  return `<span class="media-thumb ${m.kind}" style="width:${along * px}px;height:${Math.max(3, c * px)}px"></span>`;
+}
+
+// ---------- layout ----------
+const SIM = { desk: [1280, 800], ipad: [820, 1180], phone: [390, 844] };
+function frameSize() {
+  if (S.layoutOverride === 'auto' || !SIM[S.layoutOverride]) { return [innerWidth, innerHeight, 1]; }
+  const [w, h] = SIM[S.layoutOverride];
+  const k = Math.min(1, (innerWidth - 24) / w, (innerHeight - 80) / h);
+  return [w, h, k];
+}
+function layoutFor(w, h) {
+  if (Math.min(w, h) < 600) { return 'phone'; }
+  if (h > w || w <= 900) { return 'strip'; }
+  return 'desk';
+}
+
+// ---------- render ----------
+function mediaEntry(m, { inSheet = false } = {}) {
+  const n = templatesFor(m).length;
+  const badge = S.variant === 'B' && m.kind === 'paper' ? `<span class="count">${n} templates ${inSheet ? '· hold' : '›'}</span>` : '';
+  return `<button type="button" class="media-entry${S.bMedia === m.id ? ' peek' : ''}" aria-pressed="${m.id === S.media}" data-media="${m.id}">
+    <span class="press-ring"></span>
+    <span class="thumb-box">${mediaThumb(m, inSheet ? 0.38 : 0.45)}</span>
+    <span class="meta"><span class="mname">${esc(m.name)}</span><span class="msize">${sizeText(m)}</span>${badge}</span>
+  </button>`;
+}
+function aRowFor(m, px) {
+  if (S.variant !== 'A' || m.id !== S.media || m.kind === 'tape') { return ''; }
+  return `<div class="a-row"><span class="caption">Templates</span>${templatesFor(m).map((t) => tile(m, t, px)).join('')}</div>`;
+}
+function mediaPicker() {
+  const desk = S.layout === 'desk';
+  const group = (kind, heading) => `<section class="media-group"><h2 class="caption">${heading}</h2><div class="media-list">
+    ${MEDIA.filter((m) => m.kind === kind).map((m) => mediaEntry(m) + (desk ? aRowFor(m, 0.6) : '')).join('')}
+  </div></section>`;
+  return `<aside class="media-picker">${group('tape', 'Tape')}${group('paper', 'Paper')}</aside>`;
+}
+function aStrip() {
+  const m = curMedia();
+  if (S.variant !== 'A' || S.layout !== 'strip' || m.kind === 'tape') { return ''; }
+  return `<div class="a-strip"><span class="caption">Templates · ${esc(m.name)}</span>${templatesFor(m).map((t) => tile(m, t, 0.42)).join('')}</div>`;
+}
+function topBar() {
+  const m = curMedia();
+  const tplName = templateOf(m, S.template)?.name || 'Text';
+  const cBtn = S.variant === 'C' && m.kind === 'paper'
+    ? `<button type="button" class="btn tpl-button" data-open-gallery aria-pressed="${S.galleryOpen || S.sheet === 'templates'}">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="7" rx="1"/><rect x="3" y="13" width="8" height="7" rx="1"/><rect x="13" y="13" width="8" height="7" rx="1"/></svg>
+        ${S.layout === 'phone' ? '' : `<b>Templates</b><span class="cur">· ${esc(tplName)}</span>`}
+      </button>` : '';
+  const gear = `<button type="button" class="btn gear" aria-label="Settings"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button>`;
+  if (S.layout === 'phone') {
+    return `<header class="top-bar"><button type="button" class="media-button" data-sheet="media" aria-pressed="${S.sheet === 'media'}">${mediaThumb(m, 0.3)}<span class="nm"><b>${esc(m.name)}</b> <span class="msize">${sizeText(m)}</span></span></button><span class="spacer"></span>${cBtn}${gear}</header>`;
+  }
+  return `<header class="top-bar"><h1 class="brand"><span class="brand-mark"></span>Label designer</h1><span class="spacer"></span>${cBtn}${gear}</header>`;
+}
+function toolbar() {
+  return `<div class="toolbar"><button class="btn" data-undo ${S.undo.length ? '' : 'disabled'} title="Undo">↶ Undo</button>
+    <span class="fake">Font · Size · B I U · Align · Invert (unchanged, not part of this prototype)</span></div>`;
+}
+function workArea() {
+  const m = curMedia();
+  const tpl = templateOf(m, S.template) || textTemplate(m);
+  const [a, c] = dims(m);
+  let svg = '', html = '';
+  for (const e of tpl.els) {
+    const pos = `left:${(e.x / a) * 100}%;top:${(e.y / c) * 100}%;width:${(e.w / a) * 100}%;height:${(e.h / c) * 100}%`;
+    if (e.k === 'line') {
+      svg += `<line x1="${e.x1}" y1="${e.y1}" x2="${e.x2}" y2="${e.y2}" stroke="#111" stroke-width="0.35" ${e.dash === 'dot' ? 'stroke-dasharray="0.4 0.9" stroke-linecap="round"' : ''}/>`;
+    } else if (e.k === 'img') {
+      const filled = S.values[e.key];
+      svg += filled
+        ? `<rect x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}" fill="#222"/><text x="${e.x + e.w / 2}" y="${e.y + e.h / 2 + 1.2}" font-size="${Math.min(e.h * 0.45, 4)}" text-anchor="middle" fill="#fff" font-weight="700">LOGO</text>`
+        : `<rect x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}" fill="none" stroke="var(--field)" stroke-width="0.3" stroke-dasharray="1.2 0.8"/><text x="${e.x + e.w / 2}" y="${e.y + e.h / 2 + 1}" font-size="${Math.min(e.h * 0.3, 3)}" text-anchor="middle" fill="var(--example)" font-style="italic">${esc(e.hint)} · tap to add</text>`;
+      html += `<span class="slot" style="${pos}" data-slot="${e.key}" title="${esc(e.hint)}"></span>`;
+    } else if (e.k === 'qr') {
+      const filled = S.values[e.key];
+      svg += filled ? qrGlyph(e.x, e.y, e.w, true) : `<rect x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}" fill="none" stroke="var(--field)" stroke-width="0.3" stroke-dasharray="1.2 0.8"/>${qrGlyph(e.x + e.w * 0.2, e.y + e.h * 0.2, e.w * 0.6, false)}`;
+      html += `<span class="slot" style="${pos}" data-slot="${e.key}" title="${esc(e.hint)}"></span>`;
+    } else {
+      const v = S.values[e.key];
+      const text = v != null ? v : e.prefill || '';
+      const lines = Math.max(1, (e.example || e.prefill || 'x').split('\n').length);
+      const fs = e.center && e.key === 'text' ? Math.min(e.h * 0.62, 9) : e.single || !e.ml ? e.h * 0.62 : (e.h / lines) * 0.62;
+      const cls = ['fld', text ? '' : 'empty', e.ml ? 'ml' : '', e.center ? 'center' : '', e.bold ? 'bold' : '', e.invert ? 'invert' : ''].join(' ');
+      html += `<div class="${cls}" style="${pos};font-size:calc(var(--s) * ${fs.toFixed(2)}px);${e.center ? 'text-align:center;align-items:center;' : ''}" contenteditable="plaintext-only" spellcheck="false" data-field="${e.key}" data-example="${esc(e.example)}">${esc(text)}</div>`;
+      if (!text) { html += `<span class="hinttag" style="left:${(e.x / a) * 100}%;top:${(e.y / c) * 100}%">${esc(e.hint)}</span>`; }
+    }
+  }
+  return `<main class="main"><div class="label ${m.kind}" data-along="${a}" data-across="${c}"><svg class="art" viewBox="0 0 ${a} ${c}" preserveAspectRatio="none">${svg}</svg>${html}</div></main>`;
+}
+function footBar() {
+  if (S.layout === 'phone') {
+    return `<footer class="foot"><div><span class="pill">Ready</span></div><div class="bottom-bar">
+      <button class="tab" data-undo ${S.undo.length ? '' : 'disabled'}><span class="g">↶</span>Undo</button>
+      <button class="tab"><span class="g">Aa</span>Format</button><button class="tab"><span class="g">▣</span>Image</button>
+      <button class="btn primary print">Print</button></div></footer>`;
+  }
+  return `<footer class="foot"><span class="pill">Printer ready</span><span class="spacer"></span><span class="msize">1 copy</span><button class="btn primary">Print</button></footer>`;
+}
+function phoneSheet() {
+  const m = curMedia();
+  if (S.sheet === 'media') {
+    if (S.variant === 'B' && S.bMedia) {
+      const bm = mediaById(S.bMedia);
+      return `<section class="sheet"><div class="sheet-head"><button class="btn" data-bback>‹ Media</button><h2>${esc(bm.name)} · Templates</h2><button class="btn" data-close>Done</button></div>
+        <div class="sheet-body"><div class="blist">${templatesFor(bm).map((t) => tile(bm, t, 0.8, '', true)).join('')}</div>
+        <p class="caption" style="text-transform:none;letter-spacing:0">Picking one switches to ${esc(bm.name)} and applies it.</p></div></section>`;
+    }
+    const grid = (kind, heading) => {
+      let items = '';
+      const list = MEDIA.filter((x) => x.kind === kind);
+      list.forEach((x, i) => {
+        items += mediaEntry(x, { inSheet: true });
+        // A: the template row spans the grid right after the selected media's grid line
+        const lineEnd = (i % 3 === 2) || i === list.length - 1;
+        if (S.variant === 'A' && lineEnd) {
+          const rowStart = i - (i % 3);
+          if (list.slice(rowStart, i + 1).some((y) => y.id === S.media)) { items += aRowFor(m, 0.55); }
+        }
+      });
+      return `<h3 class="caption">${heading}</h3><div class="media-list">${items}</div>`;
+    };
+    const hint = S.variant === 'B' ? `<p class="caption" style="text-transform:none;letter-spacing:0">Tap: choose the Media. Press and hold: its Templates.</p>` : '';
+    return `<section class="sheet"><div class="sheet-head"><h2>Media</h2><button class="btn" data-close>Done</button></div><div class="sheet-body">${hint}${grid('tape', 'Tape')}${grid('paper', 'Paper')}</div></section>`;
+  }
+  if (S.sheet === 'templates') {
+    return `<section class="sheet"><div class="sheet-head"><h2>Templates · ${esc(m.name)}</h2><button class="btn" data-close>Done</button></div>
+      <div class="sheet-body"><div class="gallery">${templatesFor(m).map((t) => tile(m, t, 1.4, '', true)).join('')}</div></div></section>`;
+  }
+  return '';
+}
+function flyout() {
+  if (S.variant !== 'B' || !S.bMedia || S.layout === 'phone') { return ''; }
+  const m = mediaById(S.bMedia);
+  return `<div class="flyout" data-flyout><h3>${esc(m.name)} ${sizeText(m)} · Templates</h3><div class="list">${templatesFor(m).map((t) => tile(m, t, 0.75, '', true)).join('')}</div>
+    <div class="note">${m.id === S.media ? 'Replaces the label.' : `Picking one switches to ${esc(m.name)} and applies it.`}</div></div>`;
+}
+function gallery() {
+  if (S.variant !== 'C' || !S.galleryOpen || S.layout === 'phone') { return ''; }
+  const m = curMedia();
+  return `<div class="scrim" data-scrim><div class="dialog" role="dialog"><h2>Templates for ${esc(m.name)} ${sizeText(m)}</h2>
+    <div class="gallery">${templatesFor(m).map((t) => tile(m, t, 1.9, '', true)).join('')}</div>
+    <div class="actions"><button class="btn" data-close>Close</button></div></div></div>`;
+}
+function confirmDialog() {
+  if (!S.confirm) { return ''; }
+  return `<div class="scrim"><div class="dialog" role="alertdialog" style="max-width:420px"><h2>${esc(S.confirm.title)}</h2><p>${esc(S.confirm.body)}</p>
+    <div class="actions"><button class="btn" data-cancel>Cancel</button><button class="btn primary" data-ok>${esc(S.confirm.ok)}</button></div></div></div>`;
+}
+
+function render() {
+  const host = document.getElementById('host');
+  const frame = document.getElementById('frame');
+  const [w, h, k] = frameSize();
+  S.layout = layoutFor(w, h);
+  host.classList.toggle('sim', S.layoutOverride !== 'auto');
+  frame.style.width = `${w}px`; frame.style.height = `${h}px`; frame.style.setProperty('--fh', `${h}px`); frame.style.transform = k === 1 ? '' : `scale(${k})`;
+  const phone = S.layout === 'phone';
+  frame.innerHTML = `<div class="app ${S.layout}">
+    ${topBar()}
+    ${phone ? '' : mediaPicker()}
+    ${phone ? '' : aStrip()}
+    ${phone ? '' : toolbar()}
+    ${workArea()}
+    ${phone ? phoneSheet() : ''}
+    ${footBar()}
+    ${flyout()}${gallery()}${confirmDialog()}
+    ${S.toast ? `<div class="toast">${esc(S.toast)}</div>` : ''}
+  </div>`;
+  fitLabel();
+  placeFlyout();
+  const row = document.querySelector('.sheet .a-row') || document.querySelector('.sheet [aria-pressed=true][data-media]');
+  if (row && !S.scrolled) { row.scrollIntoView({ block: 'nearest' }); S.scrolled = true; }
+  if (!S.sheet) { S.scrolled = false; }
+  renderProto();
+}
+function fitLabel() {
+  const main = document.querySelector('.main');
+  const label = document.querySelector('.label');
+  if (!main || !label) { return; }
+  const a = +label.dataset.along, c = +label.dataset.across;
+  const pad = S.layout === 'phone' ? 32 : 64;
+  const s = Math.max(0.5, Math.min((main.clientWidth - pad) / a, (main.clientHeight - pad) / c, 9));
+  label.style.width = `${a * s}px`; label.style.height = `${c * s}px`;
+  label.style.setProperty('--s', s.toFixed(3));
+}
+function placeFlyout() {
+  const fl = document.querySelector('[data-flyout]');
+  if (!fl) { return; }
+  const entry = document.querySelector(`.media-picker [data-media="${S.bMedia}"]`);
+  const app = document.querySelector('.app');
+  if (!entry) { return; }
+  const er = entry.getBoundingClientRect(), ar = app.getBoundingClientRect();
+  const k = ar.width / app.offsetWidth;
+  if (S.layout === 'desk') {
+    fl.style.left = `${(er.right - ar.left) / k + 6}px`;
+    fl.style.top = `${Math.max(8, Math.min((er.top - ar.top) / k - 8, app.offsetHeight - fl.offsetHeight - 8))}px`;
+  } else {
+    fl.style.top = `${(er.bottom - ar.top) / k + 4}px`;
+    fl.style.left = `${Math.max(8, Math.min((er.left - ar.left) / k, app.offsetWidth - fl.offsetWidth - 8))}px`;
+  }
+}
+function renderProto() {
+  const p = document.getElementById('proto');
+  const mini = p.classList.contains('mini');
+  p.classList.toggle('phoneish', S.layout === 'phone' && S.layoutOverride === 'auto');
+  p.innerHTML = `<button data-pv aria-label="Previous variant">←</button>
+    <span class="lbl" data-mini title="Tap to fold">${S.variant}<span class="hide-mini"> · ${NAMES[S.variant]}</span></span>
+    <button data-nv aria-label="Next variant">→</button>
+    <select class="hide-mini" data-layout aria-label="Layout">${['auto', 'desk', 'ipad', 'phone'].map((l) => `<option value="${l}" ${l === S.layoutOverride ? 'selected' : ''}>${{ auto: 'Real screen', desk: 'Laptop', ipad: 'iPad portrait', phone: 'Phone' }[l]}</option>`).join('')}</select>
+    <button class="hide-mini" data-st title="Show state">{ }</button>`;
+  p.classList.toggle('mini', mini);
+  const st = document.getElementById('state');
+  st.classList.toggle('phoneish', S.layout === 'phone' && S.layoutOverride === 'auto');
+  const m = curMedia();
+  st.textContent = `variant ${S.variant} · layout ${S.layout}\nmedia    ${m.id}\ntemplate ${S.template}\ncontent  ${hasContent() ? 'yes (apply asks first)' : 'no (apply is silent)'}\nundo     ${S.undo.length} step(s)${S.log.length ? '\n— ' + S.log.join('\n— ') : ''}`;
+}
+function setParam() {
+  const q = new URLSearchParams(location.search);
+  q.set('variant', S.variant); q.set('layout', S.layoutOverride);
+  history.replaceState(null, '', `?${q}`);
+}
+function cycle(d) {
+  const vs = ['A', 'B', 'C'];
+  S.variant = vs[(vs.indexOf(S.variant) + d + vs.length) % vs.length];
+  S.bMedia = null; S.galleryOpen = false; S.sheet = null; S.confirm = null;
+  setParam(); render();
+}
+
+// ---------- events ----------
+let suppressClick = false;
+document.addEventListener('click', (ev) => {
+  const t = ev.target.closest('[data-apply],[data-media],[data-sheet],[data-open-gallery],[data-close],[data-scrim],[data-ok],[data-cancel],[data-undo],[data-slot],[data-bback],[data-pv],[data-nv],[data-mini],[data-st]');
+  if (!t) { if (S.bMedia && S.layout !== 'phone' && !ev.target.closest('[data-flyout]')) { S.bMedia = null; render(); } return; }
+  if (suppressClick && t.dataset.media) { suppressClick = false; return; }
+  const d = t.dataset;
+  if (d.apply) { const [mid, tid] = d.apply.split('|'); applyTemplate(mid, tid); return; }
+  if (d.media) { S.bMedia = null; selectMedia(d.media); return; }
+  if (d.sheet) { S.sheet = S.sheet === d.sheet ? null : d.sheet; S.bMedia = null; render(); return; }
+  if ('openGallery' in d) {
+    if (S.layout === 'phone') { S.sheet = S.sheet === 'templates' ? null : 'templates'; } else { S.galleryOpen = !S.galleryOpen; }
+    render(); return;
+  }
+  if ('close' in d) { closeTransient(); S.sheet = null; render(); return; }
+  if ('scrim' in d && ev.target === t) { S.galleryOpen = false; render(); return; }
+  if ('ok' in d) { const go = S.confirm.go; S.confirm = null; go(); return; }
+  if ('cancel' in d) { S.confirm = null; render(); return; }
+  if ('undo' in d) { undo(); return; }
+  if (d.slot) { S.values[d.slot] = !S.values[d.slot]; log(`${d.slot} ${S.values[d.slot] ? 'filled' : 'emptied'}`); render(); return; }
+  if ('bback' in d) { S.bMedia = null; render(); return; }
+  if ('pv' in d) { cycle(-1); return; }
+  if ('nv' in d) { cycle(1); return; }
+  if ('mini' in d) { document.getElementById('proto').classList.toggle('mini'); return; }
+  if ('st' in d) { document.getElementById('state').classList.toggle('off'); return; }
+});
+document.addEventListener('change', (ev) => {
+  if (ev.target.matches('[data-layout]')) { S.layoutOverride = ev.target.value; S.bMedia = null; S.sheet = null; setParam(); render(); }
+});
+document.addEventListener('input', (ev) => {
+  const f = ev.target.closest('[data-field]');
+  if (!f) { return; }
+  const v = f.innerText.replace(/\n$/, '');
+  S.values[f.dataset.field] = v;
+  f.classList.toggle('empty', v === '');
+  renderProto();
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.target.closest('input,textarea,select,[contenteditable]')) { return; }
+  if (ev.key === 'ArrowLeft') { cycle(-1); }
+  if (ev.key === 'ArrowRight') { cycle(1); }
+  if (ev.key === 'Escape') { S.bMedia = null; S.galleryOpen = false; S.confirm = null; render(); }
+});
+// B: hover with a mouse opens the flyout; leaving entry and flyout closes it.
+let hoverTimer, leaveTimer;
+document.addEventListener('pointerover', (ev) => {
+  if (S.variant !== 'B' || ev.pointerType !== 'mouse' || S.layout === 'phone') { return; }
+  const entry = ev.target.closest('.media-picker [data-media]');
+  const inFly = ev.target.closest('[data-flyout]');
+  if (entry || inFly) { clearTimeout(leaveTimer); }
+  if (entry) {
+    const m = mediaById(entry.dataset.media);
+    clearTimeout(hoverTimer);
+    if (m.kind === 'tape') { leaveTimer = setTimeout(() => { if (S.bMedia) { S.bMedia = null; render(); } }, 200); return; }
+    if (S.bMedia === m.id) { return; }
+    hoverTimer = setTimeout(() => { S.bMedia = m.id; render(); }, S.bMedia ? 60 : 280);
+  }
+});
+document.addEventListener('pointerout', (ev) => {
+  if (S.variant !== 'B' || ev.pointerType !== 'mouse') { return; }
+  const from = ev.target.closest('.media-picker [data-media],[data-flyout]');
+  const to = ev.relatedTarget && ev.relatedTarget.closest && ev.relatedTarget.closest('.media-picker [data-media],[data-flyout]');
+  if (from && !to) { clearTimeout(hoverTimer); leaveTimer = setTimeout(() => { if (S.bMedia) { S.bMedia = null; render(); } }, 300); }
+});
+// B: press and hold with a finger or pen.
+let pressTimer, pressEntry, pressXY;
+document.addEventListener('pointerdown', (ev) => {
+  if (S.variant !== 'B' || ev.pointerType === 'mouse') { return; }
+  const entry = ev.target.closest('[data-media]');
+  if (!entry || mediaById(entry.dataset.media).kind === 'tape') { return; }
+  pressEntry = entry; pressXY = [ev.clientX, ev.clientY];
+  entry.classList.add('pressing');
+  pressTimer = setTimeout(() => {
+    suppressClick = true;
+    if (navigator.vibrate) { navigator.vibrate(10); }
+    S.bMedia = entry.dataset.media; render();
+  }, 450);
+});
+const cancelPress = (ev) => {
+  if (!pressEntry) { return; }
+  if (ev.type === 'pointermove' && Math.hypot(ev.clientX - pressXY[0], ev.clientY - pressXY[1]) < 8) { return; }
+  clearTimeout(pressTimer); pressEntry.classList.remove('pressing'); pressEntry = null;
+};
+document.addEventListener('pointermove', cancelPress);
+document.addEventListener('pointerup', cancelPress);
+document.addEventListener('pointercancel', cancelPress);
+document.addEventListener('contextmenu', (ev) => { if (ev.target.closest('[data-media]')) { ev.preventDefault(); } });
+addEventListener('resize', render);
+setParam();
+if (Math.min(innerWidth, innerHeight) < 600) { document.getElementById('proto').classList.add('mini'); document.getElementById('state').classList.add('off'); }
+render();
+</script>
+</body>
+</html>
