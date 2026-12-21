@@ -1,0 +1,725 @@
+<title>Element Placement Prototype</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<!--
+  PROTOTYPE, throwaway. Wayfinder ticket "Placing Elements by mouse and touch" (#94).
+  Three placement variants on one page, switchable via ?variant=A|B|C, the floating bar, or the [ and ] keys
+  (not the arrow keys: those nudge the selected Element). Not part of the build; never merge into main.
+  A: Handles        drag + handles on canvas, same on every device, text typed in the box, no fields
+  B: Inspector      drag + handles, plus X/Y/W/H fields, steppers and a nudge pad; phone: canvas only selects, sheet does the rest
+  C: Precision      select first, then drag anywhere = trackpad move (Fine = 1/4 speed), one offset size knob, floating nudge bar
+-->
+<style>
+:root {
+  --bg: #eef1f4; --panel: #ffffff; --ink: #16202b; --muted: #5a6775; --line: #d6dde4;
+  --work: #dde3e9; --dot: #c7d0d9; --accent: #1c56d4; --accent-ink: #ffffff; --accent-soft: #e3ebfd;
+  --warn: #a86400; --warn-soft: #fdf1dc; --guide: #d4237a; --label: #ffffff; --print: #111111;
+  --locked: #5a6775; --proto: #1b1b1f; --proto-ink: #ffe066;
+  --shadow: 0 1px 2px rgba(22,32,43,.08), 0 6px 20px rgba(22,32,43,.08);
+  --ui: system-ui, -apple-system, 'Segoe UI', sans-serif; --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11161c; --panel: #192029; --ink: #e5eaf0; --muted: #94a1ae; --line: #2b3541; --work: #0c1015; --dot: #1e2631;
+  --accent: #6d98ff; --accent-ink: #0b1020; --accent-soft: #1d2a47; --warn: #e3a23b; --warn-soft: #3a2a10; --guide: #ff5fa8;
+  --label: #f4f4f0; --print: #111111; --locked: #94a1ae; --proto: #ffe066; --proto-ink: #1b1b1f; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #11161c; --panel: #192029; --ink: #e5eaf0; --muted: #94a1ae; --line: #2b3541; --work: #0c1015; --dot: #1e2631;
+  --accent: #6d98ff; --accent-ink: #0b1020; --accent-soft: #1d2a47; --warn: #e3a23b; --warn-soft: #3a2a10; --guide: #ff5fa8;
+  --label: #f4f4f0; --print: #111111; --locked: #94a1ae; --proto: #ffe066; --proto-ink: #1b1b1f; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--ui); font-size: 14px; overflow: hidden; }
+#app { height: 100%; display: flex; flex-direction: column; }
+button, select, input, textarea { font: inherit; color: inherit; }
+button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-height: 32px; min-width: 32px; padding: 0 8px; cursor: pointer; }
+button:disabled { opacity: .4; cursor: default; }
+button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.coarse button { min-height: 44px; min-width: 44px; }
+.topbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; background: var(--panel); border-bottom: 1px solid var(--line);
+  padding-block: 6px; padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); }
+.topbar .grp { display: flex; gap: 4px; align-items: center; }
+.topbar .sep { width: 1px; align-self: stretch; background: var(--line); }
+.topbar .name { font-weight: 600; margin-right: 6px; }
+.main { flex: 1; display: flex; min-height: 0; }
+.work { flex: 1; position: relative; overflow: auto; background-color: var(--work);
+  background-image: radial-gradient(var(--dot) 1px, transparent 1px); background-size: 14px 14px; touch-action: none; }
+.work.scrolly { touch-action: pan-x pan-y; }
+.pad { padding: 48px; display: inline-block; min-width: 100%; }
+.labelbox { position: relative; background: var(--label); box-shadow: var(--shadow); border-radius: 3px; margin: 0 auto; }
+.printable { position: absolute; outline: 1px dashed rgba(0,0,0,.18); pointer-events: none; }
+.inset { position: absolute; outline: 1px dotted rgba(28,86,212,.35); pointer-events: none; }
+.el { position: absolute; color: var(--print); }
+.el .hit { position: absolute; inset: 0; }
+.el.line .hit { inset: -10px; }
+.coarse .el.line .hit { inset: -18px; }
+.el .txt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; white-space: pre; overflow: hidden;
+  font-family: Arimo, Arial, Helvetica, sans-serif; line-height: 1.15; text-align: center; outline: none; }
+.el .txt[contenteditable="true"] { cursor: text; background: rgba(28,86,212,.06); white-space: pre; overflow: visible; }
+.el svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sel-frame { position: absolute; pointer-events: none; outline: 1.5px solid var(--accent); outline-offset: 1px; }
+.sel-frame.locked { outline: 1.5px dashed var(--locked); }
+.badge { position: absolute; top: -10px; right: -10px; width: 20px; height: 20px; border-radius: 50%; background: var(--locked); color: #fff;
+  font-size: 11px; display: grid; place-items: center; pointer-events: none; }
+.handle { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; background: var(--panel); border: 1.5px solid var(--accent); border-radius: 2px; z-index: 5; }
+.handle::after { content: ""; position: absolute; inset: -8px; }
+.coarse .handle { width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; }
+.coarse .handle::after { inset: -14px; }
+.knob { position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; background: var(--accent); color: var(--accent-ink);
+  display: grid; place-items: center; font-size: 14px; z-index: 6; box-shadow: var(--shadow); }
+.knob::after { content: ""; position: absolute; inset: -10px; }
+.knob-stem { position: absolute; height: 1.5px; background: var(--accent); transform-origin: 0 50%; pointer-events: none; }
+.guide { position: absolute; background: var(--guide); pointer-events: none; z-index: 4; }
+.guide.v { width: 1px; top: -24px; bottom: -24px; }
+.guide.h { height: 1px; left: -24px; right: -24px; }
+.tip { position: fixed; z-index: 30; background: var(--ink); color: var(--bg); font: 12px var(--mono); padding: 4px 7px; border-radius: 5px; pointer-events: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.floatbar { position: absolute; z-index: 8; display: flex; gap: 4px; align-items: center; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 10px; box-shadow: var(--shadow); padding: 4px; white-space: nowrap; }
+.floatbar .num { font: 12px var(--mono); color: var(--muted); padding: 0 4px; font-variant-numeric: tabular-nums; }
+.side { width: 290px; flex: none; background: var(--panel); border-left: 1px solid var(--line); overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--panel); border-top: 1px solid var(--line); border-radius: 14px 14px 0 0;
+  box-shadow: var(--shadow); max-height: 60%; overflow: auto; padding: 8px max(12px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 10px; }
+.sheet .grab { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto; }
+.h { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.field { display: flex; flex-direction: column; gap: 3px; }
+.field label { font-size: 12px; color: var(--muted); }
+.stepper { display: flex; gap: 3px; }
+.stepper input { width: 100%; min-width: 0; text-align: center; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font-variant-numeric: tabular-nums; }
+.dpad { display: grid; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); gap: 4px; justify-content: center; }
+.dpad button { min-width: 0; min-height: 0; }
+textarea { width: 100%; min-height: 56px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); padding: 6px; resize: vertical; }
+.hint { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.toast { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); z-index: 40; background: var(--warn-soft); color: var(--warn);
+  border: 1px solid var(--warn); border-radius: 8px; padding: 6px 12px; font-weight: 600; }
+.proto { position: fixed; z-index: 50; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  display: flex; gap: 6px; align-items: center; background: var(--proto); color: var(--proto-ink); border-radius: 999px; padding: 5px 8px; box-shadow: 0 4px 18px rgba(0,0,0,.35); }
+.proto button { background: transparent; color: inherit; border: 1px solid currentColor; border-radius: 999px; min-height: 30px; }
+.proto .lbl { font-weight: 700; padding: 0 6px; white-space: nowrap; }
+.proto.lift { bottom: calc(50% + 8px); }
+.phone .sheet { height: 50%; max-height: 50%; }
+.state { position: fixed; z-index: 45; right: max(12px, env(safe-area-inset-right, 0px)); bottom: 64px; width: min(380px, calc(100% - 24px)); max-height: 45%;
+  overflow: auto; background: var(--proto); color: var(--proto-ink); font: 11px/1.45 var(--mono); padding: 10px; border-radius: 8px; white-space: pre; }
+.phone .topbar .name { display: none; }
+@media (prefers-reduced-motion: no-preference) { .toast { transition: opacity .2s; } }
+</style>
+
+<div id="app"></div>
+
+<script>
+'use strict';
+// ---------- media + seed Designs (mm, print orientation, origin = top-left of the Media) ----------
+const MEDIA = {
+  'paper-54x101': { name: 'Paper 54 × 101', w: 101, h: 54, printable: { x0: 1.5, y0: 1.5, x1: 95.4, y1: 52.5 } },
+  'paper-25x54': { name: 'Paper 25 × 54', w: 54, h: 25, printable: { x0: 1.5, y0: 1.5, x1: 48.5, y1: 23.5 } },
+  'tape-12': { name: 'Tape 12 mm (80 mm)', w: 80, h: 12, printable: { x0: 0, y0: 1.9, x1: 80, y1: 10.1 } },
+};
+const INSET = 2.6;
+let nextId = 1;
+function el(kind, x, y, w, h, extra) {
+  return Object.assign({ id: 'e' + (nextId++), kind: kind, x: x, y: y, w: w, h: h, locked: false }, extra || {});
+}
+function seed(mediaId) {
+  if (mediaId === 'paper-54x101') {
+    const out = [];
+    [0, 50.5].forEach(function (ox, i) {
+      out.push(el('text', ox + 3, 3, i === 0 ? 44.5 : 41.9, 8, { text: i === 0 ? 'Winter clothes' : 'Cables & chargers', pt: 14, bold: true, locked: true }));
+      out.push(el('barcode', ox + 12.25, 12.5, 26, 26, { data: 'https://example.com/box/' + (i + 1), locked: true }));
+      out.push(el('text', ox + 3, 40.5, i === 0 ? 44.5 : 41.9, 9, { text: i === 0 ? 'Shelf A · Box 1' : 'Shelf A · Box 2', pt: 12, locked: true }));
+    });
+    out.push(el('line', 50.25, 3, 0.5, 48, { orient: 'v', style: 'dashed', locked: true }));
+    out.push(el('text', 30, 21, 40, 10, { text: 'FRAGILE', pt: 16, bold: true, invert: true }));
+    return out;
+  }
+  if (mediaId === 'paper-25x54') {
+    return [el('text', 4, 3, 46, 9, { text: 'Jane Doe', pt: 14, bold: true }), el('text', 4, 13, 46, 8, { text: 'Example Street 1', pt: 10 })];
+  }
+  return [el('text', 2, 1.9, 40, 8.2, { text: 'Cables', pt: 20 })];
+}
+
+// ---------- state ----------
+const params = new URLSearchParams(location.search);
+const S = {
+  variant: (location.hash.slice(1) || params.get('variant') || 'A').toUpperCase(),
+  media: 'paper-54x101', els: [], sel: null, editing: null, zoom: 1, snap: true, fine: false, sizeMode: false,
+  past: [], future: [], showState: false, last: 'loaded', guides: [], sheetOpen: true,
+};
+if (!['A', 'B', 'C'].includes(S.variant)) { S.variant = 'A'; }
+S.els = seed(S.media);
+const VARIANTS = { A: 'Handles', B: 'Inspector', C: 'Precision touch' };
+const HELP = {
+  A: 'Drag an Element to move it, drag a handle to resize. Tap a selected Text again (or double-click) to type in the box. Arrow keys nudge 0.5 mm (Shift: 5 mm).',
+  B: 'Drag and resize on the canvas, or use the fields, steppers and nudge pad. Text is typed in the panel. On a phone, the canvas only selects; the sheet does the rest.',
+  C: 'Tap to select. Then drag anywhere on the canvas to move it, at 1:1 or 1/4 speed with Fine. Drag the blue knob to resize. Use the floating bar for 0.5 mm nudges. Tap a selected Text again to type.',
+};
+const coarse = () => matchMedia('(pointer: coarse)').matches;
+const phone = () => Math.min(innerWidth, innerHeight) < 600;
+const media = () => MEDIA[S.media];
+const selEl = () => S.els.find(function (e) { return e.id === S.sel; }) || null;
+const r1 = (v) => Math.round(v * 10) / 10;
+const fmt = (v) => v.toFixed(1);
+
+// ---------- history ----------
+let coalesceKey = null, coalesceAt = 0;
+function snapshot() { return JSON.stringify(S.els); }
+function pushHistory(key) {
+  const now = Date.now();
+  if (key && key === coalesceKey && now - coalesceAt < 800) { coalesceAt = now; return; }
+  coalesceKey = key || null; coalesceAt = now;
+  S.past.push(snapshot());
+  if (S.past.length > 100) { S.past.shift(); }
+  S.future = [];
+}
+function undo() {
+  if (!S.past.length) { return; }
+  S.future.push(snapshot()); S.els = JSON.parse(S.past.pop()); coalesceKey = null;
+  if (!selEl()) { S.sel = null; }
+  S.last = 'undo'; render();
+}
+function redo() {
+  if (!S.future.length) { return; }
+  S.past.push(snapshot()); S.els = JSON.parse(S.future.pop()); coalesceKey = null;
+  if (!selEl()) { S.sel = null; }
+  S.last = 'redo'; render();
+}
+
+// ---------- geometry helpers ----------
+function clampBox(b) {
+  const m = media();
+  b.w = Math.min(b.w, m.w); b.h = Math.min(b.h, m.h);
+  b.x = Math.max(0, Math.min(m.w - b.w, b.x)); b.y = Math.max(0, Math.min(m.h - b.h, b.y));
+  return b;
+}
+function snapTargets(exceptId) {
+  const m = media(), p = m.printable;
+  const xs = [{ v: m.w / 2, why: 'centre' }, { v: p.x0, why: 'printable' }, { v: p.x1, why: 'printable' }, { v: INSET, why: 'inset' }, { v: m.w - INSET, why: 'inset' }];
+  const ys = [{ v: m.h / 2, why: 'centre' }, { v: p.y0, why: 'printable' }, { v: p.y1, why: 'printable' }, { v: INSET, why: 'inset' }, { v: m.h - INSET, why: 'inset' }];
+  S.els.forEach(function (e) {
+    if (e.id === exceptId) { return; }
+    xs.push({ v: e.x }, { v: e.x + e.w / 2 }, { v: e.x + e.w });
+    ys.push({ v: e.y }, { v: e.y + e.h / 2 }, { v: e.y + e.h });
+  });
+  return { xs: xs, ys: ys };
+}
+// best snap of any of `values` onto targets; returns {delta, at} or null
+function bestSnap(values, targets, tol) {
+  let best = null;
+  values.forEach(function (v) {
+    targets.forEach(function (t) {
+      const d = t.v - v;
+      if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.delta))) { best = { delta: d, at: t.v }; }
+    });
+  });
+  return best;
+}
+function snapTol() { return (coarse() ? 10 : 6) / scale; }
+
+// ---------- gestures ----------
+let scale = 4, G = null;
+function toMm(ev) {
+  const r = labelEl.getBoundingClientRect();
+  return { x: (ev.clientX - r.left) / scale, y: (ev.clientY - r.top) / scale };
+}
+function handlesFor(e) {
+  if (e.kind === 'line') { return e.orient === 'v' ? ['n', 's'] : ['w', 'e']; }
+  if (e.kind === 'barcode') { return ['nw', 'ne', 'se', 'sw']; }
+  if (coarse()) { return e.kind === 'text' ? ['nw', 'ne', 'se', 'sw', 'e', 'w'] : ['nw', 'ne', 'se', 'sw']; }
+  return ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+}
+function canvasDragAllowed() { return !(S.variant === 'B' && phone()); }
+
+function onDown(ev) {
+  if (S.editing && ev.target.closest('[contenteditable="true"]')) { return; }
+  if (S.editing) { endEdit(); }
+  const handle = ev.target.closest('[data-handle]');
+  const hit = ev.target.closest('[data-id]');
+  const before = S.sel;
+  G = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, started: false, start: toMm(ev), wasSelected: null, type: null, ptype: ev.pointerType };
+  if (handle) {
+    G.type = 'resize'; G.handle = handle.dataset.handle; G.wasSelected = before;
+  } else if (hit) {
+    const id = hit.dataset.id;
+    G.wasSelected = before === id ? id : null;
+    S.sel = id; G.type = (S.variant === 'C' && before !== id) ? 'none' : 'move';
+    if (before !== id) { S.last = 'select ' + id; }
+  } else {
+    G.type = (S.variant === 'C' && S.sel) ? 'trackpad' : 'empty';
+  }
+  const e = selEl();
+  if (e) { G.b0 = { x: e.x, y: e.y, w: e.w, h: e.h }; }
+  workEl.setPointerCapture(ev.pointerId);
+  render();
+}
+function onMove(ev) {
+  if (!G || ev.pointerId !== G.id) { return; }
+  const dist = Math.hypot(ev.clientX - G.sx, ev.clientY - G.sy);
+  const threshold = G.ptype === 'mouse' ? 3 : 8;
+  if (!G.started) {
+    if (dist < threshold) { return; }
+    if (G.type === 'empty' || G.type === 'none') { return; }
+    if ((G.type === 'move' || G.type === 'resize') && !canvasDragAllowed()) { return; }
+    const e = selEl();
+    if (!e) { return; }
+    if (e.locked) {
+      if (!G.warned) { toast('Locked. Tap the padlock to move or resize it.'); G.warned = true; S.last = 'drag refused: locked'; render(); }
+      return;
+    }
+    G.started = true; pushHistory(); S.last = G.type + ' start (after ' + Math.round(dist) + ' px)';
+  }
+  ev.preventDefault();
+  const e = selEl();
+  const p = toMm(ev);
+  let dx = p.x - G.start.x, dy = p.y - G.start.y;
+  const tol = snapTol();
+  const T = snapTargets(e.id);
+  S.guides = [];
+  if (G.type === 'move' || G.type === 'trackpad') {
+    if (G.type === 'trackpad' && S.fine) { dx /= 4; dy /= 4; }
+    const b = { x: G.b0.x + dx, y: G.b0.y + dy, w: e.w, h: e.h };
+    if (S.snap && !ev.altKey) {
+      const sx = bestSnap([b.x, b.x + b.w / 2, b.x + b.w], T.xs, tol);
+      const sy = bestSnap([b.y, b.y + b.h / 2, b.y + b.h], T.ys, tol);
+      if (sx) { b.x += sx.delta; S.guides.push({ v: true, at: sx.at }); }
+      if (sy) { b.y += sy.delta; S.guides.push({ v: false, at: sy.at }); }
+    }
+    clampBox(b); e.x = r1(b.x); e.y = r1(b.y);
+  } else if (G.type === 'resize') {
+    resizeTo(e, G.handle, dx, dy, T, tol, ev.altKey);
+  }
+  showTip(ev, e);
+  render();
+}
+function resizeTo(e, h, dx, dy, T, tol, noSnap) {
+  const b0 = G.b0;
+  let l = b0.x, t = b0.y, r = b0.x + b0.w, b = b0.y + b0.h;
+  if (h.includes('w')) { l += dx; }
+  if (h.includes('e')) { r += dx; }
+  if (h.includes('n')) { t += dy; }
+  if (h.includes('s')) { b += dy; }
+  if (S.snap && !noSnap) {
+    if (h.includes('w')) { const s = bestSnap([l], T.xs, tol); if (s) { l = s.at; S.guides.push({ v: true, at: s.at }); } }
+    if (h.includes('e')) { const s = bestSnap([r], T.xs, tol); if (s) { r = s.at; S.guides.push({ v: true, at: s.at }); } }
+    if (h.includes('n')) { const s = bestSnap([t], T.ys, tol); if (s) { t = s.at; S.guides.push({ v: false, at: s.at }); } }
+    if (h.includes('s')) { const s = bestSnap([b], T.ys, tol); if (s) { b = s.at; S.guides.push({ v: false, at: s.at }); } }
+  }
+  const ratio = e.kind === 'barcode' ? 1 : (e.kind === 'image' && h.length === 2 ? e.aspect : null);
+  if (ratio) {
+    const w2 = Math.max(r - l, (b - t) * ratio), h2 = w2 / ratio;
+    if (h.includes('w')) { l = r - w2; } else { r = l + w2; }
+    if (h.includes('n')) { t = b - h2; } else { b = t + h2; }
+  }
+  const min = 1;
+  if (r - l < min) { if (h.includes('w')) { l = r - min; } else { r = l + min; } }
+  if (b - t < min) { if (h.includes('n')) { t = b - min; } else { b = t + min; } }
+  e.x = r1(l); e.y = r1(t); e.w = r1(r - l); e.h = r1(b - t);
+  if (e.kind === 'line') { if (e.orient === 'v') { e.w = b0.w; e.x = b0.x; } else { e.h = b0.h; e.y = b0.y; } }
+  clampBox(e);
+}
+function onUp(ev) {
+  if (!G || ev.pointerId !== G.id) { return; }
+  const g = G; G = null; S.guides = []; hideTip();
+  if (g.warned) {
+    // a refused drag on a locked Element is not a tap
+  } else if (!g.started) {
+    if (g.type === 'empty' || (g.type === 'trackpad')) { S.sel = null; S.last = 'tap empty → deselect'; }
+    else if (g.wasSelected && g.type !== 'resize') {
+      const e = selEl();
+      if (e && e.kind === 'text' && S.variant !== 'B') { startEdit(e.id); S.last = 'tap selected Text → edit in box'; }
+      else if (e && e.kind === 'text' && S.variant === 'B') { focusPanelText(); S.last = 'tap selected Text → panel field'; }
+    } else if (g.type === 'move' || g.type === 'none') {
+      const d = Math.round(Math.hypot(ev.clientX - g.sx, ev.clientY - g.sy));
+      S.last = 'tap → select ' + S.sel + (d ? ' (moved ' + d + ' px, below threshold)' : '');
+    }
+  } else {
+    S.last = g.type + ' end';
+  }
+  render();
+}
+
+// ---------- commands ----------
+function nudge(dx, dy, size) {
+  const e = selEl();
+  if (!e) { return; }
+  if (e.locked) { toast('Locked. Tap the padlock to move or resize it.'); return; }
+  pushHistory(size ? 'size' : 'nudge');
+  if (size) {
+    if (e.kind === 'barcode') { const d = dx || -dy; e.w = r1(Math.max(1, e.w + d)); e.h = e.w; }
+    else if (e.kind === 'line') { if (e.orient === 'v') { e.h = r1(Math.max(1, e.h + (dx || -dy))); } else { e.w = r1(Math.max(1, e.w + (dx || -dy))); } }
+    else { e.w = r1(Math.max(1, e.w + dx)); e.h = r1(Math.max(1, e.h - dy)); }
+  } else { e.x = r1(e.x + dx); e.y = r1(e.y + dy); }
+  clampBox(e); S.last = (size ? 'size ' : 'nudge ') + fmt(dx) + ',' + fmt(dy); render();
+}
+function setField(k, v) {
+  const e = selEl();
+  if (!e || e.locked || !isFinite(v)) { return; }
+  pushHistory('field-' + k);
+  e[k] = r1(Math.max(k === 'w' || k === 'h' ? 1 : 0, v));
+  if (e.kind === 'barcode') { if (k === 'w') { e.h = e.w; } if (k === 'h') { e.w = e.h; } }
+  clampBox(e); S.last = 'field ' + k + ' = ' + v; render();
+}
+function toggleLock() {
+  const e = selEl();
+  if (!e) { return; }
+  pushHistory(); e.locked = !e.locked; S.last = (e.locked ? 'lock ' : 'unlock ') + e.id; render();
+}
+function add(kind) {
+  const m = media(), p = m.printable, tape = S.media.startsWith('tape');
+  const sizes = { text: [40, 10], barcode: [20, 20], line: [30, 0.5], image: [26.7, 20] };
+  let w = sizes[kind][0], h = sizes[kind][1];
+  if (tape) { h = kind === 'line' ? 0.5 : p.y1 - p.y0; if (kind === 'barcode') { w = h; } if (kind === 'image') { w = h * 4 / 3; } }
+  w = Math.min(w, p.x1 - p.x0); h = Math.min(h, p.y1 - p.y0);
+  let x = (p.x0 + p.x1 - w) / 2, y = (p.y0 + p.y1 - h) / 2;
+  if (tape) { const right = S.els.reduce(function (a, e) { return Math.max(a, e.x + e.w); }, 0); x = Math.min(right + 2, m.w - w); }
+  pushHistory();
+  const extra = { text: { text: 'New text', pt: 12 }, barcode: { data: 'https://example.com' }, line: { orient: 'h', style: 'solid' }, image: { aspect: 4 / 3 } }[kind];
+  const n = el(kind, r1(x), r1(y), r1(w), r1(h), extra);
+  S.els.push(n); S.sel = n.id; S.last = 'add ' + kind; render();
+}
+function duplicate() {
+  const e = selEl();
+  if (!e || e.locked) { return; }
+  pushHistory();
+  const c = JSON.parse(JSON.stringify(e)); c.id = 'e' + (nextId++); c.x += 2; c.y += 2; clampBox(c);
+  S.els.push(c); S.sel = c.id; S.last = 'duplicate'; render();
+}
+function remove() {
+  const e = selEl();
+  if (!e || e.locked) { return; }
+  pushHistory(); S.els = S.els.filter(function (x) { return x !== e; }); S.sel = null; S.last = 'delete'; render();
+}
+function restack(front) {
+  const e = selEl();
+  if (!e || e.locked) { return; }
+  pushHistory(); S.els = S.els.filter(function (x) { return x !== e; });
+  if (front) { S.els.push(e); } else { S.els.unshift(e); }
+  S.last = front ? 'to front' : 'to back'; render();
+}
+function setMedia(id) {
+  pushHistory(); S.media = id; S.els = seed(id); S.sel = null; S.last = 'media ' + id; render();
+}
+function startEdit(id) { S.editing = id; }
+function endEdit() {
+  const box = document.querySelector('[contenteditable="true"]');
+  const e = S.els.find(function (x) { return x.id === S.editing; });
+  if (box && e && box.innerText !== e.text) { pushHistory(); e.text = box.innerText.replace(/\n$/, ''); }
+  S.editing = null;
+}
+function focusPanelText() { S.focusText = true; }
+let toastTimer = null;
+function toast(msg) {
+  let t = document.querySelector('.toast');
+  if (!t) { t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg; t.hidden = false; clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.hidden = true; }, 1600);
+}
+function showTip(ev, e) {
+  if (S.variant === 'B' && !phone()) { return; }
+  let t = document.querySelector('.tip');
+  if (!t) { t = document.createElement('div'); t.className = 'tip'; document.body.appendChild(t); }
+  t.hidden = false;
+  t.textContent = 'x ' + fmt(e.x) + '  y ' + fmt(e.y) + '  ·  ' + fmt(e.w) + ' × ' + fmt(e.h) + ' mm';
+  const off = ev.pointerType === 'mouse' ? 16 : 56; // above the finger
+  t.style.left = Math.max(8, Math.min(innerWidth - 230, ev.clientX - 100)) + 'px';
+  t.style.top = Math.max(8, ev.clientY - off - 24) + 'px';
+}
+function hideTip() { const t = document.querySelector('.tip'); if (t) { t.hidden = true; } }
+
+// ---------- rendering ----------
+const app = document.getElementById('app');
+let workEl = null, labelEl = null;
+function h(tag, attrs, kids) {
+  const n = document.createElement(tag);
+  Object.keys(attrs || {}).forEach(function (k) {
+    if (k.startsWith('on')) { n.addEventListener(k.slice(2), attrs[k]); }
+    else if (k === 'style') { Object.assign(n.style, attrs[k]); }
+    else if (attrs[k] !== false && attrs[k] != null) { n.setAttribute(k, attrs[k]); }
+  });
+  (kids || []).forEach(function (c) { if (c != null) { n.append(c); } });
+  return n;
+}
+function btn(label, fn, opts) {
+  opts = opts || {};
+  return h('button', { type: 'button', title: opts.title || label, class: opts.on ? 'on' : null, disabled: opts.disabled ? '' : false, onclick: fn }, [label]);
+}
+function qrSvg(data) {
+  // fake QR: deterministic modules + 3 finder patterns + 4-module quiet zone (25 modules + 8)
+  const n = 25, q = 4, tot = n + 2 * q;
+  let seedN = 0; for (let i = 0; i < data.length; i++) { seedN = (seedN * 31 + data.charCodeAt(i)) >>> 0; }
+  let path = '';
+  function rnd() { seedN = (seedN * 1103515245 + 12345) >>> 0; return (seedN >>> 16) & 1; }
+  function finder(cx, cy) { return 'M' + cx + ' ' + cy + 'h7v7h-7zM' + (cx + 1) + ' ' + (cy + 1) + 'v5h5v-5zM' + (cx + 2) + ' ' + (cy + 2) + 'h3v3h-3z'; }
+  for (let y = 0; y < n; y++) { for (let x = 0; x < n; x++) {
+    const inF = (x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9);
+    if (!inF && rnd()) { path += 'M' + (x + q) + ' ' + (y + q) + 'h1v1h-1z'; }
+  } }
+  path += finder(q, q) + finder(q + n - 7, q) + finder(q, q + n - 7);
+  return '<svg viewBox="0 0 ' + tot + ' ' + tot + '" shape-rendering="crispEdges"><path fill-rule="evenodd" fill="#111" d="' + path + '"/></svg>';
+}
+const IMG = '<svg viewBox="0 0 40 30" preserveAspectRatio="xMidYMid meet"><rect x="1" y="1" width="38" height="28" fill="none" stroke="#111" stroke-width="1.2"/><circle cx="12" cy="10" r="4" fill="#111"/><path d="M3 27l11-11 7 7 6-6 10 10z" fill="#111"/></svg>';
+
+function renderElement(e) {
+  const box = h('div', { class: 'el ' + e.kind, 'data-id': e.id, style: { left: e.x * scale + 'px', top: e.y * scale + 'px', width: e.w * scale + 'px', height: e.h * scale + 'px' } });
+  if (e.kind === 'text') {
+    const t = h('div', { class: 'txt', contenteditable: S.editing === e.id ? 'true' : false });
+    t.textContent = e.text;
+    t.style.fontSize = e.pt * 0.3528 * scale + 'px';
+    if (e.bold) { t.style.fontWeight = '700'; }
+    if (e.invert) { box.style.background = '#111'; t.style.color = '#fff'; }
+    box.append(t);
+    if (S.editing === e.id) { t.addEventListener('keydown', function (k) { if (k.key === 'Escape') { endEdit(); render(); } }); }
+  } else if (e.kind === 'barcode') {
+    box.innerHTML = qrSvg(e.data);
+  } else if (e.kind === 'image') {
+    box.innerHTML = IMG;
+  } else if (e.kind === 'line') {
+    const thick = Math.max(1, (e.orient === 'v' ? e.w : e.h) * scale);
+    const st = e.style === 'dashed' ? 'dashed' : e.style === 'dotted' ? 'dotted' : 'solid';
+    const ln = h('div', { style: { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 } });
+    if (e.orient === 'v') { ln.style.borderLeft = thick + 'px ' + st + ' #111'; } else { ln.style.borderTop = thick + 'px ' + st + ' #111'; }
+    box.append(ln);
+  }
+  box.append(h('div', { class: 'hit' }));
+  return box;
+}
+function placeCaretEnd(n) {
+  const r = document.createRange(); r.selectNodeContents(n); r.collapse(false);
+  const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+}
+function fitText() {
+  labelEl.querySelectorAll('.el.text .txt').forEach(function (t) {
+    if (t.getAttribute('contenteditable') === 'true') { return; }
+    // Fit: shrink until the text's own width fits the box (measured on an inline span)
+    const span = document.createElement('span'); span.textContent = t.textContent; t.replaceChildren(span);
+    let fs = parseFloat(t.style.fontSize), guard = 0;
+    while ((span.offsetWidth > t.clientWidth || span.offsetHeight > t.clientHeight) && fs > 2 && guard++ < 40) { fs *= 0.92; t.style.fontSize = fs + 'px'; }
+  });
+}
+function renderSelection(e) {
+  const out = [];
+  const frame = h('div', { class: 'sel-frame' + (e.locked ? ' locked' : ''), style: { left: e.x * scale + 'px', top: e.y * scale + 'px', width: e.w * scale + 'px', height: e.h * scale + 'px' } });
+  if (e.locked) { frame.append(h('div', { class: 'badge', 'aria-label': 'Locked' }, ['🔒'])); }
+  out.push(frame);
+  if (e.locked || S.editing === e.id || !canvasDragAllowed()) { return out; }
+  const L = e.x * scale, T = e.y * scale, W = e.w * scale, H = e.h * scale;
+  if (S.variant === 'C') {
+    // one offset knob, diagonal from the bottom-right (or line end), clear of the finger
+    const ax = e.kind === 'line' && e.orient === 'v' ? L + W / 2 : L + W, ay = e.kind === 'line' && e.orient !== 'v' ? T + H / 2 : T + H;
+    const off = 30, kx = ax + off * 0.75, ky = ay + off * 0.75;
+    const hName = e.kind === 'line' ? (e.orient === 'v' ? 's' : 'e') : 'se';
+    out.push(h('div', { class: 'knob-stem', style: { left: ax + 'px', top: ay + 'px', width: Math.hypot(kx - ax, ky - ay) + 'px', transform: 'rotate(45deg)' } }));
+    out.push(h('div', { class: 'knob', 'data-handle': hName, style: { left: kx + 'px', top: ky + 'px' } }, ['⤡']));
+    return out;
+  }
+  const pos = { nw: [0, 0], n: [.5, 0], ne: [1, 0], e: [1, .5], se: [1, 1], s: [.5, 1], sw: [0, 1], w: [0, .5] };
+  handlesFor(e).forEach(function (k) {
+    out.push(h('div', { class: 'handle', 'data-handle': k, style: { left: L + pos[k][0] * W + 'px', top: T + pos[k][1] * H + 'px', cursor: k + '-resize' } }));
+  });
+  return out;
+}
+function renderFloatBar(e) {
+  if (S.variant !== 'C' || !e || S.editing) { return null; }
+  const L = e.x * scale, T = e.y * scale;
+  const bar = h('div', { class: 'floatbar', style: { left: Math.max(0, L) + 'px', top: Math.max(-46, T - (coarse() ? 58 : 44)) + 'px' } }, [
+    h('span', { class: 'num' }, [fmt(e.x) + ', ' + fmt(e.y) + ' · ' + fmt(e.w) + '×' + fmt(e.h)]),
+  ]);
+  if (!e.locked) {
+    const sz = S.sizeMode;
+    bar.append(
+      btn('Fine', function () { S.fine = !S.fine; render(); }, { on: S.fine, title: 'Drag at 1/4 speed' }),
+      btn(sz ? 'Size' : 'Move', function () { S.sizeMode = !S.sizeMode; render(); }, { on: sz, title: 'Arrows move or resize' }),
+      btn('←', function () { nudge(-0.5, 0, sz); }), btn('↑', function () { nudge(0, -0.5, sz); }),
+      btn('↓', function () { nudge(0, 0.5, sz); }), btn('→', function () { nudge(0.5, 0, sz); })
+    );
+  }
+  bar.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
+  return bar;
+}
+function stepper(id, label, k, e) {
+  const dis = !e || e.locked;
+  const inp = h('input', { id: id, type: 'number', step: '0.5', inputmode: 'decimal', value: e ? fmt(e[k]) : '', disabled: dis ? '' : false,
+    onchange: function (ev) { setField(k, parseFloat(ev.target.value)); } });
+  return h('div', { class: 'field' }, [h('label', { for: id }, [label + ' (mm)']), h('div', { class: 'stepper' }, [
+    btn('−', function () { setField(k, e[k] - 0.5); }, { disabled: dis }), inp, btn('+', function () { setField(k, e[k] + 0.5); }, { disabled: dis }),
+  ])]);
+}
+function renderInspector(e) {
+  const kids = [];
+  if (!e) {
+    kids.push(h('div', { class: 'hint' }, ['Tap an Element to select it.']));
+    return kids;
+  }
+  kids.push(h('div', { class: 'h' }, [e.kind + (e.locked ? ' · locked' : '')]));
+  if (e.kind === 'text') {
+    const ta = h('textarea', { id: 'ptext', oninput: function (ev) { pushHistory('text-' + e.id); e.text = ev.target.value; renderCanvasOnly(); } });
+    ta.value = e.text; kids.push(ta);
+  }
+  if (e.kind === 'barcode') {
+    const inp = h('input', { id: 'pdata', type: 'url', style: { width: '100%' }, oninput: function (ev) { pushHistory('data-' + e.id); e.data = ev.target.value; renderCanvasOnly(); } });
+    inp.value = e.data; kids.push(inp);
+  }
+  kids.push(h('div', { class: 'fields' }, [stepper('fx', 'X', 'x', e), stepper('fy', 'Y', 'y', e), stepper('fw', 'W', 'w', e), stepper('fh', 'H', 'h', e)]));
+  const dis = e.locked;
+  kids.push(h('div', { class: 'h' }, ['Nudge 0.5 mm']));
+  kids.push(h('div', { class: 'dpad' }, [
+    h('span'), btn('↑', function () { nudge(0, -0.5); }, { disabled: dis }), h('span'),
+    btn('←', function () { nudge(-0.5, 0); }, { disabled: dis }), btn(e.locked ? '🔒' : '🔓', toggleLock, { title: 'Padlock' }), btn('→', function () { nudge(0.5, 0); }, { disabled: dis }),
+    h('span'), btn('↓', function () { nudge(0, 0.5); }, { disabled: dis }), h('span'),
+  ]));
+  return kids;
+}
+
+let lastScroll = null, shell = null;
+function ensureShell() {
+  if (shell) { return; }
+  shell = { top: h('div'), main: h('div', { class: 'main' }), side: h('div'), proto: h('div'), state: h('div') };
+  workEl = h('div', { class: 'work', onpointerdown: onDown, onpointermove: onMove, onpointerup: onUp, onpointercancel: onUp });
+  shell.side.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); });
+  shell.main.append(workEl, shell.side);
+  app.append(shell.top, shell.main, shell.proto, shell.state);
+}
+function render() {
+  const ph = phone(), co = coarse(), e = selEl();
+  document.documentElement.classList.toggle('coarse', co);
+  document.documentElement.classList.toggle('phone', ph);
+  ensureShell();
+  lastScroll = [workEl.scrollLeft, workEl.scrollTop];
+  const focusId = document.activeElement && document.activeElement.id;
+
+  // top bar
+  const locked = e && e.locked;
+  const top = h('div', { class: 'topbar' }, [
+    h('span', { class: 'name' }, ['Element placement']),
+    h('div', { class: 'grp' }, [btn('↶', undo, { title: 'Undo (⌘Z)', disabled: !S.past.length }), btn('↷', redo, { title: 'Redo (⇧⌘Z)', disabled: !S.future.length })]),
+    h('span', { class: 'sep' }),
+    h('div', { class: 'grp' }, [
+      btn(locked ? '🔒' : '🔓', toggleLock, { title: 'Padlock: lock or unlock the selected Element', disabled: !e, on: locked }),
+      btn('Front', function () { restack(true); }, { disabled: !e || locked, title: 'To front' }),
+      btn('Back', function () { restack(false); }, { disabled: !e || locked, title: 'To back' }),
+      btn('⧉', duplicate, { disabled: !e || locked, title: 'Duplicate (⌘D)' }),
+      btn('🗑', remove, { disabled: !e || locked, title: 'Delete' }),
+    ]),
+    h('span', { class: 'sep' }),
+    h('div', { class: 'grp' }, [btn('+T', function () { add('text'); }, { title: 'Add Text' }), btn('+QR', function () { add('barcode'); }, { title: 'Add Barcode' }),
+      btn('+Line', function () { add('line'); }, { title: 'Add Line' }), btn('+Img', function () { add('image'); }, { title: 'Add Image' })]),
+    h('span', { class: 'sep' }),
+    h('div', { class: 'grp' }, [
+      (function () {
+        const s = h('select', { id: 'media', 'aria-label': 'Media', onchange: function (ev) { setMedia(ev.target.value); } },
+          Object.keys(MEDIA).map(function (k) { return h('option', { value: k, selected: k === S.media ? '' : false }, [MEDIA[k].name]); }));
+        return s;
+      })(),
+      btn('Snap', function () { S.snap = !S.snap; render(); }, { on: S.snap, title: 'Snapping (hold Alt to bypass)' }),
+      btn('−', function () { S.zoom = Math.max(1, S.zoom / 1.5); render(); }, { title: 'Zoom out' }),
+      btn(Math.round(S.zoom * 100) + '%', function () { S.zoom = 1; render(); }, { title: 'Fit' }),
+      btn('+', function () { S.zoom = Math.min(6, S.zoom * 1.5); render(); }, { title: 'Zoom in' }),
+    ]),
+  ]);
+  shell.top.replaceChildren(top);
+
+  // canvas (workEl persists across renders so pointer capture survives a drag)
+  const main = shell.main;
+  workEl.className = 'work' + (S.variant === 'B' && ph ? ' scrolly' : '');
+  const sideW = S.variant === 'B' && !ph ? 290 : 0;
+  const availW = Math.max(200, innerWidth - sideW - 96);
+  const m = media();
+  const availH = Math.max(120, innerHeight - (top.getBoundingClientRect().height || 50) - (ph && S.variant === 'B' && e ? innerHeight * 0.45 : 120));
+  scale = Math.min(availW / m.w, availH / m.h, 12) * S.zoom;
+  const pad = h('div', { class: 'pad' });
+  labelEl = h('div', { class: 'labelbox', style: { width: m.w * scale + 'px', height: m.h * scale + 'px' } });
+  const p = m.printable;
+  labelEl.append(h('div', { class: 'printable', style: { left: p.x0 * scale + 'px', top: p.y0 * scale + 'px', width: (p.x1 - p.x0) * scale + 'px', height: (p.y1 - p.y0) * scale + 'px' } }));
+  if (!S.media.startsWith('tape')) {
+    labelEl.append(h('div', { class: 'inset', style: { left: INSET * scale + 'px', top: INSET * scale + 'px', width: (m.w - 2 * INSET) * scale + 'px', height: (m.h - 2 * INSET) * scale + 'px' } }));
+  }
+  const clip = h('div', { style: { position: 'absolute', left: p.x0 * scale + 'px', top: p.y0 * scale + 'px', width: (p.x1 - p.x0) * scale + 'px', height: (p.y1 - p.y0) * scale + 'px', overflow: 'hidden', pointerEvents: 'none' } });
+  const inner = h('div', { style: { position: 'absolute', left: -p.x0 * scale + 'px', top: -p.y0 * scale + 'px' } });
+  S.els.forEach(function (x) { inner.append(renderElement(x)); });
+  clip.append(inner);
+  labelEl.append(clip);
+  // hit layer: unclipped copies so Elements in the margin stay grabbable
+  inner.querySelectorAll('.el').forEach(function (n) { n.style.pointerEvents = 'auto'; });
+  clip.style.pointerEvents = 'none'; inner.style.pointerEvents = 'none';
+  if (e) { renderSelection(e).forEach(function (n) { labelEl.append(n); }); }
+  S.guides.forEach(function (g) {
+    labelEl.append(h('div', { class: 'guide ' + (g.v ? 'v' : 'h'), style: g.v ? { left: g.at * scale + 'px' } : { top: g.at * scale + 'px' } }));
+  });
+  const fb = renderFloatBar(e);
+  if (fb) { labelEl.append(fb); }
+  pad.append(labelEl);
+  workEl.replaceChildren(pad);
+  pad.append(h('div', { class: 'hint', style: { maxWidth: Math.max(260, m.w * scale) + 'px', margin: '14px auto 0' } }, [VARIANTS[S.variant] + ': ' + HELP[S.variant]]));
+
+  // inspector (B): side panel on laptop/iPad, sheet on phone
+  shell.side.replaceChildren();
+  main.style.position = 'relative';
+  if (S.variant === 'B') {
+    if (!ph) {
+      shell.side.className = 'side';
+      shell.side.append.apply(shell.side, renderInspector(e));
+    } else if (e) {
+      shell.side.className = 'sheet';
+      shell.side.append.apply(shell.side, [h('div', { class: 'grab' })].concat(renderInspector(e)));
+    } else {
+      shell.side.className = '';
+    }
+  } else {
+    shell.side.className = '';
+  }
+
+  // prototype switcher + state
+  const keys = Object.keys(VARIANTS), idx = keys.indexOf(S.variant);
+  const proto = h('div', { class: 'proto' + (S.variant === 'B' && ph && e ? ' lift' : '') }, [
+    btn('‹', function () { switchVariant(keys[(idx + keys.length - 1) % keys.length]); }, { title: 'Previous variant ([)' }),
+    h('span', { class: 'lbl' }, [S.variant + ' (' + VARIANTS[S.variant] + ')']),
+    btn('›', function () { switchVariant(keys[(idx + 1) % keys.length]); }, { title: 'Next variant (])' }),
+    btn('{ }', function () { S.showState = !S.showState; render(); }, { title: 'Show state', on: S.showState }),
+  ]);
+  shell.proto.replaceChildren(proto);
+  shell.state.replaceChildren();
+  if (S.showState) {
+    shell.state.append(h('div', { class: 'state' }, [JSON.stringify({
+      variant: S.variant, device: { coarsePointer: co, phoneLayout: ph, viewport: innerWidth + '×' + innerHeight, pxPerMm: r1(scale) },
+      last: S.last, undo: S.past.length, redo: S.future.length, selected: e, elements: S.els.map(function (x) {
+        return x.id + ' ' + x.kind + (x.locked ? ' 🔒' : '') + ' ' + fmt(x.x) + ',' + fmt(x.y) + ' ' + fmt(x.w) + '×' + fmt(x.h);
+      }),
+    }, null, 2)]));
+  }
+
+  fitText();
+  if (lastScroll) { workEl.scrollLeft = lastScroll[0]; workEl.scrollTop = lastScroll[1]; }
+  if (focusId && focusId !== 'ptext') { const f = document.getElementById(focusId); if (f && f.tagName === 'INPUT') { f.focus(); } }
+  if (S.editing) { const c = document.querySelector('[contenteditable="true"]'); if (c && document.activeElement !== c) { c.focus(); placeCaretEnd(c); } }
+  if (S.focusText) { S.focusText = false; const f = document.getElementById('ptext'); if (f) { f.focus(); } }
+  else if (focusId === 'ptext') { const f = document.getElementById('ptext'); if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }
+}
+function renderCanvasOnly() { render(); }
+function switchVariant(v) {
+  S.variant = v; S.editing = null;
+  const u = new URL(location.href); u.searchParams.delete('variant');
+  u.hash = v;
+  try { history.replaceState(null, '', u); } catch (err) { /* sandboxed viewer: keep it in memory */ }
+  render();
+}
+
+// ---------- keyboard ----------
+addEventListener('keydown', function (ev) {
+  const typing = ev.target.closest && ev.target.closest('input, textarea, select, [contenteditable="true"]');
+  const mod = ev.metaKey || ev.ctrlKey;
+  if (mod && ev.key.toLowerCase() === 'z' && !typing) { ev.preventDefault(); if (ev.shiftKey) { redo(); } else { undo(); } return; }
+  if (typing) { return; }
+  if (mod && ev.key.toLowerCase() === 'd') { ev.preventDefault(); duplicate(); return; }
+  if (ev.key === '[' || ev.key === ']') {
+    const keys = Object.keys(VARIANTS), i = keys.indexOf(S.variant);
+    switchVariant(keys[(i + (ev.key === ']' ? 1 : keys.length - 1)) % keys.length]); return;
+  }
+  const step = ev.shiftKey ? 5 : 0.5;
+  const dirs = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+  if (dirs[ev.key] && S.sel) { ev.preventDefault(); nudge(dirs[ev.key][0], dirs[ev.key][1], ev.altKey); return; }
+  if ((ev.key === 'Delete' || ev.key === 'Backspace') && S.sel) { ev.preventDefault(); remove(); return; }
+  if (ev.key === 'Escape') { S.sel = null; render(); }
+  if (ev.key === 'Enter' && S.sel) { const e = selEl(); if (e && e.kind === 'text') { if (S.variant === 'B') { focusPanelText(); } else { startEdit(e.id); render(); } } }
+});
+let rz = null;
+addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(render, 120); });
+render();
+</script>
