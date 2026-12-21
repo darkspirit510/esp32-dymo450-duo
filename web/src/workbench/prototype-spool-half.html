@@ -127,10 +127,10 @@ const VALUES = {
 
 // ---------- variants: Elements in half-local mm {x, y, w, h}; halves are translated copies
 const VALUE_KEYS = ['v0', 'v1', 'v2', 'v3'];
-function captionAndValues(x, y, cw, gap, vw, h, pt) {
+function captionAndValues(x, y, cw, gap, vw, h, pt, opts = {}) {
   const slot = h / 4;
-  const els = [{ key: 'captions', kind: 'captions', x, y, w: cw, h, pt, bold: false }];
-  VALUE_KEYS.forEach((k, i) => els.push({ key: k, kind: 'text', x: x + cw + gap, y: y + i * slot, w: vw, h: slot, pt, bold: false }));
+  const els = [{ key: 'captions', kind: 'captions', x, y, w: cw, h, pt, bold: false, captions: opts.captions }];
+  VALUE_KEYS.forEach((k, i) => els.push({ key: k, kind: 'text', x: x + cw + gap, y: y + i * slot, w: vw, h: slot, pt, bold: false, align: opts.valueAlign }));
   return els;
 }
 const VARIANTS = {
@@ -173,7 +173,8 @@ const VARIANTS = {
       { key: 'material', kind: 'text', x: 6, y: 13.5, w: 23.5, h: 7, pt: 14, bold: true, invert: true, align: 'center' },
       { key: 'colour', kind: 'text', x: 6, y: 23, w: 29.5, h: 6, pt: 12, bold: true },
       { key: 'code', kind: 'text', x: 36, y: 23, w: 12.5, h: 6, pt: 7, bold: false, align: 'center' },
-      ...captionAndValues(6, 30, 17.5, 0, 24.5, 22, 8),
+      // round 7: full "Empty Weight:" caption, values right-aligned
+      ...captionAndValues(6, 30, 20, 0, 22.5, 22, 8, { valueAlign: 'right', captions: { en: ['Nozzle:', 'Bed Temp:', 'Drying:', 'Empty Weight:'] } }),
     ],
   },
 };
@@ -202,7 +203,7 @@ function qrVersion(bytes) {
 function content(el) {
   const filled = S.fill === 'filled';
   const vals = VALUES[S.text];
-  if (el.kind === 'captions') { return { lines: TXT[S.lang].captions }; }
+  if (el.kind === 'captions') { return { lines: el.captions?.[S.lang] ?? TXT[S.lang].captions }; }
   if (el.kind === 'image') { return filled ? { value: true } : {}; }
   if (el.kind === 'qr') { return filled ? { value: link(S.linkLen) } : { example: EXAMPLE.qr }; }
   if (el.key === 'code' && S.code === 'off') { return filled ? { value: '' } : { example: EXAMPLE.code }; }
@@ -227,8 +228,9 @@ function drawLine(ctx, el, s, x, y, w, h, pt) {
   ctx.font = fontFor(el, true, pt);
   const cap = ctx.measureText('H').actualBoundingBoxAscent;
   ctx.textBaseline = 'alphabetic';
-  ctx.textAlign = el.align === 'center' ? 'center' : 'left';
-  ctx.fillText(s, el.align === 'center' ? x + w / 2 : x + padOf(el) * DPMM, y + h / 2 + cap / 2);
+  ctx.textAlign = el.align === 'center' ? 'center' : el.align === 'right' ? 'right' : 'left';
+  const tx = el.align === 'center' ? x + w / 2 : el.align === 'right' ? x + w - padOf(el) * DPMM : x + padOf(el) * DPMM;
+  ctx.fillText(s, tx, y + h / 2 + cap / 2);
   ctx.textAlign = 'left';
 }
 
@@ -415,7 +417,7 @@ function drawOverlay() {
       g.append(svgEl('rect', { x, y, width: el.w, height: el.h, fill: sel ? 'rgba(47,111,224,.10)' : 'transparent', stroke: color, 'stroke-width': sev || sel ? 0.3 : 0.15, 'stroke-dasharray': c.value || el.kind === 'captions' ? '' : '0.8 0.5' }));
       // empty Field: example (grey italic) or slot glyph, hint tag on the top edge
       if (el.kind === 'text' && c.example && !c.value) {
-        g.append(svgEl('text', { x: el.align === 'center' ? x + el.w / 2 : x + padOf(el), 'text-anchor': el.align === 'center' ? 'middle' : 'start', y: y + el.h / 2, 'dominant-baseline': 'central', 'font-size': fittedPt(el, c.example) * PT, 'font-style': 'italic', 'font-weight': el.bold ? 700 : 400, fill: 'var(--example)', 'font-family': FONT }, c.example));
+        g.append(svgEl('text', { x: el.align === 'center' ? x + el.w / 2 : el.align === 'right' ? x + el.w - padOf(el) : x + padOf(el), 'text-anchor': el.align === 'center' ? 'middle' : el.align === 'right' ? 'end' : 'start', y: y + el.h / 2, 'dominant-baseline': 'central', 'font-size': fittedPt(el, c.example) * PT, 'font-style': 'italic', 'font-weight': el.bold ? 700 : 400, fill: 'var(--example)', 'font-family': FONT }, c.example));
       }
       if (el.kind === 'image' && !c.value) {
         g.append(svgEl('text', { x: x + el.w / 2, y: y + el.h / 2, 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': 2.2, fill: 'var(--example)', 'font-family': FONT }, '🖼 ' + hints.logo));
