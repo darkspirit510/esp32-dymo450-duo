@@ -114,7 +114,7 @@ const QR_M_BYTES = [14, 26, 42, 62, 84, 106, 122, 152, 180, 213, 251, 287, 331, 
 // ---------- catalogue text (looked up per language, as Fields would be)
 const TXT = {
   // round 3: English captions follow the sample label's wording (assumed: 3D Filament Profiles style prefixes)
-  en: { captions: ['Nozzle:', 'Bed Temp:', 'Drying:', 'Emp. Weight:'],
+  en: { captions: ['Nozzle:', 'Bed Temp:', 'Drying:', 'Em. Weight:'],
         hint: { logo: 'Brand logo', material: 'Material', code: 'Colour code', colour: 'Colour', v0: 'Nozzle temp.', v1: 'Bed temp.', v2: 'Drying', v3: 'Empty spool weight', qr: 'Link (QR)' } },
   de: { captions: ['Düse:', 'Bett:', 'Trocknen:', 'Leergewicht:'],
         hint: { logo: 'Markenlogo', material: 'Material', code: 'Farbcode', colour: 'Farbe', v0: 'Düsentemp.', v1: 'Betttemp.', v2: 'Trocknen', v3: 'Leerspulengewicht', qr: 'Link (QR)' } },
@@ -166,12 +166,14 @@ const VARIANTS = {
     name: 'Vertical cut, QR beside the logo',
     split: 'vertical', halves: [{ dx: 0, dy: 0 }, { dx: 50.5, dy: 0 }], half: { w: 50.5, h: 54 },
     elements: [
-      { key: 'logo', kind: 'image', x: 6, y: 2.5, w: 25, h: 10 },
-      { key: 'qr', kind: 'qr', x: 32.5, y: 2.5, w: 16, h: 16 },
-      { key: 'material', kind: 'text', x: 6, y: 13.5, w: 25, h: 7, pt: 14, bold: true, invert: true },
-      { key: 'colour', kind: 'text', x: 6, y: 21.5, w: 29.5, h: 6.5, pt: 12, bold: true },
-      { key: 'code', kind: 'text', x: 36, y: 21.5, w: 12.5, h: 6.5, pt: 7, bold: false },
-      ...captionAndValues(6, 29.5, 17, 0.5, 25, 22, 8),
+      // round 6 (maintainer: C's QR bigger, flush with logo/Material, its quiet zone the only gap);
+      // right edge 49.5 keeps ~1 mm along-calibration headroom in the right half, as in A
+      { key: 'logo', kind: 'image', x: 6, y: 2.5, w: 23.5, h: 10 },
+      { key: 'qr', kind: 'qr', x: 29.5, y: 2.5, w: 20, h: 20 },
+      { key: 'material', kind: 'text', x: 6, y: 13.5, w: 23.5, h: 7, pt: 14, bold: true, invert: true, align: 'center' },
+      { key: 'colour', kind: 'text', x: 6, y: 23, w: 29.5, h: 6, pt: 12, bold: true },
+      { key: 'code', kind: 'text', x: 36, y: 23, w: 12.5, h: 6, pt: 7, bold: false, align: 'center' },
+      ...captionAndValues(6, 30, 17.5, 0, 24.5, 22, 8),
     ],
   },
 };
