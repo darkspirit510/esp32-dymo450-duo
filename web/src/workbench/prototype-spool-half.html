@@ -114,7 +114,7 @@ const QR_M_BYTES = [14, 26, 42, 62, 84, 106, 122, 152, 180, 213, 251, 287, 331, 
 // ---------- catalogue text (looked up per language, as Fields would be)
 const TXT = {
   // round 3: English captions follow the sample label's wording (assumed: 3D Filament Profiles style prefixes)
-  en: { captions: ['Nozzle:', 'Bed Temp:', 'Drying:', 'Empty Weight:'],
+  en: { captions: ['Nozzle:', 'Bed Temp:', 'Drying:', 'Emp. Weight:'],
         hint: { logo: 'Brand logo', material: 'Material', code: 'Colour code', colour: 'Colour', v0: 'Nozzle temp.', v1: 'Bed temp.', v2: 'Drying', v3: 'Empty spool weight', qr: 'Link (QR)' } },
   de: { captions: ['Düse:', 'Bett:', 'Trocknen:', 'Leergewicht:'],
         hint: { logo: 'Markenlogo', material: 'Material', code: 'Farbcode', colour: 'Farbe', v0: 'Düsentemp.', v1: 'Betttemp.', v2: 'Trocknen', v3: 'Leerspulengewicht', qr: 'Link (QR)' } },
@@ -144,9 +144,10 @@ const VARIANTS = {
       { key: 'code', kind: 'text', x: 37.5, y: 14.5, w: 11, h: 6.5, pt: 6, bold: false, align: 'center' },
       { key: 'colour', kind: 'text', x: 6, y: 23, w: 42.5, h: 5.5, pt: 10, bold: true },
       // round 3: QR box flush with the values (its quiet zone is the gap) and larger, quiet zone may lie on blank margin
-      ...captionAndValues(6, 32, 15, 0, 12.5, 19, 6),
-      // round 4: 16 mm so the right half's code ends ~0.9 mm inside the printable edge (along calibration headroom)
-      { key: 'qr', kind: 'qr', x: 33.5, y: 36.5, w: 16, h: 16 },
+      // round 5: "Emp. Weight:" frees 1 mm of captions; the QR grows left into it, its right edge kept for
+      // ~1 mm along-calibration headroom in the right half (round 4)
+      ...captionAndValues(6, 32, 14, 0, 12.5, 19, 6),
+      { key: 'qr', kind: 'qr', x: 32.5, y: 35.5, w: 17, h: 17 },
     ],
   },
   B: {
