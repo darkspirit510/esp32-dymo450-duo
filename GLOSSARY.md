@@ -12,11 +12,15 @@
 
 **Tape printer**: the printer in the LabelWriter 450 Duo that prints on D1 tape and cuts it.
 
-**Design**: the editable document the user composes and prints; its content laid out on one Media.
+**Design**: the editable document the user composes and prints: a set of Elements on one Media.
 
-**Image**: the one picture a Design may hold, docked at the left or right end of the Media beside the text, and printed as black and white dots (cut sharp, or dithered as a Photo). Kept for the session only, never in the Draft.
+**Element**: one thing placed freely on a Design inside its own box: a Text, an Image, a Line or a Barcode. _Avoid_: object, item.
 
-**Layout**: a predefined template that seeds a new Design for a given Media.
+**Image**: an Element holding a picture, printed as black and white dots (cut sharp, or dithered as a Photo). A Design may hold several. Kept for the session only, never in the Draft.
+
+**Barcode**: an Element that encodes data as a machine-readable code in one symbology. QR is the only symbology offered so far.
+
+**Template**: a predefined arrangement of Elements from the built-in catalogue, optionally bound to one Media; applying it replaces the Design's Elements. _Avoid_: layout (in code, a layout is the computed placement of a Design).
 
 **Print job**: one Design on one Media with a number of copies, sent to either the Label printer or the Tape printer.
 
@@ -34,7 +38,7 @@
 
 **Last printed Media**: for each of the Label printer and the Tape printer, the Media (and for tape, the Tape type) of its most recent Print job that printed at least one copy. A Device setting, and the designer's best guess at what is loaded; picking a Media without printing doesn't change it.
 
-**Draft**: the text and formatting of the Design, without its Media or Image, that a browser keeps between visits. A Browser setting; it survives printing.
+**Draft**: every Element of the Design except Images, without its Media, that a browser keeps between visits. A Browser setting; it survives printing.
 
 **Calibration offset**: a small shift, kept for each Media on the designer, that corrects where the Printer actually places the print on that Media: across it, and for paper labels also along the feed.
 
