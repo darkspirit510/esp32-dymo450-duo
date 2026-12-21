@@ -7,6 +7,7 @@
        (logo across the top, Material bar + Colour code, Colour, captions/values bottom left, QR bottom right)
     B  horizontal cut: two strips 101 x 27, left to right (logo/Material/Colour block, captions/values, big QR)
     C  vertical cut, QR at the top right beside the logo, wide captions/values across the bottom
+    D  C, but the RGB colour code is the fourth row (no Empty Weight) and the colour name takes the full width
   The label is drawn as the real 300 dpi dots (1-bit, clipped to the PPD printable area), with the
   Field frames, hints and examples as an overlay on top. Every Element is checked live: text fits its
   box, text >= 5.5 pt, QR dots per module (>= 4 fine, 2-3 warn, < 2 blocked), inside the printable area.
@@ -130,7 +131,7 @@ const VALUE_KEYS = ['v0', 'v1', 'v2', 'v3'];
 function captionAndValues(x, y, cw, gap, vw, h, pt, opts = {}) {
   const slot = h / 4;
   const els = [{ key: 'captions', kind: 'captions', x, y, w: cw, h, pt, bold: false, captions: opts.captions }];
-  VALUE_KEYS.forEach((k, i) => els.push({ key: k, kind: 'text', x: x + cw + gap, y: y + i * slot, w: vw, h: slot, pt, bold: false, align: opts.valueAlign }));
+  (opts.keys ?? VALUE_KEYS).forEach((k, i) => els.push({ key: k, kind: 'text', x: x + cw + gap, y: y + i * slot, w: vw, h: slot, pt, bold: false, align: opts.valueAlign }));
   return els;
 }
 const VARIANTS = {
@@ -175,6 +176,22 @@ const VARIANTS = {
       { key: 'code', kind: 'text', x: 36, y: 23, w: 12.5, h: 6, pt: 7, bold: false, align: 'center' },
       // round 7: full "Empty Weight:" caption, values right-aligned
       ...captionAndValues(6, 30, 20, 0, 22.5, 22, 8, { valueAlign: 'right', captions: { en: ['Nozzle:', 'Bed Temp:', 'Drying:', 'Empty Weight:'] } }),
+    ],
+  },
+  D: {
+    name: 'C with RGB as the fourth row',
+    split: 'vertical', halves: [{ dx: 0, dy: 0 }, { dx: 50.5, dy: 0 }], half: { w: 50.5, h: 54 },
+    elements: [
+      // maintainer: copy of C round 7; Empty Weight dropped, the RGB colour code is the fourth row,
+      // so the colour name gets the full width
+      { key: 'logo', kind: 'image', x: 6, y: 2.5, w: 23.5, h: 10 },
+      { key: 'qr', kind: 'qr', x: 29.5, y: 2.5, w: 20, h: 20 },
+      { key: 'material', kind: 'text', x: 6, y: 13.5, w: 23.5, h: 7, pt: 14, bold: true, invert: true, align: 'center' },
+      { key: 'colour', kind: 'text', x: 6, y: 23, w: 42.5, h: 6, pt: 12, bold: true },
+      ...captionAndValues(6, 30, 20, 0, 22.5, 22, 8, {
+        valueAlign: 'right', keys: ['v0', 'v1', 'v2', 'code'],
+        captions: { en: ['Nozzle:', 'Bed Temp:', 'Drying:', 'RGB:'], de: ['Düse:', 'Bett:', 'Trocknen:', 'RGB:'] },
+      }),
     ],
   },
 };
@@ -498,7 +515,7 @@ function render() {
 }
 function label(el) {
   if (el.kind === 'captions') { return 'Captions <span class="note">(prefill)</span>'; }
-  if (el.key.startsWith('v')) { return `Value: ${TXT[S.lang].captions[+el.key[1]]}`; }
+  if (el.key.startsWith('v')) { return `Value: ${TXT[S.lang].captions[+el.key[1]].replace(':', '')}`; }
   return { logo: 'Logo slot', material: 'Material <span class="note">(inverted)</span>', code: 'Colour code', colour: 'Colour', qr: 'QR (link)' }[el.key];
 }
 
