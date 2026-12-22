@@ -1,8 +1,8 @@
 # v1 spec: ESP32 web label designer for the DYMO LabelWriter 450 Duo
 
-An ESP32-S3 (N16R8) joins the home Wi-Fi, serves a DYMO-Label-style web designer, and prints straight to a LabelWriter 450 Duo over USB host. You pick a Media, type one text block, set copies and print. The project is built test-first, with a local build and deploy script, OTA updates and a GitHub release pipeline.
+An ESP32-S3 (N16R8) joins the home Wi-Fi, serves a DYMO-Label-style web designer, and prints straight to a LabelWriter 450 Duo over USB host. You pick a Media, start from a Template or a blank label, place and fill in Text, Image, Line and QR Elements, set copies and print. The project is built test-first, with a local build and deploy script, OTA updates and a GitHub release pipeline.
 
-This document collects the decisions of the wayfinder map *Map: ESP32 web label designer for the DYMO 450 Duo* (#1). Each section names the decision tickets it comes from, and those tickets hold the reasoning. Words with a capital letter (Media, Design, Print job, …) are defined in [`GLOSSARY.md`](../GLOSSARY.md).
+This document collects the decisions of two wayfinder maps: *Map: ESP32 web label designer for the DYMO 450 Duo* (#1) and *Map: Element designer with Templates* (#89), which turned the single text block into freely placed Elements and built-in Templates. Each section names the decision tickets it comes from, and those tickets hold the reasoning. Words with a capital letter (Media, Design, Print job, …) are defined in [`GLOSSARY.md`](../GLOSSARY.md).
 
 How to read it:
 
@@ -10,13 +10,15 @@ How to read it:
 - **[Default]** marks a detail no ticket settled. This spec sets it so the build has no gaps. All of them are listed again in [Defaults set by this spec](#defaults-set-by-this-spec).
 - **[Placeholder]** marks a value the first hardware build slice measures and may change. See [Placeholders](#placeholders-confirmed-by-the-first-hardware-slice).
 
+The Element designer is not built yet: the sections it changes describe the target, and [Suggested build slices](#suggested-build-slices) gives the order that gets there.
+
 ## Contents
 
 1. [Scope](#1-scope)
 2. [Architecture](#2-architecture)
 3. [Printer and USB facts](#3-printer-and-usb-facts)
 4. [Media catalogue](#4-media-catalogue)
-5. [Design and text fit](#5-design-and-text-fit)
+5. [Design, Elements and Templates](#5-design-elements-and-templates)
 6. [Fonts](#6-fonts)
 7. [Screens](#7-screens)
 8. [Printing: feedback and failures](#8-printing-feedback-and-failures)
@@ -42,11 +44,12 @@ How to read it:
 
 ### In v1
 
-- **Platforms:** iPad 13" and laptop are primary. A phone is a fast backup ("works without frustration", not parity). Every screen works in both device orientations.
+- **Platforms:** iPad 13" and laptop are primary; the main platform for the Element designer is the Mac (mouse and trackpad). A phone is a fast backup ("works without frustration", not parity). Every screen works in both device orientations.
 - **Print orientation:** landscape only.
 - **Media picker:** 5 tape widths and 7 paper sizes (see [Media catalogue](#4-media-catalogue)). Choosing a Media picks the Label printer or the Tape printer.
-- **One multi-line text block per Design**, formatted as a whole: font, size, bold/italic/underline, horizontal and vertical alignment, text fit.
-- **One Image per Design**, docked at one end beside the text (see [Image](#image)).
+- **A Design is a list of Elements** placed freely in mm on paper and tape: **Text** (multi-line, formatted per Element, optionally inverted), **Image** (several, each possibly an empty slot), **Line** (horizontal or vertical) and **QR code** (a Barcode, paper only). See [Design, Elements and Templates](#5-design-elements-and-templates).
+- **Built-in Templates** per paper Media, whose Fields show a Hint and an Example that never print (see [Templates](#templates)). Every Media starts with the *Text* Template, which is today's single text block.
+- **Placement by mouse and trackpad:** drag, handles, snapping, nudges, Locked Elements, Undo/Redo for the session.
 - **Tape:** Auto length or Fixed length, and a Tape type picker (default black on white).
 - **Printer status** and **copies + Print**. Only hard blockers stop printing (see [What blocks Print](#what-blocks-print)).
 - **Settings** behind a gear top right: language (English and German, more can be added), rulers, device info, calibration, updates, diagnostics, about.
@@ -56,13 +59,15 @@ How to read it:
 
 From the map's *Out of scope* section; these come back only as a new effort.
 
-- Layouts and templates (address, text + barcode, badges, …).
+- User-saved or user-edited Templates, and Templates for tape beyond *Text* (#89).
 - Recently printed labels and saved labels.
-- Barcodes and QR codes. An uploaded barcode prints as an Image; recognising and redrawing it is *Barcode from a picture: upload, detect and rebuild* (#75).
-- Date, counter, rotated text, rules, boxes, clip-art, tape border ("Rahmen").
-- Several Images per Design, freely placed objects with handles, and rotating, inverting, cropping or pasting an Image.
+- 1D barcode symbologies (the Barcode model only leaves room for them), and QR codes on tape of any width (#109). An uploaded barcode prints as an Image; recognising and redrawing it is *Barcode from a picture: upload, detect and rebuild* (#75).
+- Date and counter fields, rotated Elements, rectangles, frames, arrows, diagonal Lines, clip-art, tape border.
+- Multi-select, grouping and hidden Elements; word wrap in Text; formatting single characters (#92).
+- Rotating, inverting, cropping or pasting an Image.
+- Precision touch, its on-device tuning and phone sheets for Elements: *Touch UX for the Element designer on iPad and phone* (#108). Until then a finger gets the mouse behaviour with larger targets, and the phone keeps its single-Text sheets ([Phone layout](#phone-layout)).
+- Typed X/Y/W/H fields (#94, #107).
 - A Design running on across several paper labels: *Print a long Design across several paper labels* (#76).
-- Several text objects per Design, or formatting single characters.
 - Portrait print orientation.
 - PWA or offline mode. Plain HTTP can't offer it; a home-screen bookmark still works.
 - An in-app editor for custom Media sizes. New Media ship with a release.
@@ -71,7 +76,7 @@ From the map's *Out of scope* section; these come back only as a new effort.
 - Changing Wi-Fi from Settings while connected. Forget Wi-Fi, then Setup mode, is the only way.
 - A browser web flasher (ESP Web Tools), image signing, anti-rollback eFuses, release channels or prereleases, and GitHub tokens on the device.
 - Media mismatch detection. The printer reports neither the loaded label size nor the cassette width, and the lid state isn't visible.
-- A "New" or clear action for the Design.
+- A "New" or clear action for the Design. Applying the *Text* Template clears a paper label (#95).
 
 ## 2. Architecture
 
@@ -172,10 +177,12 @@ Not in the catalogue: Calibration offsets, tape length limits (a global rule), t
 | `paper-25x54` | Return address / Absender | 11352 |
 | `paper-54x101` | Shipping / Versand | 99014 |
 | `paper-59x102` | Large shipping / Versand (groß) | 30256 |
-| `paper-59x190` | Lever arch / Bestätigung | 99019 |
+| `paper-59x190` | Lever arch / Ordnerrücken | 99019 |
 | `paper-51x89` | Appointment card / Bestell-/Visitenkarte | 30374 (EU S0929100) |
 
 Each paper SKU is confirmed against its `*PageSize` line in `lw450dl.ppd` (FileVersion 3.1); the catalogue module names the lines.
+
+The 59 × 190 Media's German name was "Bestätigung", a mistranslation; it becomes **"Ordnerrücken"** with its id unchanged (#109). Templates live in their own catalogue module beside this one ([Templates](#templates)).
 
 **Tape types:** all 13 DYMO tape types (`*DymoTapeColor` 0–12 in `lw450dt.ppd`), with no per-width filtering. Default: 0, "Black on White or Clear".
 
@@ -189,58 +196,258 @@ The picker shows a to-scale drawing with name and size, e.g. "Address · 28 × 8
 4. Add a test case that pins the derived dots and page length.
 5. Release (local deploy, or tag a version for OTA).
 
-## 5. Design and text fit
+## 5. Design, Elements and Templates
 
-Source: *Text fit and tape auto-length rules* (#10). The pure `FitModel` module from its prototype (no DOM, text measurement injected) is the starting point in the web app.
+Sources: *Text fit and tape auto-length rules* (#10) for text fit; *Element model* (#92), *Label layout with Elements* (#93), *Placing Elements by mouse and touch* (#94), *Templates: catalogue, picker, hints and placeholders* (#95), *Draft v2 and legacy Designs* (#96), *Filament spool half layout* (#104), *Test-print QR sizes on the real printer* (#99) and *Wording of the Element designer (en + de)* (#109) for the rest. The pure `FitModel` module (no DOM, text measurement injected) is the starting point; it splits into a label-level layout and a per-Element fit ([Model split](#model-split)).
 
-1. **No wrapping.** Only Enter starts a new line. Text that doesn't fit is **clipped at the text frame**, never wrapped or refused.
+### Elements
+
+- A **Design** is an ordered list of Elements plus the tape length setting, without its Media. It may be empty. Stacking order is list order, last on top.
+- Every Element is `{id, kind, x, y, w, h, locked}` in mm, plus its kind's properties. `kind` is a closed set: `text | image | line | barcode`. The origin is the top-left of the **whole Media** in print orientation (the leading edge on tape), not the printable area. Snapping to dots happens only when the raster is drawn. Boxes are at least 1 mm on each side, except a Line's thickness. No rotation.
+- One Element is selected at a time. The selected one can go **To front** or **To back** (no one-step moves, no layers panel), be **Duplicated** or **Deleted**.
+- **Locked:** a Locked Element can be selected, filled in and formatted (text, picture, QR data), but not moved, resized, duplicated, deleted or restacked, and shows no handles. Template Elements start Locked, except the *Text* Template's Text on tape. Elements the user adds, and duplicates, start unlocked. The padlock in the toolbar's arrange group flips the selected Element; the flag is stored in the Draft.
+
+**Text:** text, font, bold, italic, underline, size in pt, fit mode (None / Fit / Shrink to fit), horizontal alignment (Left, Centre, Right, Centre block), vertical alignment (Top, Middle, Bottom), **invert**, and **auto width** (tape, see Auto width under [Layout and printing](#layout-and-printing)). Invert fills the whole box black and draws the text white, with no padding setting. The [text fit rules](#text-fit) apply inside the Element's own box.
+
+**Image:** a picture (session-only, replaceable) and Sharp / Photo, see [Image](#image). A Design may hold several, and an Image may have no picture yet (an **empty slot**).
+
+**Line:** horizontal or vertical, stored as a box (long side = length, short side = thickness) plus its orientation. Thickness 0.1–5 mm in 0.1 mm steps, default 0.5 mm, never drawn thinner than 1 dot. Style solid, dashed or dotted. No arrows, diagonals, rectangles or frames.
+
+**Barcode:** `{symbology, data, options}`. `symbology` is `'qr'` only; 1D symbologies would later add values, not kinds. QR options: error correction L / M / Q / H, default **M**. There is no human-readable text, and data may be empty. The UI says "QR code" and never "Barcode" while QR is the only symbology. See [QR code](#qr-code).
+
+**New Elements**
+
+| | Paper | Tape |
+|---|---|---|
+| Where | centred in the printable area, capped to it | appended 2 mm after the right-most Element, filling the printable band's height; with no Element, after the 10.5 mm lead-in |
+| Text | 40 × 10 mm, auto width off | band height, auto width on |
+| Image | at its picture's aspect ratio, at most 20 mm tall | band height, at its picture's aspect ratio |
+| Line | horizontal 30 × 0.5 mm | horizontal, 30 mm long, centred across the band |
+| QR code | a 20 mm square | not offered on tape |
+
+- A new Text starts with the [New Design defaults](#new-design-defaults) (Arimo 12 pt, Fit, Centre, Middle), not the last-used formatting.
+- **Add Image** opens the file picker first; choosing a picture adds the Image, cancelling adds nothing [Default]. On paper a new Image lands **centred on top** and may overlap a Text, including the frame-following *Text* Template's Text, which keeps following the frame (#107). Docking beside the text and an Ask dialog were rejected.
+- **Duplicate** (button or ⌘D): the copy goes 2 mm right and down, clamped into the printable area (on tape it is appended instead), lands on top and is selected. A duplicated Image shares its picture; a duplicated Field keeps its `field` reference.
+- **Delete** (button or Delete/Backspace outside text editing) with no confirm. A Locked Element can't be deleted.
+
+### Layout and printing
+
+**Printable area.** One Printable area clips every Design. On paper it is the PPD imageable area; on tape it is the printable band across and, along, only the tape's end (Fixed length or the 325.12 cm maximum). Anything outside it is drawn faded on the canvas and not printed, and a light grey dashed line marks the end it runs past.
+
+**Inset guide.** The old 2.6 mm text-frame inset along the Media becomes a faint dashed **guide** on the canvas. New and Template Elements are placed inside it, snapping uses it, and it never clips.
+
+**Overlap.** Allowed. Elements are painted in list order, last on top:
+
+- plain Text and a Line paint only their black dots, so what lies below shows through;
+- inverted Text paints its whole box, a QR code its whole square (quiet zone included, white and black), an Image its whole drawn picture (white included); each knocks out what lies below.
+
+There is no general overlap warning, only "QR code is covered" when anything is painted on top of a QR code.
+
+**Auto width (tape).** A stored per-Text flag. It is on for a new Text on tape, including the *Text* Template's, and off on paper. Resizing the box width by hand turns it off; the **Auto width** toggle in the toolbar turns it back on. It acts only while the tape is on Auto length: the box hugs its widest line, and Fit fills the box height as today. When an auto-width Text grows or shrinks, every Element whose left edge is at or past the Text's old right edge moves with it, **Locked ones included** (the push is layout, not a user move). Elements that already overlap the Text's span stay put. On Fixed length a real box keeps its width.
+
+**Tape length.**
+
+- **Auto** = right edge of the right-most Element + 2.6 mm margin + 7.9 mm end padding, clamped to **4.00–325.12 cm**. An empty Design gets 4 cm. For the single frame-following Text this is exactly today's rule (widest line + 2 × 2.6 mm + 2 × 7.9 mm).
+- The leading side is fixed. New Elements start after the 10.5 mm lead-in, but Elements may be dragged into it and print there.
+- Dragging past the end on Auto grows the tape live. On Fixed, the part past the end fades and warns "Element is outside the printable area". At 325.12 cm the tape stops growing and warns the same.
+- **Fixed** uses the same clamp (typing 2 cm gives 4.00 cm) and end padding. Lengths are shown in cm with 2 decimals and sent as rows at 180 dpi. The raster covers the whole length, end padding included.
+
+**Warnings** never block printing. They are amber chips in the footer, "{chip} ({count})" when several Elements share one; each offending Element gets an amber outline on the canvas, and clicking a chip selects the first Element it names:
+
+| Chip | When |
+|---|---|
+| Text is clipped | text doesn't fit its own box |
+| Text is too small | strokes under 2 dots: below 9 pt regular or 6 pt bold on 180 dpi tape, below 5.5 pt on 300 dpi paper |
+| Element is outside the printable area | partly or wholly |
+| QR code may not scan | the thinnest module is under 4 dots |
+| QR code is covered | anything is painted on top of a QR code |
+| Tape is at its maximum length | 325.12 cm reached |
+
+"Image is clipped" is retired.
+
+**What blocks Print** (with the device blockers in [What blocks Print](#what-blocks-print)):
+
+- **Nothing to print:** no Element would put a single dot on the label. Empty Text (whitespace only), an empty Image slot and a QR code without data print nothing; a Line always prints. An **untouched Template** also counts as nothing to print: its Lines and prefilled captions don't count until at least one Field is filled.
+- **QR code too small for its data:** the thinnest module would be under 3 dots.
+- There are **no mandatory Fields** and no warning for empty ones: an empty Field prints nothing, because a blank can be intended (e.g. clear filament has no colour code).
+
+**Switching Media.**
+
+- A **single-Text Design** (its only Element is a Text, Field or not) keeps its text and formatting, as today, and becomes the new Media's *Text* Template: its box goes back to `null` (frame-following), lock and auto width take the new Media's defaults, Fit re-fits and None keeps its size and may clip. The tape length setting is kept. A tape Text dragged elsewhere loses that position when it goes to paper and back.
+- **Any other Design** resets to a fresh Design for the new Media, behind the Switch-Media confirm when it has content. So switching to tape clears every QR code.
+
+#### Model split
+
+- **Label-level layout:** Printable area, guide, extent, Auto length with the auto-width push, the clamp, warnings and blockers.
+- **Per-Element fit:** Text in its box, Image dot size, QR dots per module.
+- The label-level layout asks each Element for its fit result and never looks inside it.
+
+### Text fit
+
+These are today's rules, now acting inside each Text's box. For the *Text* Template's frame-following Text the box *is* today's text frame, so legacy prints stay byte-identical ([Draft](#draft-browser-setting)).
+
+1. **No wrapping.** Only Enter starts a new line. Text that doesn't fit is **clipped at its box**, never wrapped or refused.
 2. **Line box = 1.15 em** for every font. A block of *n* lines is *n* × 1.15 em tall. (Two lines on 24 mm tape come out about 5 % shorter than in DYMO; that is accepted.)
-3. **Printable band** = the PPD imageable area across the Media. **Text frame** = the band, inset **2.6 mm left and right, 0 top and bottom**. The frame isn't editable in v1.
+3. **Printable band** = the PPD imageable area across the Media. **Text frame** = the band, inset **2.6 mm left and right, 0 top and bottom**: the box of a frame-following Text (`box: null`). On tape with Auto length its width hugs the text.
 4. **Text fit modes:**
    - **None:** the chosen size.
-   - **Fit:** the largest size whose block fits the band height and, when the length is limited (fixed tape or paper), the frame width. With Auto length the width isn't limited, so Fit fills the height.
-   - **Shrink to fit:** the chosen size, made smaller only when it doesn't fit.
-5. **Tape length:**
-   - **Auto** = widest line + 2 × 2.6 mm margin + 2 × **7.9 mm end padding** (each end's blank then matches the printer's 10.6 mm leader), clamped to **4.00–325.12 cm**.
-   - **Fixed** uses the same clamp (typing 2 cm gives 4.00 cm) and the same end padding.
-   - Lengths are shown in cm with 2 decimals and sent as rows at 180 dpi. The browser raster covers the whole length, end padding included.
-   - At 325.12 cm the tape stops growing. None then clips; Fit and Shrink to fit make the text smaller.
-6. **Switching Media** (any width, tape ↔ paper) keeps the text, font, size, fit mode, alignment and length setting. Fit re-fits to the new band; None keeps its size and may clip.
-7. **Alignment** works inside the text frame:
-   - Horizontal: Left, Centre and Right align each line. **Centre block** centres the widest line and left-aligns the others with it. With the 4 cm minimum, horizontal alignment moves short text within the spare length.
-   - Vertical: Top, Middle, Bottom place the block in the band.
-8. **Size readout:** with Fit or Shrink to fit, the size box shows the size **actually drawn**, to one decimal (e.g. 22.3 pt).
-9. **Warnings, which never block printing** (shown as amber chips, see [Printing](#8-printing-feedback-and-failures)):
-   - "Image is clipped" (wider than the frame, see [Image](#image)).
-   - "Text is clipped" (top/bottom or sides).
-   - Small text: strokes under 2 dots, i.e. below 9 pt regular or 6 pt bold on 180 dpi tape, and below 5.5 pt on 300 dpi paper.
-   - The tape hit the 325.12 cm maximum.
-10. **Empty text** (whitespace only counts as empty) **and no Image**: nothing to print; Print is disabled.
-
-### Image
-
-1. **One Image per Design**, docked at the **left or right end** of the text frame, left for a new one. It never moves freely, so nothing on the label is selected: its controls act on the one Image.
-2. **Source:** a file the user picks (PNG, JPEG, WebP or SVG; on a phone the picker also offers the camera and photo library). It is decoded in the browser and never leaves it. Pictures over 1024 px tall (or 8192 px wide) are scaled down to that; an SVG is drawn 1024 px tall in the proportions of its size or `viewBox`, or square without either. A file the browser can't read shows "Can't read this image" and keeps the Image there was.
-3. **Size:** a slider for the height across the Media, from 2 mm to the printable band, proportions locked. A new Image starts as tall as the band; a replaced one keeps its side, height and Photo.
-4. **Black and white:** the printer has no grey. Each dot averages the pixels it covers, composited over white.
-   - **Sharp** (a new Image starts so), for logos and barcodes: below half grey prints black. When it grows, it grows by **whole multiples of its pixels** (nearest neighbour), so bars keep equal widths; the slider's height snaps down to the next multiple. Shrinking is free.
-   - **Photo:** any size, dithered (Floyd–Steinberg).
-5. **Layout:** the Image sits inside the frame (the band, inset 2.6 mm at both ends). The text frame is what the Image and a **2 mm gap** leave; Fit and Shrink to fit act on the text only and never resize the Image. Across the band the Image follows the vertical alignment.
-   - **Auto length** tape grows by the Image's width plus the gap.
-   - **Without text** the Image is centred along the frame, with no gap; it prints on its own.
-   - An Image wider than the frame is clipped at the frame and warns "Image is clipped". Text with no room left beside it keeps its size and is clipped.
-6. **Switching Media** keeps the Image. A height taller than the new band shrinks to it and stays that size when switching back.
-7. **Not kept:** the Image lives in memory only. A reload starts without it; the Draft never holds it.
-8. The canvas shows the Image as the dots it prints, in the Tape type's ink colour.
-9. Printing uses the same 300×300 mode and normal density as text; the barcode modes are left to #75.
-
-### Overflow on the canvas
-
-Whatever runs past the frame (text or Image) shows faded on the canvas, and a light grey dashed line marks each end of the label it runs past: on paper the label's edge, on tape the fixed length or the 325.12 cm maximum. Neither is printed; the print is still clipped at the frame, with its warning.
+   - **Fit:** the largest size whose block fits the box height and, when the width is limited (a real box, or the frame on fixed tape or paper), the box width. With auto width the width isn't limited, so Fit fills the height.
+   - **Shrink to fit:** the chosen size, made smaller only when it doesn't fit. A Template Field may set a **floor** in the catalogue (`minSize`, 5.5 pt for single-line Fields); below it the text is clipped and warns "Text is clipped". Other Texts have no floor, so legacy prints are unchanged.
+5. At 325.12 cm the tape stops growing. None then clips; Fit and Shrink to fit make the text smaller.
+6. **Alignment** works inside the box:
+   - Horizontal: Left, Centre and Right align each line. **Centre block** centres the widest line and left-aligns the others with it.
+   - Vertical: Top, Middle, Bottom place the block in the box.
+7. **Size readout:** with Fit or Shrink to fit, the readout shows the size **actually drawn**, to one decimal (e.g. 22.3 pt).
+8. **Invert** fills the box black and draws the text white; clipping is unchanged.
 
 **Font sizes offered:** DYMO's 16 sizes 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72 pt, plus A− / A+ steps.
 
-**New Design defaults** [Default], used when there is no Draft: Arimo, 12 pt, no bold/italic/underline, horizontal Centre, vertical Middle, fit mode Fit, tape length Auto. These match DYMO's Arial 12 pt default; Fit is what DYMO's observed tape behaviour used.
+#### New Design defaults
+
+[Default], used for every new Text and for the *Text* Template: Arimo, 12 pt, no bold/italic/underline, horizontal Centre, vertical Middle, fit mode Fit, not inverted; tape length Auto (a Fixed length starts at 4 cm). These match DYMO's Arial 12 pt default; Fit is what DYMO's observed tape behaviour used.
+
+### Image
+
+1. **Source:** a file the user picks or drops (PNG, JPEG, WebP or SVG; on a phone the picker also offers the camera and photo library). It is decoded in the browser and never leaves it. Pictures over 1024 px tall (or 8192 px wide) are scaled down to that; an SVG is drawn 1024 px tall in the proportions of its size or `viewBox`, or square without either. A file the browser can't read shows "Can't read this image" and keeps the picture there was.
+2. **In its box:** the picture is drawn **contained**, keeping its aspect ratio and centred. Dragging a corner keeps the aspect ratio. Fit never resizes an Image.
+3. **Black and white:** the printer has no grey. Each dot averages the pixels it covers, composited over white.
+   - **Sharp** (a new Image starts so), for logos and barcodes: below half grey prints black. When it grows, it grows by **whole multiples of its pixels** (nearest neighbour), so bars keep equal widths; the drawn size snaps down to the next multiple inside the box. Shrinking is free.
+   - **Photo:** any size, dithered (Floyd–Steinberg).
+4. **Empty slot:** an Image without a picture. It prints nothing and is drawn as a dashed box with a picture icon, its Hint (for a Field) and "Click or drop a picture". It is filled by clicking or double-clicking the selected slot (file picker), by dropping a file on it, or by **Choose picture…**. **Remove picture** turns an Image back into an empty slot.
+5. **Not kept:** pictures live in memory only. After a reload each Image is an empty slot with its box and Sharp/Photo; the Draft never holds a picture.
+6. The canvas shows the picture as the dots it prints, in the Tape type's ink colour.
+7. Printing uses the same 300×300 mode and normal density as text; the barcode modes are left to #75.
+
+The docked Image of v1 (left/right end, height slider, the 2 mm gap that shrank the text frame) is retired. Text + Image prints may differ from v1, which is accepted (#96); there is no golden for them.
+
+### QR code
+
+- **Encoder:** [`uqr`](https://github.com/unjs/uqr) (MIT, about 3.8 KB gzip), behind a small **symbology seam** (symbology, data and options in, a boolean module matrix out), so a 1D encoder can be added later. Byte mode with UTF-8, version chosen automatically. Fallback if `uqr` stalls: vendor Nayuki's `qrcodegen.ts` (MIT). Source: *QR encoder for a 150 KB budget* (#90).
+- **The box drives the size.** The box is always square (its 4 corner handles keep it so). The code plus its **4-module quiet zone** always **fills the box**; module edges are rounded to whole dots, so neighbouring modules may differ by one dot. Longer data gives more, thinner modules; the code never shrinks. This holds for every QR code, Field or not.
+- **Limits (paper, 300 dpi):** "QR code may not scan" when the thinnest module is under **4 dots** (0.34 mm, reads without problem); Print is blocked under **3 dots** (0.25 mm reads only up close; 2 dots didn't scan). Uneven modules scanned as well as even ones. Source: *Test-print QR sizes on the real printer* (#99), refining *Smallest scannable QR on the 450 Duo* (#91).
+- A 20 mm box keeps at least 4 dots per module up to 152 bytes (version 8 at M).
+- **Paper only:** the QR Add button is disabled on all tape, with the tooltip "QR codes are for paper labels only".
+- **Data** is typed or pasted into the inline Data field in the toolbar; Enter, a click or double-click on the selected QR code focuses it. An empty QR code is drawn as a dashed square with a faint generic QR glyph and its Hint, and prints nothing.
+- **QR settings ▾** pop-over: error correction L (7 %) / M (15 %) / Q (25 %) / H (30 %), plus the resulting version, modules and dots per module (read-only).
+
+### Placing Elements
+
+Source: *Placing Elements by mouse and touch* (#94), *Workbench toolbar and Element properties* (#107).
+
+- **Mouse and trackpad: direct manipulation.** Pressing an Element selects it; dragging moves it. Handles resize: 8 on a Text or Image, the 4 corners on a QR code (it stays square), the 2 ends on a Line. A corner of an Image keeps its aspect ratio.
+- **A finger gets the same behaviour** with larger targets: handles get a 44 px hit area on a coarse pointer [Default]. Precision touch is *Touch UX for the Element designer on iPad and phone* (#108).
+- **Drag threshold:** 3 px for a mouse, 8 px for touch. Below it a press is a tap: it selects, and a tap on an already-selected Text starts typing.
+- **Snapping** while moving and resizing, with pink guide lines, to the label's centre lines, the printable edges, the 2.6 mm inset guide, and other Elements' edges and centres. Tolerance 6 px for a mouse and 10 px for touch. Alt bypasses it.
+- **Nudge:** arrow keys move 0.5 mm, Shift + arrow 5 mm.
+- **Readout:** position and size in a fixed place at the left of the status bar ([Workbench](#workbench-ipad-and-laptop)). There are **no typed X/Y/W/H fields**.
+- **Text is typed in its box on the canvas.** Tap or double-click a selected Text, or press Enter, to start typing; Escape ends it.
+- **A Locked Element** shows a dashed grey frame with a padlock badge ("Locked") and no handles. A drag on it moves nothing and shows the toast "Locked. Unlock it with the padlock to move or resize it." It can still be typed into. Unlocking and moving the *Text* Template's Text gives it a real box.
+- **Undo / Redo** for the session only (not in the Draft): top-bar buttons plus ⌘Z / ⇧⌘Z. A run of nudges is one step, and so is a run of typing in one Text, ended when the selection changes or another kind of edit happens [Default]. Applying a Template is one step.
+
+### Templates
+
+Source: *Templates: catalogue, picker, hints and placeholders* (#95), *Template picker* (#103), *Filament spool half layout* (#104).
+
+**Catalogue.** A typed module beside the Media catalogue, changed by a developer only; there are no user-saved Templates.
+
+- Every Media starts with **Text**: one Text Field with the [New Design defaults](#new-design-defaults), laid out in that Media's text frame (`box: null`). It is the only Template not bound to a Media.
+- Every other Template is bound to **exactly one Media**; its mm boxes are drawn for that Media and never scaled. Another size gets its own entry.
+- Template ids and Field keys are stable slugs that are never renamed, like Media ids (e.g. `paper-54x101-filament-spools`, key `left-material`).
+- Each Field in the catalogue has its kind, box, formatting and `locked` (default true), and per language a **Hint**, an **Example** and an optional **prefill**; plus **single-line** and an optional `minSize` (the Shrink to fit floor).
+- Tape keeps only *Text* and shows no picker. The tape Text is unlocked.
+
+| Media | Templates (en / de) |
+|---|---|
+| every Media | Text / Text |
+| Address 28×89, Large address 36×89 | Address / Adresse · Logo + address / Logo + Adresse |
+| Return address 25×54 | Return address / Absender |
+| Shipping 54×101 | Filament spools (2 per label) / Filamentspulen (2 pro Etikett) · Shipping label / Versandetikett |
+| Large shipping 59×102 | Shipping label / Versandetikett |
+| Lever arch 59×190 | Lever arch spine / Rückenschild |
+| Appointment card 51×89 | Business card / Visitenkarte |
+
+The Elements of each Template are in [Template layouts](#template-layouts).
+
+**Applying** replaces **all** Elements; pictures already added are dropped. The Apply confirm appears only when the Design has content (any text, QR data, picture, or Element the user added), not for an untouched Template or an empty Design. Applying is one Undo step. The picker is described in [Workbench](#workbench-ipad-and-laptop).
+
+**Fields.** An Element seeded from a Template is a **Field**. It stores only `field: {template, key}`; its Hint, Example, prefill, single-line and floor are looked up in the catalogue **in the current UI language** every time they are drawn. If a later release drops a Template, its Elements keep working without hints. Elements the user adds have no `field`; a duplicate keeps it.
+
+**An empty Field** is drawn as an overlay that is never part of the raster:
+
+- Text: the Example is drawn inside the box in grey italic with a dashed blue frame. It disappears on the first character and returns when the Field is emptied. The Hint is a small tag on the box's top edge and the blue **hint chip** in the toolbar ("{hint} · e.g. {example}" while empty, "{hint}" once filled).
+- Image slot and QR code: as in [Image](#image) and [QR code](#qr-code); the QR Data field shows the Example as its placeholder.
+
+**Prefill:** a Field may carry a prefilled value that **prints** (static captions). An untouched prefill is stored as `text: null` and drawn from the catalogue in the current language. The first edit copies it into the Element. Clearing it (`""`) shows the Hint and Example, not the prefill. A Field shows either a value or its Hint/Example, never both.
+
+**Single-line Fields:** Enter and Tab jump to the next Field in list order, Shift+Tab to the previous one [Default: list order]; pasted line breaks become spaces. Elements the user adds stay multi-line.
+
+**No required Fields** for now; an empty Field prints nothing ([Layout and printing](#layout-and-printing)).
+
+**Authoring rules** for Template boxes: Elements may cross the inset guide, but **printed content stays about 1 mm inside the printable edge**, leaving room for the along Calibration offset. No Text below 5.5 pt. Fit is checked in the build with the real subset fonts.
+
+#### Template layouts
+
+Boxes are `x, y, w × h` in mm from the Media's top-left in print orientation. All Fields are Locked. Single-line Text Fields (¹) use Shrink to fit with a 5.5 pt floor, aligned left / middle, unless noted. Printable areas are in landscape mm, from the PPD lines in the catalogue. **[Default]** marks the layouts no ticket drew; review or change them in their build slice.
+
+**Filament spools (2 per label)**, Shipping 54×101 (printable x 5.5–99.4, y 1.5–53.0), decided in #104. A vertical dotted cut Line at x 50.5 across the full height; the right half is a copy translated by +50.5 mm. Per half, in half-local mm:
+
+| Field | Box | Text |
+|---|---|---|
+| Brand logo (Image slot) | 6, 2.5, 23.5 × 10 | |
+| Link (QR) | 29.5, 2.5, 20 × 20 | quiet zone inside the box |
+| Material ¹ | 6, 13.5, 23.5 × 7 | 14 pt bold, inverted, centre |
+| Colour ¹ | 6, 23, 42.5 × 6 | 12 pt bold |
+| Captions (prefilled, 4 lines) | 6, 30, 20 × 22 | 8 pt, `Nozzle:` / `Bed Temp:` / `Drying:` / `RGB:` |
+| Nozzle temperature, Bed temperature, Drying, Colour code ¹ | 26, 30 + n × 5.5, 22.5 × 5.5 (n = 0…3) | 8 pt, **right-aligned** |
+
+The left half's content ends 1.9 mm before the cut (the leading 5.5 mm never prints); the right half's QR code area ends at 98.4 mm. The empty spool weight was dropped.
+
+**Address** [Default]: Address 28×89 (printable x 5.8–87.4, y 1.5–26.8) and Large address 36×89 (x 6.0–87.4, y 1.5–34.7).
+
+| Field | 28×89 | 36×89 | Text |
+|---|---|---|---|
+| Name ¹ | 8.5, 2.5, 76.3 × 7.5 | 8.7, 2.5, 76.0 × 10 | bold |
+| Street and number ¹ | 8.5, 10.3, 76.3 × 7.5 | 8.7, 12.9, 76.0 × 10 | |
+| Town and postcode ¹ | 8.5, 18.1, 76.3 × 7.5 | 8.7, 23.3, 76.0 × 10 | |
+| size | 14 pt | 18 pt | |
+
+**Logo + address** [Default], same Media:
+
+| Field | 28×89 | 36×89 | Text |
+|---|---|---|---|
+| Logo (Image slot) | 8.5, 2.5, 20 × 23.1 | 8.7, 2.5, 28 × 30.8 | |
+| Name ¹ | 31, 2.5, 53.8 × 7.5 | 39.5, 2.5, 45.3 × 10 | bold |
+| Street and number ¹ | 31, 10.3, 53.8 × 7.5 | 39.5, 12.9, 45.3 × 10 | |
+| Town and postcode ¹ | 31, 18.1, 53.8 × 7.5 | 39.5, 23.3, 45.3 × 10 | |
+| size | 12 pt | 14 pt | |
+
+**Return address** [Default], Return address 25×54 (printable x 2.6–52.8, y 1.4–24.4): Name ¹ 5.2, 2.5, 45 × 6.9 (bold); Street and number ¹ 5.2, 9.5, 45 × 6.9; Town and postcode ¹ 5.2, 16.5, 45 × 6.9; all 10 pt.
+
+**Shipping label** [Default]: Shipping 54×101 (printable x 5.5–99.4, y 1.5–53.0) and Large shipping 59×102 (x 5.9–100.1, y 1.4–57.7).
+
+| Element | 54×101 | 59×102 | Text |
+|---|---|---|---|
+| Sender (one line) ¹ | 8.1, 2.5, 88.7 × 5 | 8.5, 2.5, 89 × 5 | 8 pt |
+| Solid Line, 0.3 mm, Locked | 8.1, 8.5, 88.7 × 0.3 | 8.5, 8.5, 89 × 0.3 | |
+| Name ¹ | 8.1, 12.5, 88.7 × 13 | 8.5, 12.5, 89 × 14.5 | bold |
+| Street and number ¹ | 8.1, 25.5, 88.7 × 13 | 8.5, 27.0, 89 × 14.5 | |
+| Town and postcode ¹ | 8.1, 38.5, 88.7 × 13 | 8.5, 41.5, 89 × 14.5 | |
+| recipient size | 24 pt | 26 pt | |
+
+**Lever arch spine** [Default], Lever arch 59×190 (printable x 5.7–188.6, y 1.4–57.7): Title 8.3, 2.5, 177.7 × 36, bold, Fit, centre / middle, multi-line; Subtitle 8.3, 40.5, 177.7 × 16, Fit, centre / middle, multi-line.
+
+**Business card** [Default], Appointment card 51×89 (printable x 9.5–87.4, y 3.1–49.8):
+
+| Field | Box | Text |
+|---|---|---|
+| Logo (Image slot) | 12.1, 4.1, 20 × 20 | |
+| Name ¹ | 35, 6, 49.8 × 7 | 14 pt bold |
+| Role ¹ | 35, 13, 49.8 × 5 | 10 pt |
+| Phone ¹ | 12.1, 35, 50.7 × 5.5 | 10 pt |
+| Email ¹ | 12.1, 41, 50.7 × 5.5 | 10 pt |
+| Link (QR) | 64.8, 28.8, 20 × 20 | |
+
+Hints, Examples and prefills for every Field are in [Wording of the Element designer](#wording-of-the-element-designer).
 
 ## 6. Fonts
 
@@ -259,14 +466,23 @@ The font picker offers exactly these two families. Underline is drawn by the ren
 
 ### Workbench (iPad and laptop)
 
-Source: *Editor screen layout for iPad and laptop* (#9), variant A.
+Source: *Editor screen layout for iPad and laptop* (#9), variant A; *Workbench toolbar and Element properties* (#107), variant A "Contextual row"; *Template picker* (#103), variant B.
 
-- **Top bar:** app name on the left, settings gear on the far right. A dot on the gear signals an available update.
-- **Left sidebar, always visible: the media picker.** Two groups, Tape (5 widths) and Paper (6 sizes). Each entry has a to-scale thumbnail, the name and the size in mm. Tape thumbnails take the selected Tape type's colours. One tap selects the Media and, with it, the printer.
-- **Toolbar above the canvas, one row:** font · size with A−/A+ · B/I/U (F/K/U in German) · horizontal alignment (Left, Centre, Right, Centre block) · vertical alignment (Top, Middle, Bottom) · text fit (None / Fit / Shrink to fit) · the Image group: an image icon (**Image…**) that opens the file picker, or with an Image its thumbnail, Replace, Delete (✕), left/right end, the height slider with the drawn height in mm, and Photo. It wraps onto a second row when narrow.
-- **Canvas:** the label in landscape at true proportions, centred in a dotted grey work area, with **cm rulers along the top and left edges**, starting at 0 at the label's edge, ticks adjusting to the zoom. Rulers follow the Rulers setting. You type **directly on the label**. A corner readout shows the size in mm, the font size (plus the fitted size) and the fit warnings. Long tape scrolls sideways.
-- **Status bar below the canvas:** the selected Media; for tape also the Tape type picker and Length Auto/Fixed with the cm value (read-only when Auto).
-- **Footer:** printer status on the left (printer name, a dot, text). On the right, the summary line ("N labels will be printed." or why printing is blocked) with the amber fit chips, copies −/+, and a large Print button.
+- **Top bar:** app name on the left; **Undo / Redo** and the settings gear on the right. A dot on the gear signals an available update.
+- **Left sidebar, always visible: the media picker.** Two groups, Tape (5 widths) and Paper (7 sizes). Each entry has a to-scale thumbnail, the name and the size in mm. Tape thumbnails take the selected Tape type's colours. One click or tap selects the Media and, with it, the printer.
+- **Template flyout** (paper only): hovering over a paper Media (mouse, about 0.3 s) or pressing and holding it (finger, about 0.45 s; moving more than 8 px cancels the hold, so the strip still scrolls sideways) opens a flyout headed "Templates for {media}": each of its Templates with a to-scale preview, its name and its Fields, *Text* first, the one in use marked "In use". It sits beside the entry in the sidebar and under it in the portrait strip. Picking a Template of another Media switches Media and applies it in one step, behind one Apply confirm when the Design has content, as one Undo step. Paper entries carry a small "{n} templates ›" badge so the flyout can be found. A plain click or tap still only selects the Media. Tape gets no flyout or badge.
+- **Toolbar row above the canvas**, wrapping onto a second row when narrow (a selected Text takes two rows even at 1280 px, which is accepted):
+  - **Add:** Text, Image, Line, QR. QR is disabled on tape, with its tooltip.
+  - **Context group** for the selected Element. A Field starts with its blue **hint chip**. Then the kind's controls:
+    - **Text:** font · size with A−/A+ · B/I/U (F/K/U in German) · horizontal alignment (Left, Centre, Right, Centre block) · vertical alignment (Top, Middle, Bottom) · fit (None / Fit / Shrink to fit) · **Invert** · **Auto width** (tape only)
+    - **Image:** Choose picture… / Replace picture… · Remove picture · Sharp / Photo
+    - **Line:** Horizontal / Vertical · Solid / Dashed / Dotted · Thinner / Thicker in 0.1 mm steps with the value in mm
+    - **QR:** the inline **Data** field and the **QR settings ▾** pop-over
+  - **Arrange group**, right-aligned: To front · To back · Duplicate · **padlock** · Delete. All are disabled with nothing selected; on a Locked Element all but the padlock are.
+  - **Nothing selected:** Add stays, the context group reads "Select something on the label to change it.", the arrange group is disabled.
+- **Canvas:** the label in landscape at true proportions, centred in a dotted grey work area, with **cm rulers along the top and left edges**, starting at 0 at the label's edge, ticks adjusting to the zoom. Rulers follow the Rulers setting. Elements are selected, moved and typed into **directly on the label** ([Placing Elements](#placing-elements)); the dashed inset guide, snapping guides, Field overlays and amber outlines are drawn here and never printed. Long tape scrolls sideways.
+- **Status bar below the canvas:** on the left the **readout**, e.g. `x 4.1  y 1.5 · 80.8 × 25.0 mm`, plus the size in pt with the drawn size for a Text, the dots per module for a QR code, or the thickness for a Line; with nothing selected, the label's size. Then the selected Media; for tape also the Tape type picker and Length Auto/Fixed with the cm value (read-only when Auto).
+- **Footer:** printer status on the left (printer name, a dot, text). On the right, the summary line ("N labels will be printed." or why printing is blocked) with the amber warning chips, copies −/+, and a large Print button.
 - **Portrait and narrow windows:** the sidebar becomes a horizontal strip of media thumbnails under the top bar. Everything else keeps its order.
 
 ### Phone layout
@@ -275,6 +491,8 @@ Source: *Workbench layout on a phone* (#23), variant B "Canvas + sheets".
 
 **Applies when the viewport's shorter side is below 600 CSS px**, in both orientations. Larger screens, including iPad mini portrait, keep the Workbench.
 
+**Until *Touch UX for the Element designer on iPad and phone* (#108)**, the phone keeps its single-Text sheets: it offers **no Templates** (the Template row of *Template picker* moves into #108) and no Add for Line or QR. It still renders and prints **any** Design, since a narrow laptop window can hold one: a tap selects an Element with the mouse behaviour, the Format sheet acts on the selected Text (or the only one), and the Image sheet on the selected Image (or the only one).
+
 Portrait:
 
 - **Top bar:** a media button on the left (to-scale thumbnail and the Media name, e.g. "Tape 12 mm") and the gear on the right.
@@ -282,7 +500,8 @@ Portrait:
 - **Bottom sheets** open above the bottom bar and keep the label visible. Each has a grab handle and a close button; only one is open at a time.
   - **Media** (from the top-bar button): Tape and Paper groups as a 3-column grid of to-scale thumbnails. Choosing one closes the sheet.
   - **Format:** Font, Size (A−, sizes, A+), B/I/U, horizontal alignment, vertical alignment and text fit, as labelled rows with 44 px targets.
-  - **Image:** the Workbench's Image group (Image…; thumbnail, Replace and Delete; position; height; Photo) as labelled rows with 44 px targets.
+  - **Format** also gets Invert and, on tape, Auto width.
+  - **Image:** Choose picture… / Replace picture…, Remove picture and Sharp / Photo as labelled rows with 44 px targets. A new Image is added as on the Workbench ([New Elements](#elements)); the old end and height rows are gone.
   - **Tape** (tape Media only): Length Auto/Fixed with the cm value, and the 13 Tape types as swatches with names.
 - **Status line** above the bottom bar: the printer pill ("Tape printer · Ready") and the summary or the reason printing is blocked.
 - **Bottom bar:** Format, Image and Tape tab buttons, copies −/+, and a wide Print button. Progress, Cancel and ✓ replace the button as on the Workbench.
@@ -306,9 +525,10 @@ Only hard blockers grey out Print; the summary line says why.
 | Status poll fails | "Device offline" in the printer status |
 | `connected: false` (450 Duo unplugged or off) | "Printer disconnected" |
 | `busy` (a job or an update is running, on any device) | "Printer busy" |
-| Empty text (whitespace only) | "Nothing to print: type some text" |
+| No Element would print a dot, or an untouched Template ([Layout and printing](#layout-and-printing)) | "Nothing to print: fill in the label or add something" |
+| A QR code's thinnest module would be under 3 dots | "QR code too small for its data" with "Make the box larger or shorten the data." |
 
-**No cassette does not block.** It shows ahead of time in the printer status, and pressing Print opens the waiting dialog. Fit warnings never block.
+**No cassette does not block.** It shows ahead of time in the printer status, and pressing Print opens the waiting dialog. Warnings never block, and neither do empty Fields.
 
 During an update, failed polls show "Restarting…" for up to 90 s instead of "Device offline" ([Updates](#16-updates-ota)).
 
@@ -340,13 +560,13 @@ Offered while waiting for media **and while running**. A running job stops **aft
 
 ### Success
 
-The Print button shows ✓ "Printed" for about 1.5 s, then copies reset to 1 and the summary line returns. The Draft text stays.
+The Print button shows ✓ "Printed" for about 1.5 s, then copies reset to 1 and the summary line returns. The Design and its Draft stay.
 
 ### Summary line and copies
 
 - "1 label will be printed." / "N labels will be printed." (plural via `Intl.PluralRules`).
 - Copies range **1–99** [Default].
-- Fit warnings sit as amber chips next to the summary line, with detail on hover or tap. No confirmation is needed.
+- Warnings sit as amber chips next to the summary line, with detail on hover or tap ([Layout and printing](#layout-and-printing)). No confirmation is needed.
 
 ## 9. Settings panel
 
@@ -424,6 +644,103 @@ Source: *Settings menu contents and language-file format* (#15).
 - **Numbers:** `Intl.NumberFormat` in the UI language ("4,00 cm" / "4.00 cm").
 - **Error codes from the API** are translated through the language files. The UI never shows a raw code. The translation key is the code itself, quoted (`'no-cassette': …`), and the same holds for `resetReason` names ([Naming](#naming)).
 
+### Wording conventions
+
+Source: *Wording of the Element designer (en + de)* (#109). They apply to every string, now and later.
+
+- English is **British** (Colour, Centre), in sentence case; domain terms are lower-case in the UI.
+- German is **impersonal**: infinitives, no "du" or "Sie" ("Protokoll kopieren"). Decimal comma (0,3 mm). B/I/U become F/K/U.
+- German terms: Element → Element, Template → **Vorlage**, Field → **Feld**, Line → **Linie**, QR code → **QR-Code**, Image → Bild, an Element's box → **Rahmen**, "e.g." → "z. B.". Locked → **Fixiert**, lock → **Fixieren**, unlock → **Freigeben**.
+- "Barcode", "Hint" and "Example" never appear in the UI while QR is the only symbology.
+- Warning chips are short sentences in English and short noun phrases in German.
+- Examples are dummy values only (Jane Doe, Erika Mustermann, example.com).
+
+### Wording of the Element designer
+
+All strings as en / de, from #109.
+
+**Toolbar row and top bar**
+
+| What | en | de |
+|---|---|---|
+| Add group | Add | Hinzufügen |
+| Add buttons (tooltip) | Text (Add text) · Image (Add an image) · Line (Add a line) · QR (Add a QR code) | Text (Text hinzufügen) · Bild (Bild hinzufügen) · Linie (Linie hinzufügen) · QR (QR-Code hinzufügen) |
+| QR disabled on tape | QR codes are for paper labels only | QR-Codes nur auf Papieretiketten |
+| Nothing selected | Select something on the label to change it. | Etwas auf dem Etikett auswählen, um es zu ändern. |
+| Hint chip, empty / filled | {hint} · e.g. {example} / {hint} | {hint} · z. B. {example} / {hint} |
+| Text: Invert (tooltip) | Invert (Print white text on a black box) | Invertieren (Weiße Schrift auf schwarzem Grund) |
+| Text: Auto width (tooltip) | Auto width (The box grows and shrinks with the text) | Automatische Breite (Der Rahmen wächst und schrumpft mit dem Text) |
+| Image | Choose picture… · Replace picture… · Remove picture · Sharp · Photo | Bild auswählen… · Bild ersetzen… · Bild entfernen · Scharf · Foto |
+| Empty Image slot | {hint} · Click or drop a picture | {hint} · Klicken oder Bild hierher ziehen |
+| Line | Horizontal · Vertical · Solid · Dashed · Dotted · Thinner · Thicker · {mm} mm | Waagerecht · Senkrecht · Durchgezogen · Gestrichelt · Gepunktet · Dünner · Dicker · {mm} mm |
+| QR Data field (placeholder when not a Field) | Data (Link or text) | Inhalt (Link oder Text) |
+| QR settings | QR settings · Error correction: L (7 %), M (15 %), Q (25 %), H (30 %) · Version {n} · {m} × {m} modules · {d} dots per module | QR-Einstellungen · Fehlerkorrektur: L (7 %), M (15 %), Q (25 %), H (30 %) · Version {n} · {m} × {m} Module · {d} Punkte pro Modul |
+| Arrange | To front · To back · Duplicate · Delete | Nach vorne · Nach hinten · Duplizieren · Löschen |
+| Padlock (unlocked ↔ locked) | Lock position and size ↔ Unlock to move or resize | Position und Größe fixieren ↔ Zum Verschieben freigeben |
+| Locked badge | Locked | Fixiert |
+| Top bar | Undo · Redo | Rückgängig · Wiederholen |
+| Locked toast | Locked. Unlock it with the padlock to move or resize it. | Fixiert. Zum Verschieben oder Größe ändern erst mit dem Schloss freigeben. |
+
+Retired keys: "Delete image" / "Bild löschen", the Image end and height (`image.side`, `image.left`, `image.right`, `image.size`, `image.sizeValue`), and the "Image is clipped" chip.
+
+**Warning chips and blockers**
+
+| Chip | en detail | de chip · detail |
+|---|---|---|
+| Text is clipped | Part of the text doesn't fit its box and will not be printed. | Text abgeschnitten · Ein Teil des Textes passt nicht in seinen Rahmen und wird nicht gedruckt. |
+| Text is too small | (today's detail) | Schrift zu klein · (today's detail) |
+| Element is outside the printable area | Part of it lies outside the printable area and will not be printed. | Element außerhalb des Druckbereichs · Ein Teil liegt außerhalb des Druckbereichs und wird nicht gedruckt. |
+| QR code may not scan | Its dots are small, so some phones may not read it. Make the box larger or shorten the data. | QR-Code evtl. nicht lesbar · Die Punkte sind klein, manche Handys lesen ihn evtl. nicht. Rahmen vergrößern oder Inhalt kürzen. |
+| QR code is covered | Something is drawn on top of the QR code. | QR-Code verdeckt · Etwas liegt über dem QR-Code. |
+| Tape is at its maximum length | (today's detail) | Band auf Maximallänge · (today's detail) |
+
+- Several Elements on one chip: "{chip} ({count})" in both languages.
+- Blocker **Nothing to print**: "Nothing to print: fill in the label or add something" / "Nichts zu drucken: Etikett ausfüllen oder etwas hinzufügen".
+- Blocker **QR code too small for its data** / **QR-Code zu klein für seinen Inhalt**: "Make the box larger or shorten the data." / "Rahmen vergrößern oder Inhalt kürzen."
+
+**Templates**
+
+| en | de |
+|---|---|
+| Text | Text |
+| Address | Adresse |
+| Logo + address | Logo + Adresse |
+| Return address | Absender |
+| Filament spools (2 per label) | Filamentspulen (2 pro Etikett) |
+| Shipping label | Versandetikett |
+| Lever arch spine | Rückenschild |
+| Business card | Visitenkarte |
+
+**Fields: Hint · Example** (¹ = single-line)
+
+| Template | en | de |
+|---|---|---|
+| Text | Text · Type here | Text · Hier tippen |
+| Address, Logo + address, Return address, Shipping label recipient | Name ¹ · Jane Doe; Street and number ¹ · 1 Sample Street; Town and postcode ¹ · Sampletown AB1 2CD | Name · Erika Mustermann; Straße und Hausnummer · Musterstraße 1; PLZ und Ort · 12345 Musterstadt |
+| Logo slot (Logo + address, Business card) | Logo | Logo |
+| Shipping label sender | Sender (one line) ¹ · Jane Doe · 1 Sample Street · Sampletown AB1 2CD | Absender (eine Zeile) · Erika Mustermann · Musterstraße 1 · 12345 Musterstadt |
+| Lever arch spine | Title · Invoices; Subtitle · 2026 | Titel · Rechnungen; Untertitel · 2026 |
+| Business card | Name ¹ · Jane Doe; Role ¹ · Project lead; Phone ¹ · +49 30 1234567; Email ¹ · name@example.com; QR: Link · https://example.com | Name · Erika Mustermann; Funktion · Projektleitung; Telefon · +49 30 1234567; E-Mail · name@example.com; QR: Link · https://example.com |
+| Spool half (both halves alike) | Brand logo; QR: Link · https://example.com; Material ¹ · PLA; Colour ¹ · Red; Nozzle temperature ¹ · 200–220 °C; Bed temperature ¹ · 60 °C; Drying ¹ · 55 °C · 6 h; Colour code ¹ · #RRGGBB | Markenlogo; QR: Link · https://example.com; Material · PLA; Farbe · Rot; Düsentemperatur · 200–220 °C; Druckbetttemperatur · 60 °C; Trocknung · 55 °C · 6 h; Farbcode · #RRGGBB |
+| Spool captions (prefilled, printed) | `Nozzle:` `Bed Temp:` `Drying:` `RGB:` | `Düse:` `Druckbett:` `Trocknung:` `RGB:` |
+
+**Template picker and confirms**
+
+- Badge "{n} templates ›" / "{n} Vorlagen ›". Flyout heading "Templates for {media}" / "Vorlagen für {media}". The Template in use is marked "In use" / "Aktiv".
+- **Apply confirm**: "Apply “{template}”?" / "„{template}“ anwenden?"
+  - Body: "This replaces everything on the label. You can undo it." / "Das ersetzt alles auf dem Etikett. Lässt sich rückgängig machen."
+  - On another Media: "This switches to {media} and replaces everything on the label. You can undo it." / "Das wechselt zu {media} und ersetzt alles auf dem Etikett. Lässt sich rückgängig machen."
+  - Buttons: Apply / Anwenden · Cancel / Abbrechen
+- **Switch-Media confirm**: "Switch to {media}?" / "Zu {media} wechseln?"
+  - Body: "The label will be cleared, because its layout only fits {current}." / "Das Etikett wird geleert, weil sein Aufbau nur auf {current} passt."
+  - Buttons: Switch and clear / Wechseln und leeren · Cancel / Abbrechen
+
+**Reload dialog** (Draft for another Media)
+
+- Title: "Continue your last label?" / "Letztes Etikett fortsetzen?"
+- Body: "It was made for {draft}. Switch to {draft}, or start a new label on {current}." / "Es wurde für {draft} gestaltet. Zu {draft} wechseln oder auf {current} neu beginnen."
+- Buttons: "Switch to {draft}" / "Zu {draft} wechseln" · "Start new" / "Neu beginnen". There is no Cancel.
+
 ## 11. Persistence
 
 ### Browser settings (localStorage, per browser)
@@ -436,12 +753,34 @@ Every read and write is wrapped so a blocked or empty localStorage falls back to
 
 ### Draft (Browser setting)
 
-Source: *Remembering last-used Media and Tape type* (#32).
+Source: *Remembering last-used Media and Tape type* (#32), *Draft v2 and legacy Designs* (#96).
 
-- The text block and its whole-block formatting (font, size, B/I/U, horizontal and vertical alignment, fit mode), plus the tape length setting (Auto/Fixed and the fixed value) [Default]. **Without Media or Tape type**: those come from Last printed Media. **Without the Image**: it is gone after a reload.
-- Restored on reload or reconnect, e.g. after an OTA reboot.
-- **Survives a successful print.**
-- One versioned key. Bad JSON or an unknown version discards the Draft. In a valid Draft, each field that is no longer valid (e.g. a removed font) falls back to its own default and the rest is kept. No notices are shown.
+- Restored on reload or reconnect, e.g. after an OTA reboot. Saved on every change. **Survives a successful print.**
+- **Format:** the same localStorage key `dymo.draft`, now `version: 2`. After an OTA rollback the older app sees an unknown version and starts fresh, so the Draft is lost once; that is accepted.
+- **Stored:** the **Media id** it was made for, the tape length setting (Auto/Fixed and the fixed value), and the Elements in list order. Each Element keeps its `id`, `kind`, box (`{x, y, w, h}` in mm, or `null`), `locked`, an optional `field: {template, key}`, and its kind's properties (Text formatting, invert and auto width; QR `symbology`, `data` and `options`; Line orientation, thickness and style; Image Sharp/Photo).
+- **Not stored:** pictures (an Image comes back as an empty slot), Hints, Examples and untouched prefills (`text: null`, looked up in the catalogue), the Tape type (it comes from Last printed Media), the selection, Undo/Redo history and warnings.
+
+**Validation: damage drops one Element, never the whole Draft.**
+
+- Bad JSON, an unknown version, or `elements` that isn't a list → a fresh Design.
+- An Element with an unknown `kind`, an unknown `symbology`, or a box that isn't four finite numbers with `w, h > 0` → that Element is dropped and the rest is kept.
+- Any other bad field falls back to its own default (font → Arimo, error correction → M, Line style → solid, `locked` → false, QR `data` → `""`, Image → Sharp).
+- Missing or duplicate ids get new ones. A `field` reference to a Template or key that no longer exists stays, just without hints.
+- Boxes outside the Printable area are kept: that is a warning, not an error. No notices are shown.
+
+**Frame-following box.** The Text of the *Text* Template stores `box: null`, meaning "this Media's text frame". The box is worked out every time from the Media and tape length exactly as the text frame is today (the band across, the 2.6 mm inset along, the Fixed length, the hug on Auto length). It becomes real mm only when the user unlocks and drags or resizes it; on paper it is Locked, so it stays `null` unless unlocked.
+
+**Media on reload.**
+
+- A **single-Text Design** follows Last printed Media, as today ([Switching Media](#layout-and-printing)).
+- Any other Draft whose stored Media differs from Last printed Media opens the reload dialog "Continue your last label?" with **Switch to {draft}** and **Start new**, and no Cancel. Switch changes the Media picker without printing, so Last printed Media is unchanged. Start new resets to the *Text* Template.
+- If the stored Media is no longer in the catalogue, the Draft resets without asking.
+
+**Fresh Design (no Draft):** the Media's *Text* Template, one empty Text Field with `box: null` and the [New Design defaults](#new-design-defaults). On paper it is **Locked**; on tape it is **unlocked**, with auto width on and Auto length.
+
+**v1 migration.** A v1 Draft becomes the *Text* Template with its content: one Text Field `{template: 'text', key: 'text'}`, `box: null`. Text, font, B/I/U, size, fit and both alignments are copied, and so is the tape length setting. An empty text becomes `""`, which shows the Hint and Example. v1 has no Media id, so it takes the current Media like any single Text, with that Media's lock and auto width.
+
+**Byte-identical legacy prints.** Guaranteed for **text-only** Designs: all 15 text goldens, the Test patterns and the firmware contract fixture stay unchanged and nothing is regenerated. A test renders every golden case through v1 Draft → migration and checks it is still byte-identical. Text + Image prints may change. New goldens for Element Designs (QR code, Line, inverted Text, one Template) are added on purpose through the `goldens` workflow during the build.
 
 ### Device settings (NVS on the ESP32)
 
@@ -795,7 +1134,8 @@ No shared data folder: the catalogue lives only in `web/`.
 
 - Strict TypeScript, `tsc --noEmit` in CI.
 - **Preact + `@preact/signals`**.
-- The label model, FitModel, renderer, rasterizer and row packing are plain TS modules, independent of the UI layer.
+- The label model, FitModel (label-level layout and per-Element fit), Template catalogue, Undo history, renderer, rasterizer and row packing are plain TS modules, independent of the UI layer.
+- QR codes: `uqr` (MIT, about 3.8 KB gzip) behind the symbology seam ([QR code](#qr-code)). It fits the flash budget easily: the build was 42.8 KiB of the 150 KiB when it was measured (#90).
 - Vite + Vitest, npm with a committed lockfile, Node LTS pinned in `.nvmrc`.
 
 ### Packaging and flash budget
@@ -867,9 +1207,10 @@ Source: *Test strategy for web app and firmware* (#14), *How to test-drive ESP-I
 ### Web (Vitest)
 
 - **Node:** FitModel, catalogue entries and dot derivation, row packing (exact bytes), `t()` and plurals, Draft parsing.
-- **Rasterizer goldens** in Vitest Browser Mode (Playwright/Chromium): the 1-bit output of `rasterize(render(design))` stored as PBM and compared **exactly**. Fonts bundled, browser pinned in the Playwright container. Goldens are regenerated only through a manually triggered CI workflow.
+- **Rasterizer goldens** in Vitest Browser Mode (Playwright/Chromium): the 1-bit output of `rasterize(render(design))` stored as PBM and compared **exactly**. Fonts bundled, browser pinned in the Playwright container. Goldens are regenerated only through a manually triggered CI workflow. Every text golden is also rendered through v1 Draft → migration and must stay byte-identical; Element goldens (QR code, Line, inverted Text, one Template) are added on purpose through that workflow ([Draft](#draft-browser-setting)).
+- **QR codes:** every encoded matrix in the tests is decoded again (e.g. with jsQR) to prove it scans in software.
 - **UI behaviour:** component tests in Browser Mode with Testing Library, API faked at `fetch`.
-- **End-to-end:** as few Playwright flows as possible against the fake ESP32 API: the core path (pick Media, type, print), waiting-for-media with cancel, and device offline. Viewports: iPad landscape, iPad portrait, laptop, and phone portrait and landscape [Default: phone added now that #23 is decided].
+- **End-to-end:** as few Playwright flows as possible against the fake ESP32 API: the core path (pick Media, type, print), applying a Template and filling it in, waiting-for-media with cancel, and device offline. Viewports: iPad landscape, iPad portrait, laptop, and phone portrait and landscape [Default: phone added now that #23 is decided].
 - **Fake ESP32 API:** one TS fake under `web/` with scriptable printer states (ready, no-cassette, paper-out, busy, offline). It serves the e2e tests and runs as a Vite dev-server plugin. It has its own small tests against this API section.
 
 ### Across the boundary
@@ -939,9 +1280,44 @@ No ticket settled these, but each follows from a decision that was made. They ar
 | `resetReason` names beyond the five #35 lists, unknown reasons as `unknown` | #35 names five and ends with "…"; the rest follow ESP-IDF's `ESP_RST_*` list so the UI can translate every value |
 | Log `level` values `error`/`warn`/`info`/`debug`/`verbose` | #35 puts `level` under the kebab-case rule without listing values; these are the `ESP_LOG` levels |
 
+Element designer defaults, set while assembling the spec (*Assemble the Element designer spec update*, #97):
+
+| Default | Why |
+|---|---|
+| Every QR code fills its box with rounded, possibly uneven modules; warn under 4 dots, block under 3 | #92 drew whole-dot QRs, #104 fill-the-box Fields; #99 showed uneven modules scan and 2 dots don't. One rule for every QR is simpler |
+| Shrink to fit floor (`minSize`) only on Template Fields that set it | #104's 5.5 pt floor must not change legacy Shrink to fit prints |
+| Phone: no Templates and no Add for Line or QR; sheets act on the selected or only Text / Image | #108 keeps the phone on single-Text sheets, which overrides #103's phone row; the row moves to #108 |
+| The mm layouts of *Address*, *Logo + address*, *Return address*, *Shipping label*, *Lever arch spine* and *Business card* | #95 gave only a rough arrangement; derived from the PPD printable areas and the authoring rules |
+| Add Image opens the file picker first; cancel adds nothing | #92 sizes a new Image by its picture, so the picture must come first |
+| A run of typing in one Text is one Undo step | #94 merged runs of nudges; typing needs the same or Undo is useless |
+| Handles get a 44 px hit area on a coarse pointer | #108 promises a finger "larger targets" without a size; 44 px matches the phone sheets |
+| Tab order of single-line Fields = list order | No ticket set one; Templates are authored in reading order |
+| On tape a new Image is band height at its aspect ratio | #92 says new tape Elements fill the band's height |
+| Line thickness steps of 0.1 mm | #107's Thinner / Thicker controls |
+
 ## Suggested build slices
 
 A possible order for build issues; each slice is test-first and ends in something runnable.
+
+### Element designer
+
+From *Map: Element designer with Templates* (#89). In every slice the 15 text goldens, the Test patterns and the contract fixture stay byte-identical; new goldens are added only on purpose through the `goldens` workflow.
+
+1. **Catalogue fix and wording:** "Ordnerrücken" for `paper-59x190`. The wording conventions are already in [Languages](#wording-conventions).
+2. **Element model and Draft v2:** Elements `{id, kind, box, locked, field}`, Draft v2 with per-Element validation, v1 migration, rendering through a list of Elements with the frame-following `box: null` Text. The golden test runs every text case through v1 Draft → migration. No visible change.
+3. **Label-level layout:** Printable area, inset guide, overlap and knock-out, Line, inverted Text, warning chips with amber outlines, "Nothing to print". New goldens for a Line and inverted Text.
+4. **Selection and placement on the Workbench:** select, drag, handles, snapping, nudges, readout in the status bar, Undo/Redo, Locked and the padlock, the toolbar row (variant A) with Add Text and Line and the arrange group.
+5. **Images as Elements:** several Images, empty slots, Add Image centred on top, Choose / Replace / Remove picture; the docked Image, its controls and "Image is clipped" retired, including in the phone's Image sheet. Text + Image prints change here, as accepted.
+6. **QR code:** `uqr` behind the symbology seam, fill-the-box sizing, the 4-dot warning and 3-dot block, Data field and QR settings pop-over, paper only. A QR golden.
+7. **Tape:** auto width with the push, Auto length from the Elements' extent, appending new Elements.
+8. **Template mechanism:** the Template catalogue, Fields with Hint, Example, prefill, single-line and the Shrink floor, the overlays and hint chip, the picker flyout and badge, the Apply, Switch-Media and reload dialogs, and *Filament spools (2 per label)*. A Template golden.
+9. ***Address***, ***Logo + address*** and ***Return address***.
+10. ***Shipping label***.
+11. ***Lever arch spine*** and ***Business card***.
+
+Not in these slices: precision touch and the phone's Template row and Element sheets (*Touch UX for the Element designer on iPad and phone*, #108).
+
+### v1 (built)
 
 1. **Skeleton:** repo layout, `scripts/` (version, build-web, build-firmware, test), `ci` workflow, Renovate, flash budget check, an empty Preact app served from the embedded asset table.
 2. **Media catalogue and FitModel:** catalogue module with tests, FitModel rules, fonts subset and bundled.
@@ -984,4 +1360,22 @@ Decision tickets of the map (closed issues in this repository's tracker):
 - *Device clock: NTP with configurable server and browser-time fallback* (#30)
 - *Remembering last-used Media and Tape type* (#32)
 - *API code spelling: kebab-case or snake_case* (#35)
+
+Decision tickets of *Map: Element designer with Templates* (#89):
+
+- *QR encoder for a 150 KB budget* (#90)
+- *Smallest scannable QR on the 450 Duo* (#91)
+- *Element model* (#92)
+- *Label layout with Elements* (#93)
+- *Placing Elements by mouse and touch* (#94)
+- *Templates: catalogue, picker, hints and placeholders* (#95)
+- *Draft v2 and legacy Designs* (#96)
+- *Assemble the Element designer spec update* (#97)
+- *Test-print QR sizes on the real printer* (#99)
+- *Template picker* (#103)
+- *Filament spool half layout* (#104)
+- *Workbench toolbar and Element properties* (#107)
+- *Wording of the Element designer (en + de)* (#109)
+
+Prototypes and research notes live on throwaway branches linked from those tickets (`prototype/*`, `research/*`, `task/qr-test-print`); they are never merged.
 
