@@ -99,7 +99,7 @@ export const MEDIA = [
     // 99019 Large Lever Arch. lw450dl.ppd:208 *PageSize w167h539, :338 *ImageableArea w167h539
     id: 'paper-59x190',
     kind: 'paper',
-    name: { en: 'Lever arch', de: 'Bestätigung' },
+    name: { en: 'Lever arch', de: 'Ordnerrücken' },
     sizeMm: [59, 190],
     ppd: { pageSize: [167, 539], imageableArea: [4.08, 4.32, 163.68, 522.72] },
   },
