@@ -53,8 +53,9 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
   }, []);
 
   const media = state.media.value;
-  const design = state.design.value;
+  const edited = state.text.value;
   const layout = state.layout.value;
+  const textLayout = state.textLayout.value;
   const colours = labelColours(media.kind, state.tapeType.value);
   const acrossMm = media.ppd.pageSize[0] * MM_PER_PT;
   const alongMm = layout.length;
@@ -62,8 +63,8 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
   const room = phone === undefined ? WORKBENCH_CANVAS : PHONE_CANVAS;
   const s = canvasScale(alongMm, acrossMm, area.width - rulerRoom, area.height - rulerRoom, room);
 
-  const frameWidth = (layout.frame[1] - layout.frame[0]) * s;
-  const blockWidth = layout.blockWidth * s;
+  const frameWidth = (textLayout.frame[1] - textLayout.frame[0]) * s;
+  const blockWidth = textLayout.blockWidth * s;
   const widest = Math.max(frameWidth, blockWidth);
   const boxes: Record<HorizontalAlign, readonly [left: number, width: number]> = {
     'left': [0, widest],
@@ -71,20 +72,20 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
     'center': [(frameWidth - widest) / 2, widest],
     'center-block': [(frameWidth - blockWidth) / 2, blockWidth],
   };
-  const [left, width] = boxes[design.horizontalAlign];
-  const lineHeight = layout.lineHeight * s;
+  const [left, width] = boxes[edited.horizontalAlign];
+  const lineHeight = textLayout.lineHeight * s;
   const textStyle = {
     width: `${width + 2 * CARET_PX}px`,
-    top: `${(layout.blockTop - layout.band[0]) * s}px`,
-    height: `${Math.max(layout.blockHeight * s, lineHeight)}px`,
+    top: `${(textLayout.blockTop - textLayout.band[0]) * s}px`,
+    height: `${Math.max(textLayout.blockHeight * s, lineHeight)}px`,
     paddingInline: `${CARET_PX}px`,
-    fontFamily: `"${design.font}"`,
-    fontWeight: design.bold ? 700 : 400,
-    fontStyle: design.italic ? 'italic' : 'normal',
-    textDecoration: design.underline ? 'underline' : 'none',
-    fontSize: `${layout.sizeMm * s}px`,
+    fontFamily: `"${edited.font}"`,
+    fontWeight: edited.bold ? 700 : 400,
+    fontStyle: edited.italic ? 'italic' : 'normal',
+    textDecoration: edited.underline ? 'underline' : 'none',
+    fontSize: `${textLayout.sizeMm * s}px`,
     lineHeight: String(LINE_BOX_EM),
-    textAlign: design.horizontalAlign === 'center-block' ? 'left' : design.horizontalAlign,
+    textAlign: edited.horizontalAlign === 'center-block' ? 'left' : edited.horizontalAlign,
     color: colours.ink,
   } as const;
 
@@ -115,14 +116,14 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
     );
   };
   const textOverflow =
-    layout.clipped.horizontal &&
+    textLayout.clipped.horizontal &&
     faded(
-      layout.frame,
+      textLayout.frame,
       <div
         class="overflow-text"
-        style={{ ...textStyle, left: `${(layout.frame[0] - ghostStart) * s + left - CARET_PX}px`, marginTop: `${layout.band[0] * s}px` }}
+        style={{ ...textStyle, left: `${(textLayout.frame[0] - ghostStart) * s + left - CARET_PX}px`, marginTop: `${textLayout.band[0] * s}px` }}
       >
-        {design.text}
+        {edited.text}
       </div>,
     );
   const imageOverflow =
@@ -160,10 +161,10 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
         <div
           class="text-frame"
           style={{
-            left: `${layout.frame[0] * s}px`,
-            top: `${layout.band[0] * s}px`,
+            left: `${textLayout.frame[0] * s}px`,
+            top: `${textLayout.band[0] * s}px`,
             width: `${frameWidth}px`,
-            height: `${(layout.band[1] - layout.band[0]) * s}px`,
+            height: `${(textLayout.band[1] - textLayout.band[0]) * s}px`,
           }}
         >
           <textarea
@@ -173,8 +174,8 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
             placeholder={t.t('canvas.placeholder')}
             spellcheck={false}
             wrap="off"
-            value={design.text}
-            onInput={(event) => state.edit({ text: event.currentTarget.value })}
+            value={edited.text}
+            onInput={(event) => state.editText({ text: event.currentTarget.value })}
             onFocus={phone?.onTypingStart}
             onBlur={phone?.onTypingEnd}
             style={{ ...textStyle, left: `${left - CARET_PX}px` }}

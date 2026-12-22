@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { MEDIA } from '../media/catalogue.ts';
 import type { Media } from '../media/Media.ts';
+import { textDesign } from '../testing/textDesign.ts';
 import type { Design } from './Design.ts';
+import type { DesignImage } from './DesignImage.ts';
 import { FitModel } from './FitModel.ts';
-import { NEW_DESIGN } from './newDesign.ts';
+import type { Layout } from './Layout.ts';
+import { NEW_TEXT_FORMAT, type TextFormat } from './newDesign.ts';
+import type { TextElement } from './TextElement.ts';
+import type { TextLayout } from './TextLayout.ts';
 import type { TextMeasure } from './TextMeasure.ts';
 
 /** Every character is 0.5 em wide; ascent 0.9 em, descent 0.2 em. */
@@ -11,7 +16,15 @@ const fakeMeasure: TextMeasure = {
   measure: (line) => ({ widthEm: line.length * 0.5, ascentEm: 0.9, descentEm: 0.2 }),
 };
 
-const model = new FitModel(fakeMeasure);
+const fitModel = new FitModel(fakeMeasure);
+
+/** The first Text's layout (the single Text these tests lay out) with the label-level layout on top. */
+const model = {
+  layout: (design: Design, media: Media, image: DesignImage | null = null): Layout & TextLayout => {
+    const layout = fitModel.layout(design, media, image);
+    return { ...layout.texts[0]!, ...layout };
+  },
+};
 
 function media(id: Media['id']): Media {
   const found = MEDIA.find((entry) => entry.id === id);
@@ -21,8 +34,8 @@ function media(id: Media['id']): Media {
   return found;
 }
 
-function design(changes: Partial<Design>): Design {
-  return { ...NEW_DESIGN, text: 'Test', ...changes };
+function design(changes: Parameters<typeof textDesign>[0] = {}): Design {
+  return textDesign({ text: 'Test', ...changes });
 }
 
 const fixed = (cm: number) => ({ tapeLength: { mode: 'fixed', fixedCm: cm } }) as const;
@@ -312,7 +325,7 @@ describe('FitModel with awkward input', () => {
     const withBlankFirst = canvasLike.layout(design({ text: '\nKeller', fit: 'none' }), media('tape-24'));
     const reference = model.layout(design({ text: '\nKeller', fit: 'none' }), media('tape-24'));
 
-    expect(withBlankFirst.lines[1]!.baseline).toBeCloseTo(reference.lines[1]!.baseline, 9);
+    expect(withBlankFirst.texts[0]!.lines[1]!.baseline).toBeCloseTo(reference.lines[1]!.baseline, 9);
   });
 
   it('treats a Fixed length that is not a number as the minimum', () => {
@@ -345,8 +358,8 @@ describe('FitModel with empty text', () => {
 /** A 10 × 4 pixel image, as uploaded; its pixels don't matter to the layout. */
 const SOURCE = { width: 10, height: 4, data: new Uint8ClampedArray(10 * 4 * 4) };
 
-function withImage(changes: Partial<NonNullable<Design['image']>>, designChanges: Partial<Design> = {}): Design {
-  return design({ image: { source: SOURCE, side: 'left', heightMm: 100, photo: false, ...changes }, ...designChanges });
+function image(changes: Partial<DesignImage> = {}): DesignImage {
+  return { source: SOURCE, side: 'left', heightMm: 100, photo: false, ...changes };
 }
 
 // 12 mm tape is 64 dots across at 180 dpi. The full band takes the 10 × 4 image 16 times:
@@ -354,7 +367,7 @@ function withImage(changes: Partial<NonNullable<Design['image']>>, designChanges
 describe('FitModel with an image', () => {
   it('docks the image at the start and grows Auto length tape by its width and the 2 mm gap', () => {
     // 'Test' fits the band at 7.853 mm: 2 em = 15.706 mm.
-    const layout = model.layout(withImage({}), media('tape-12'));
+    const layout = model.layout(design(), media('tape-12'), image());
 
     expect(layout.image).toMatchObject({ widthDots: 160, heightDots: 64 });
     expect(layout.image!.x).toBeCloseTo(10.5, 6);
@@ -367,7 +380,7 @@ describe('FitModel with an image', () => {
   });
 
   it('docks the image at the end, the text keeping the start', () => {
-    const layout = model.layout(withImage({ side: 'right' }), media('tape-12'));
+    const layout = model.layout(design(), media('tape-12'), image({ side: 'right' }));
 
     expect(layout.frame[0]).toBeCloseTo(10.5, 6);
     expect(layout.frame[1]).toBeCloseTo(10.5 + 15.706, 3);
@@ -375,7 +388,7 @@ describe('FitModel with an image', () => {
   });
 
   it('prints an image without text, centred and without the gap', () => {
-    const layout = model.layout(withImage({}, { text: ' ' }), media('tape-12'));
+    const layout = model.layout(design({ text: ' ' }), media('tape-12'), image());
 
     expect(layout.empty).toBe(false);
     expect(layout.lines).toEqual([]);
@@ -384,25 +397,25 @@ describe('FitModel with an image', () => {
   });
 
   it('centres an image without text on a Fixed length', () => {
-    const layout = model.layout(withImage({}, { text: '', ...fixed(10) }), media('tape-12'));
+    const layout = model.layout(design({ text: '', ...fixed(10) }), media('tape-12'), image());
 
     expect(layout.image!.x).toBeCloseTo(10.5 + (79 - 22.578) / 2, 3);
   });
 
   it('never draws the image taller than the band', () => {
-    expect(model.layout(withImage({ heightMm: 50 }), media('tape-12')).image!.heightDots).toBe(64);
+    expect(model.layout(design(), media('tape-12'), image({ heightMm: 50 })).image!.heightDots).toBe(64);
   });
 
   it('snaps a sharp image to whole multiples of its pixels, and scales a photo freely', () => {
     // 6 mm = 42.5 dots: a sharp image takes 10 × 4 = 40, a photo 43.
-    expect(model.layout(withImage({ heightMm: 6 }), media('tape-12')).image).toMatchObject({ widthDots: 100, heightDots: 40 });
-    expect(model.layout(withImage({ heightMm: 6, photo: true }), media('tape-12')).image).toMatchObject({ widthDots: 108, heightDots: 43 });
+    expect(model.layout(design(), media('tape-12'), image({ heightMm: 6 })).image).toMatchObject({ widthDots: 100, heightDots: 40 });
+    expect(model.layout(design(), media('tape-12'), image({ heightMm: 6, photo: true })).image).toMatchObject({ widthDots: 108, heightDots: 43 });
   });
 
   it('places a smaller image across the band by the vertical alignment', () => {
-    const top = model.layout(withImage({ heightMm: 6 }, { verticalAlign: 'top' }), media('tape-12'));
-    const middle = model.layout(withImage({ heightMm: 6 }), media('tape-12'));
-    const bottom = model.layout(withImage({ heightMm: 6 }, { verticalAlign: 'bottom' }), media('tape-12'));
+    const top = model.layout(design({ verticalAlign: 'top' }), media('tape-12'), image({ heightMm: 6 }));
+    const middle = model.layout(design(), media('tape-12'), image({ heightMm: 6 }));
+    const bottom = model.layout(design({ verticalAlign: 'bottom' }), media('tape-12'), image({ heightMm: 6 }));
     const height = (40 * 25.4) / 180;
 
     expect(top.image!.y).toBeCloseTo(top.band[0], 9);
@@ -413,7 +426,7 @@ describe('FitModel with an image', () => {
   it('fits the text into the frame the image leaves on paper', () => {
     // 10 mm = 118.1 dots at 300 dpi: 29 × 4 = 116 dots high, 290 wide = 24.553 mm.
     // The text frame is 34.995–80.458 mm: 45.463 mm for 8 em.
-    const layout = model.layout(withImage({ heightMm: 10 }, { text: 'Musterfirma GmbH' }), media('paper-28x89'));
+    const layout = model.layout(design({ text: 'Musterfirma GmbH' }), media('paper-28x89'), image({ heightMm: 10 }));
 
     expect(layout.image!.width).toBeCloseTo(24.553, 3);
     expect(layout.frame[0]).toBeCloseTo(34.995, 3);
@@ -425,7 +438,7 @@ describe('FitModel with an image', () => {
   it('warns when the image is wider than the frame, and clips the text that has no room left', () => {
     // A 40 × 4 image across 12 mm tape is 90.3 mm wide, more than the 19 mm frame of 4 cm tape.
     const wide = { width: 40, height: 4, data: new Uint8ClampedArray(40 * 4 * 4) };
-    const layout = model.layout(withImage({ source: wide }, fixed(4)), media('tape-12'));
+    const layout = model.layout(design(fixed(4)), media('tape-12'), image({ source: wide }));
 
     expect(layout.image!.clipped).toBe(true);
     expect(layout.warnings).toEqual(['image-clipped', 'text-clipped']);
@@ -449,9 +462,56 @@ describe('FitModel content extent', () => {
   });
 
   it('is the image alone when there is no text', () => {
-    const layout = model.layout(withImage({}, { text: '' }), media('tape-12'));
+    const layout = model.layout(design({ text: '' }), media('tape-12'), image());
 
     expect(layout.extent[0]).toBeCloseTo(layout.image!.x, 9);
     expect(layout.extent[1]).toBeCloseTo(layout.image!.x + layout.image!.width, 9);
+  });
+});
+
+function text(id: string, box: TextElement['box'], format: Partial<TextFormat> = {}): TextElement {
+  return { id, kind: 'text', box, locked: false, ...NEW_TEXT_FORMAT, ...format, autoWidth: false };
+}
+
+describe('FitModel with a list of Elements', () => {
+  it('fits a Text with a box inside that box, width and height', () => {
+    // 'Keller' = 3 em; a 20 × 6 mm box: the height allows 6 / 1.15 = 5.217 mm, the width 6.667 mm.
+    const layout = fitModel.layout(
+      { elements: [text('name', { x: 30, y: 5, w: 20, h: 6 }, { text: 'Keller', horizontalAlign: 'left', verticalAlign: 'top' })], tapeLength: fixed(10).tapeLength },
+      media('paper-28x89'),
+    );
+    const [name] = layout.texts;
+
+    expect(name).toMatchObject({ id: 'name', frame: [30, 50], band: [5, 11], blockTop: 5 });
+    expect(name!.sizeMm).toBeCloseTo(5.217, 3);
+    expect(name!.lines[0]!.x).toBe(30);
+  });
+
+  it('clips a Text at its box with None', () => {
+    const layout = fitModel.layout(
+      { elements: [text('tiny', { x: 30, y: 5, w: 4, h: 1 }, { text: 'Keller', fit: 'none' })], tapeLength: fixed(10).tapeLength },
+      media('paper-28x89'),
+    );
+
+    expect(layout.texts[0]!.clipped).toEqual({ vertical: true, horizontal: true });
+    expect(layout.warnings).toEqual(['text-clipped']);
+  });
+
+  it('lays out every Text in list order, the frame-following one in the text frame', () => {
+    const layout = fitModel.layout(
+      { elements: [text('frame', null, { text: 'Test' }), text('boxed', { x: 30, y: 5, w: 20, h: 6 }, { text: '  ' })], tapeLength: fixed(10).tapeLength },
+      media('paper-28x89'),
+    );
+
+    expect(layout.texts.map((laidOut) => laidOut.id)).toEqual(['frame', 'boxed']);
+    expect(layout.texts[0]!.frame).toEqual([expect.closeTo(8.442, 3), expect.closeTo(80.458, 3)]);
+    expect(layout.texts[1]!.empty).toBe(true);
+    expect(layout.empty).toBe(false);
+  });
+
+  it('has nothing to print without a Text', () => {
+    const layout = fitModel.layout({ elements: [], tapeLength: fixed(10).tapeLength }, media('tape-12'));
+
+    expect(layout).toMatchObject({ empty: true, texts: [], length: 100, warnings: [] });
   });
 });

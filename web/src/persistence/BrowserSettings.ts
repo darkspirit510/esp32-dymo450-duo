@@ -1,6 +1,8 @@
 import type { Design } from '../design/Design.ts';
+import type { Media } from '../media/Media.ts';
 import { isLanguageCode, type LanguageCode } from '../i18n/languages.ts';
 import { parseDraft, serializeDraft } from './draft.ts';
+import type { RestoredDraft } from './RestoredDraft.ts';
 import { SafeStorage } from './SafeStorage.ts';
 
 const KEYS = { language: 'dymo.language', showRulers: 'dymo.showRulers', draft: 'dymo.draft' } as const;
@@ -37,12 +39,13 @@ export class BrowserSettings {
     this.storage.set(KEYS.showRulers, String(show));
   }
 
-  /** The saved Design, or the new Design when there is none. */
-  draft(): Design {
-    return parseDraft(this.storage.get(KEYS.draft));
+  /** The saved Design and its Media, or `current`'s fresh Design when there is none. */
+  draft(current: Media): RestoredDraft {
+    return parseDraft(this.storage.get(KEYS.draft), current);
   }
 
-  saveDraft(design: Design): void {
-    this.storage.set(KEYS.draft, serializeDraft(design));
+  /** Saves the Design with the Media it is made for. */
+  saveDraft(design: Design, media: Media): void {
+    this.storage.set(KEYS.draft, serializeDraft(design, media));
   }
 }

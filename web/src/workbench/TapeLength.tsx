@@ -22,7 +22,7 @@ export function TapeLength({ state }: TapeLengthProps) {
       return;
     }
     const fixedCm = Math.round(Math.min(TAPE_MAX_MM / 10, Math.max(TAPE_MIN_MM / 10, typed)) * 100) / 100;
-    state.edit({ tapeLength: { mode: 'fixed', fixedCm } });
+    state.setTapeLength({ mode: 'fixed', fixedCm });
   };
 
   return (
@@ -33,7 +33,7 @@ export function TapeLength({ state }: TapeLengthProps) {
           type="button"
           class="btn"
           aria-pressed={design.tapeLength.mode === 'auto'}
-          onClick={() => state.edit({ tapeLength: { ...design.tapeLength, mode: 'auto' } })}
+          onClick={() => state.setTapeLength({ ...design.tapeLength, mode: 'auto' })}
         >
           {t.t('statusbar.lengthAuto')}
         </button>
@@ -42,7 +42,7 @@ export function TapeLength({ state }: TapeLengthProps) {
           class="btn"
           aria-pressed={design.tapeLength.mode === 'fixed'}
           // A Fixed length starts from the length shown, so switching changes nothing on the label.
-          onClick={() => state.edit({ tapeLength: { mode: 'fixed', fixedCm: Math.round(lengthCm * 100) / 100 } })}
+          onClick={() => state.setTapeLength({ mode: 'fixed', fixedCm: Math.round(lengthCm * 100) / 100 })}
         >
           {t.t('statusbar.lengthFixed')}
         </button>

@@ -3,10 +3,14 @@ import { ApiError } from '../api/ApiError.ts';
 import { renderTestPattern } from '../calibration/testPattern.ts';
 import type { DeviceApi } from '../api/DeviceApi.ts';
 import type { Job, PrinterKind } from '../api/Job.ts';
-import type { Design } from '../design/Design.ts';
+import type { Design, TapeLength } from '../design/Design.ts';
 import type { DesignImage } from '../design/DesignImage.ts';
 import type { Layout } from '../design/Layout.ts';
 import { FitModel } from '../design/FitModel.ts';
+import { freeElementId } from '../design/freeElementId.ts';
+import { followMedia, NEW_TEXT_FORMAT, textTemplateText, type TextFormat } from '../design/newDesign.ts';
+import type { TextElement } from '../design/TextElement.ts';
+import type { TextLayout } from '../design/TextLayout.ts';
 import type { TextMeasure } from '../design/TextMeasure.ts';
 import type { DotMask } from '../image/DotMask.ts';
 import { toDots } from '../image/toDots.ts';
@@ -29,12 +33,15 @@ export const MIN_COPIES = 1;
 export const MAX_COPIES = 99;
 
 /**
- * What the Workbench shows and edits: the Design (saved as the Draft on every edit, without its Image), the selected
+ * What the Workbench shows and edits: the Design (saved as the Draft on every edit), the docked Image (kept for
+ * the session only), the selected
  * Media and Tape type, copies, the latest status poll and Print. Components read the signals and call
  * the methods; nothing here touches the DOM, apart from the renderer's offscreen canvas on Print.
  */
 export class WorkbenchState {
   readonly design: Signal<Design>;
+  /** The one docked Image, until Images become Elements. Never part of the Draft. */
+  readonly image = signal<DesignImage | null>(null);
   readonly media = signal<Media>(MEDIA[0]);
   readonly tapeType = signal<TapeType>(TAPE_TYPES[0]);
   readonly copies = signal(MIN_COPIES);
@@ -48,6 +55,18 @@ export class WorkbenchState {
 
   readonly printer = computed<PrinterKind>(() => (this.media.value.kind === 'tape' ? 'tape' : 'label'));
   readonly layout: ReadonlySignal<Layout>;
+  /**
+   * The Text the toolbar and the canvas edit: the Design's first Text. A Design without one gets the *Text*
+   * Template's Text on the first edit.
+   */
+  readonly text = computed<TextElement>(
+    () => this.design.value.elements.find((element) => element.kind === 'text') ?? textTemplateText(freeElementId(new Set(this.design.value.elements.map((element) => element.id))), NEW_TEXT_FORMAT, this.media.value),
+  );
+  /** How the edited Text is laid out. */
+  readonly textLayout = computed<TextLayout>(() => {
+    const id = this.text.value.id;
+    return this.layout.value.texts.find((text) => text.id === id) ?? this.fitModel.layout({ ...this.design.value, elements: [this.text.value] }, this.media.value).texts[0]!;
+  });
   /**
    * What keeps the device from printing, in blocker order, or `null` when it is ready for a job.
    * The printer status and the summary line both read it.
@@ -119,6 +138,8 @@ export class WorkbenchState {
   private printedTimer: ReturnType<typeof setTimeout> | undefined;
   /** The last Image drawn as dots, kept while picture, size and Photo stay the same. */
   private dotsCache: { readonly key: readonly unknown[]; readonly mask: DotMask } | null = null;
+  /** The Media the Design is made for, saved with it in the Draft. */
+  private designMedia: Media;
 
   constructor(
     private readonly api: DeviceApi,
@@ -128,39 +149,78 @@ export class WorkbenchState {
     private readonly printedMs = 1500,
   ) {
     this.fitModel = new FitModel(measure);
-    this.design = signal<Design>(settings.draft());
-    this.layout = computed(() => this.fitModel.layout(this.design.value, this.media.value));
+    const draft = settings.draft(this.media.value);
+    this.design = signal<Design>(draft.design);
+    this.designMedia = MEDIA.find((media) => media.id === draft.mediaId) ?? this.media.value;
+    this.followMedia(this.media.value);
+    this.layout = computed(() => this.fitModel.layout(this.design.value, this.media.value, this.image.value));
   }
 
-  /** Changes the Design as a whole block and saves the Draft. */
-  edit(changes: Partial<Design>): void {
+  /** Changes the edited Text's content or formatting and saves the Draft. */
+  editText(changes: Partial<TextFormat>): void {
+    const text = { ...this.text.value, ...changes };
+    const elements = this.design.value.elements;
+    const index = elements.findIndex((element) => element.id === text.id);
+    this.edit({ elements: index < 0 ? [...elements, text] : elements.map((element, i) => (i === index ? text : element)) });
+  }
+
+  setTapeLength(tapeLength: TapeLength): void {
+    this.edit({ tapeLength });
+  }
+
+  /** Changes the Design and saves the Draft. */
+  private edit(changes: Partial<Design>): void {
     this.design.value = { ...this.design.value, ...changes };
-    this.settings.saveDraft(this.design.value);
+    this.saveDraft();
+    this.edited();
+  }
+
+  /** Any edit, to the Design or the Image: messages about the last one go. */
+  private edited(): void {
     this.imageUnreadable.value = false;
     this.printError.value = null;
     this.dropBanner();
   }
+
+  private saveDraft(): void {
+    this.settings.saveDraft(this.design.value, this.designMedia);
+  }
+
+  /** A single-Text Design made for another Media becomes this one's *Text* Template, and is saved for it. */
+  private followMedia(media: Media): void {
+    if (media.id === this.designMedia.id) {
+      return;
+    }
+    const followed = followMedia(this.design.value, media);
+    if (followed !== this.design.value) {
+      this.design.value = followed;
+      this.designMedia = media;
+      this.saveDraft();
+    }
+  }
+
 
   /**
    * Puts a decoded picture in as the Image. A new Image starts at the start of the Media, as tall as the
    * band and cut sharp; a replaced one keeps its side, size and Photo.
    */
   addImage(source: RgbaImage): void {
-    const current = this.design.value.image;
-    this.edit({
-      image: current === null ? { source, side: 'left', heightMm: bandMm(this.media.value), photo: false } : { ...current, source },
-    });
+    const current = this.image.value;
+    this.image.value = current === null ? { source, side: 'left', heightMm: bandMm(this.media.value), photo: false } : { ...current, source };
+    this.edited();
   }
 
   editImage(changes: Partial<Omit<DesignImage, 'source'>>): void {
-    const current = this.design.value.image;
+    const current = this.image.value;
     if (current !== null) {
-      this.edit({ image: { ...current, ...changes } });
+      this.image.value = { ...current, ...changes };
+      this.edited();
     }
   }
 
   removeImage(): void {
-    this.edit({ image: null });
+    this.image.value = null;
+    this.edited();
   }
 
   /**
@@ -168,7 +228,7 @@ export class WorkbenchState {
    * when the picture, its size in dots or Photo change, so typing never redraws it.
    */
   imageDots(): DotMask | null {
-    const image = this.design.value.image;
+    const image = this.image.value;
     const placed = this.layout.value.image;
     if (image === null || placed === null) {
       return null;
@@ -185,18 +245,19 @@ export class WorkbenchState {
     this.imageUnreadable.value = true;
   }
 
-  /** Switching keeps the text and all formatting; Fit re-fits to the new band. */
+  /** A single Text keeps its text and formatting and becomes the new Media's *Text* Template; Fit re-fits to it. */
   selectMedia(media: Media): void {
     this.picked = true;
     if (media.id !== this.media.value.id) {
       this.dropBanner();
     }
     this.media.value = media;
+    this.followMedia(media);
     this.printError.value = null;
     // The Image shrinks to a narrower band, and stays that size when switching back.
-    const image = this.design.value.image;
+    const image = this.image.value;
     if (image !== null && image.heightMm > bandMm(media)) {
-      this.design.value = { ...this.design.value, image: { ...image, heightMm: bandMm(media) } };
+      this.image.value = { ...image, heightMm: bandMm(media) };
     }
   }
 
@@ -231,6 +292,7 @@ export class WorkbenchState {
     }
     const selection = lastPrintedSelection(lastMedia ?? {});
     this.media.value = selection.media;
+    this.followMedia(selection.media);
     this.tapeType.value = selection.tapeType;
   }
 
@@ -297,7 +359,7 @@ export class WorkbenchState {
     const tapeType = this.tapeType.value;
     let snapshot: PrintSnapshot;
     try {
-      const raster = rasterize(render(this.design.value, media, this.measure).image);
+      const raster = rasterize(render(this.design.value, media, { measure: this.measure, image: this.image.value }).image);
       snapshot = {
         media,
         tapeType,

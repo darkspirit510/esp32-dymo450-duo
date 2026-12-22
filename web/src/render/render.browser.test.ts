@@ -1,15 +1,21 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { GoldenFile } from '../../tests/GoldenFile.ts';
 import type { Design } from '../design/Design.ts';
-import { NEW_DESIGN } from '../design/newDesign.ts';
+import type { DesignImage } from '../design/DesignImage.ts';
+import { followMedia } from '../design/newDesign.ts';
 import { loadBundledFonts } from '../fonts/loadBundledFonts.ts';
 import { mediaById } from '../media/catalogue.ts';
+import { BrowserSettings } from '../persistence/BrowserSettings.ts';
 import type { Raster } from '../raster/Raster.ts';
 import { rasterize } from '../raster/rasterize.ts';
+import { textDesign } from '../testing/textDesign.ts';
 import { render } from './render.ts';
 
-function design(changes: Partial<Design>): Design {
-  return { ...NEW_DESIGN, ...changes };
+/** The v1 text block's formatting: what a golden case changes from the New Design defaults. */
+type V1Changes = Parameters<typeof textDesign>[0];
+
+function design(changes: V1Changes): Design {
+  return textDesign(changes);
 }
 
 const fixed = (cm: number) => ({ tapeLength: { mode: 'fixed', fixedCm: cm } }) as const;
@@ -69,10 +75,15 @@ function source(rows: readonly string[]) {
 
 const DOTS_PER_MM_TAPE = 180 / 25.4;
 
+/** A docked Image at the start, as tall as the band allows, cut sharp. */
+function docked(picture: DesignImage['source']): DesignImage {
+  return { source: picture, side: 'left', heightMm: 100, photo: false };
+}
+
 describe('render with an Image', () => {
   it('draws the Image on whole dots where the layout places it', () => {
     // Black then white pixel across 12 mm tape: each becomes a 64 × 64 dot block.
-    const label = render(design({ image: { source: source(['#.']), side: 'left', heightMm: 100, photo: false } }), mediaById('tape-12'));
+    const label = render(design({}), mediaById('tape-12'), { image: docked(source(['#.'])) });
     const raster = rasterize(label.image);
     const start = Math.round(label.layout.image!.x * DOTS_PER_MM_TAPE);
 
@@ -82,8 +93,9 @@ describe('render with an Image', () => {
 
   it('clips an Image wider than the frame at the frame', () => {
     const label = render(
-      design({ image: { source: source(['#'.repeat(40)]), side: 'left', heightMm: 100, photo: false }, ...fixed(4) }),
+      design(fixed(4)),
       mediaById('tape-12'),
+      { image: docked(source(['#'.repeat(40)])) },
     );
     const rows = blackRows(rasterize(label.image));
 
@@ -94,8 +106,9 @@ describe('render with an Image', () => {
 
   it('draws the text beside the Image, after the gap', () => {
     const label = render(
-      design({ text: 'Test', image: { source: source(['#']), side: 'left', heightMm: 100, photo: false } }),
+      design({ text: 'Test' }),
       mediaById('tape-12'),
+      { image: docked(source(['#'])) },
     );
     const rows = blackRows(rasterize(label.image));
     const imageEnd = Math.round((label.layout.image!.x + label.layout.image!.width) * DOTS_PER_MM_TAPE);
@@ -107,7 +120,7 @@ describe('render with an Image', () => {
 });
 
 /** Dummy text only. Each golden is `rasterize(render(design))` as a binary PBM, compared exactly. */
-const GOLDENS: readonly (readonly [name: string, media: string, design: Partial<Design>])[] = [
+const GOLDENS: readonly (readonly [name: string, media: string, design: V1Changes])[] = [
   ['tape-12-fit-centre', 'tape-12', { text: 'Test' }],
   ['tape-12-two-lines-centre-block', 'tape-12', { text: 'Nr. 7\nKabel HDMI 2 m', horizontalAlign: 'center-block' }],
   ['tape-24-three-lines-shrink-right', 'tape-24', { text: 'Keller\nRegal 3\nFach 12', fit: 'shrink-to-fit', sizePt: 36, horizontalAlign: 'right' }],
@@ -127,6 +140,38 @@ const GOLDENS: readonly (readonly [name: string, media: string, design: Partial<
 describe('rasterizer goldens', () => {
   it.each(GOLDENS)('%s', async (name, id, changes) => {
     const pbm = rasterize(render(design(changes), mediaById(id)).image).toPbm();
+
+    await new GoldenFile(`web/src/render/goldens/${name}.pbm`).expectBytes(pbm);
+  });
+});
+
+/** A v1 Draft as the v1 app stored it: every field of the text block, New Design defaults where unchanged. */
+function v1Draft(changes: V1Changes): string {
+  return JSON.stringify({
+    version: 1,
+    text: '',
+    font: 'Arimo',
+    bold: false,
+    italic: false,
+    underline: false,
+    sizePt: 12,
+    fit: 'fit',
+    horizontalAlign: 'center',
+    verticalAlign: 'middle',
+    tapeLength: { mode: 'auto', fixedCm: 4 },
+    ...changes,
+  });
+}
+
+/** Restores a stored Draft the way the Workbench does on load, then on the Media it opens on. */
+function restored(json: string, id: string): Design {
+  const storage = { getItem: () => json } as unknown as Storage;
+  return followMedia(new BrowserSettings(() => storage).draft(mediaById('tape-12')).design, mediaById(id));
+}
+
+describe('rasterizer goldens through a v1 Draft and its migration', () => {
+  it.each(GOLDENS)('%s', async (name, id, changes) => {
+    const pbm = rasterize(render(restored(v1Draft(changes), id), mediaById(id)).image).toPbm();
 
     await new GoldenFile(`web/src/render/goldens/${name}.pbm`).expectBytes(pbm);
   });
