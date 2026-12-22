@@ -96,9 +96,9 @@ describe('Workbench', () => {
 
   it('warns with an amber chip when text is clipped, without blocking Print', async () => {
     const screen = await renderApp();
+    await screen.getByRole('textbox', { name: 'Label text' }).fill('Too big');
     await screen.getByRole('button', { name: 'None' }).click();
     await screen.getByRole('combobox', { name: 'Size' }).selectOptions('72');
-    await screen.getByRole('textbox', { name: 'Label text' }).fill('Too big');
 
     await expect.element(screen.getByRole('button', { name: 'Text is clipped' })).toBeVisible();
     await expect.element(screen.getByRole('button', { name: 'Print', exact: true })).toBeEnabled();
@@ -127,7 +127,7 @@ describe('Workbench', () => {
 
     const second = await renderApp();
     await expect.element(second.getByRole('textbox', { name: 'Label text' })).toHaveValue('Kept\ntext');
-    await expect.element(second.getByRole('button', { name: 'Italic' })).toHaveAttribute('aria-pressed', 'true');
+    await expect.element(second.getByRole('textbox', { name: 'Label text' })).toHaveStyle({ fontStyle: 'italic' });
   });
 
   it('draws cm rulers along the top and left edges', async () => {
@@ -206,10 +206,11 @@ describe('Image', () => {
   it('shows what runs past the end of the label faded, behind a dashed line that is never printed', async () => {
     const screen = await renderApp();
     await screen.getByRole('button', { name: /Address · 28 × 89 mm/ }).click();
-    await screen.getByRole('button', { name: 'None' }).click();
+    // Fit keeps the long text on the label until None draws it at its chosen size.
+    await screen.getByRole('textbox', { name: 'Label text' }).fill('W'.repeat(40));
     expect(screen.container.querySelector('.label-end')).toBeNull();
 
-    await screen.getByRole('textbox', { name: 'Label text' }).fill('W'.repeat(40));
+    await screen.getByRole('button', { name: 'None' }).click();
 
     await expect.poll(() => screen.container.querySelectorAll('.label-end').length).toBe(2);
     expect(screen.container.querySelector('.overflow')).not.toBeNull();
@@ -518,10 +519,10 @@ describe('Review fixes', () => {
 
   it('steps A+ from the chosen size under Shrink to fit', async () => {
     const screen = await renderApp();
+    await screen.getByRole('textbox', { name: 'Label text' }).fill('A long line that has to shrink');
     await screen.getByRole('button', { name: 'None' }).click();
     await screen.getByRole('combobox', { name: 'Size' }).selectOptions('24');
     await screen.getByRole('button', { name: 'Shrink to fit' }).click();
-    await screen.getByRole('textbox', { name: 'Label text' }).fill('A long line that has to shrink');
 
     await screen.getByRole('button', { name: 'Larger (A+)' }).click();
 

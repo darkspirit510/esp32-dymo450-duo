@@ -277,6 +277,24 @@ input[readonly] {
   border-bottom: 1px solid var(--line);
 }
 
+.toolbar .context {
+  display: contents;
+}
+
+.nothing-selected {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* The arrange group sits at the right end of the row. */
+.toolbar .arrange {
+  margin-left: auto;
+}
+
+.top-bar .history {
+  margin-left: auto;
+}
+
 .status-bar {
   border-top: 1px solid var(--line);
   padding: 8px 16px;
@@ -485,10 +503,114 @@ input[readonly] {
   pointer-events: none;
 }
 
-.selected-outline {
+/* ---------- selecting and placing Elements (never printed) ---------- */
+.selection-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* An Element's invisible hit area, in list order over the label. */
+.hit {
+  position: absolute;
+  pointer-events: auto;
+  cursor: move;
+  touch-action: none;
+}
+
+.selection {
   position: absolute;
   outline: 1.5px solid var(--accent);
-  outline-offset: 3px;
+  outline-offset: 2px;
+  pointer-events: none;
+}
+
+.selection.locked {
+  outline: 1.5px dashed #8a96a3;
+}
+
+.locked-badge {
+  position: absolute;
+  left: -2px;
+  bottom: calc(100% + 6px);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #8a96a3;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.locked-badge .icon {
+  width: 12px;
+  height: 12px;
+}
+
+.handle {
+  --size: 10px;
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+  border: 1.5px solid var(--accent);
+  border-radius: 2px;
+  background: var(--panel);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+/* A finger gets a 44 px hit area round each handle. */
+@media (pointer: coarse) {
+  .handle::before {
+    content: '';
+    position: absolute;
+    inset: calc((44px - var(--size)) / -2);
+  }
+}
+
+.handle-nw { left: 0; top: 0; cursor: nwse-resize; }
+.handle-n { left: 50%; top: 0; cursor: ns-resize; }
+.handle-ne { left: 100%; top: 0; cursor: nesw-resize; }
+.handle-e { left: 100%; top: 50%; cursor: ew-resize; }
+.handle-se { left: 100%; top: 100%; cursor: nwse-resize; }
+.handle-s { left: 50%; top: 100%; cursor: ns-resize; }
+.handle-sw { left: 0; top: 100%; cursor: nesw-resize; }
+.handle-w { left: 0; top: 50%; cursor: ew-resize; }
+
+/* Snapping guides while moving or resizing. */
+.snap-guide {
+  position: absolute;
+  background: #e0359a;
+  pointer-events: none;
+}
+
+.snap-guide.along {
+  top: 0;
+  width: 1px;
+}
+
+.snap-guide.across {
+  left: 0;
+  height: 1px;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 96px;
+  transform: translateX(-50%);
+  max-width: min(90vw, 480px);
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--panel);
+  font-size: 13px;
+  box-shadow: var(--shadow);
+  z-index: 20;
   pointer-events: none;
 }
 
@@ -565,9 +687,15 @@ input[readonly] {
   flex-wrap: wrap;
 }
 
-.readout-warning {
-  color: var(--warn);
-  font-weight: 600;
+/* The Workbench's readout, at the left of the status bar. */
+.box-readout {
+  display: inline-flex;
+  gap: 10px;
+  min-width: 15em;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: pre;
 }
 
 /* ---------- footer ---------- */

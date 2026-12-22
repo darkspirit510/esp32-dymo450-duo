@@ -1,3 +1,4 @@
+import { useEffect } from 'preact/hooks';
 import { Footer } from './Footer.tsx';
 import { LabelCanvas } from './LabelCanvas.tsx';
 import { MediaPicker } from './MediaPicker.tsx';
@@ -5,6 +6,7 @@ import { StatusBar } from './StatusBar.tsx';
 import { Toolbar } from './Toolbar.tsx';
 import { TopBar } from './TopBar.tsx';
 import { WaitingDialog } from './WaitingDialog.tsx';
+import { handleWorkbenchKey } from './workbenchKeys.ts';
 import type { WorkbenchState } from './WorkbenchState.ts';
 
 interface WorkbenchProps {
@@ -14,10 +16,17 @@ interface WorkbenchProps {
 }
 
 /**
- * The Workbench on iPad and laptop: top bar, media sidebar, toolbar, canvas and status bar, footer.
+ * The Workbench on iPad and laptop: top bar, media sidebar, toolbar, canvas and status bar, footer, and the
+ * keys for Undo/Redo, nudging, Duplicate and Delete.
  * In portrait and narrow windows the sidebar becomes a strip under the top bar (CSS).
  */
 export function Workbench({ state, showRulers, onOpenSettings }: WorkbenchProps) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => handleWorkbenchKey(state, event);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [state]);
+
   return (
     <div class="workbench">
       <TopBar state={state} onOpenSettings={onOpenSettings} />

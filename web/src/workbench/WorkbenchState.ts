@@ -80,6 +80,8 @@ export class WorkbenchState {
   readonly drawnBoxes = computed(() => drawnBoxes(this.layout.value));
   /** A short message over the canvas, e.g. why a Locked Element didn't move; it goes by itself. */
   readonly toast = signal<MessageKey | null>(null);
+  /** Counts the requests to start typing in the selected Text; the canvas then puts the caret in its box. */
+  readonly typingRequest = signal(0);
 
   readonly printer = computed<PrinterKind>(() => (this.media.value.kind === 'tape' ? 'tape' : 'label'));
   readonly layout: ReadonlySignal<Layout>;
@@ -210,6 +212,13 @@ export class WorkbenchState {
       this.history.breakRun();
     }
     this.selected.value = selected;
+  }
+
+  /** A tap on the selected Text, a double-click or Enter: typing starts in its box. Locked Texts take typing too. */
+  startTyping(): void {
+    if (this.selectedElement.value?.kind === 'text') {
+      this.typingRequest.value += 1;
+    }
   }
 
   /** Takes the last edit back. */
