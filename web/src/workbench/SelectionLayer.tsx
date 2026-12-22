@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Box } from '../design/Box.ts';
 import type { DesignElement } from '../design/DesignElement.ts';
 import { useI18n } from '../i18n/I18nContext.ts';
@@ -40,6 +40,9 @@ interface SelectionLayerProps {
 export function SelectionLayer({ state, s, acrossMm, manipulate, typing, edited }: SelectionLayerProps) {
   const t = useI18n();
   const [guides, setGuides] = useState<SnapTargets | null>(null);
+  // Stops the drag in progress, if any, so a canvas that goes away mid-drag leaves no listeners behind.
+  const stopDrag = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopDrag.current?.(), []);
   const boxes = state.drawnBoxes.value;
   const selected = state.selectedElement.value;
   const selectedBox = selected === null ? undefined : boxes.get(selected.id);
@@ -48,8 +51,12 @@ export function SelectionLayer({ state, s, acrossMm, manipulate, typing, edited 
     if (event.button !== 0) {
       return;
     }
-    event.preventDefault();
+    // On the phone a swipe that starts on an Element still scrolls long tape.
+    if (manipulate) {
+      event.preventDefault();
+    }
     event.stopPropagation();
+    stopDrag.current?.();
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
@@ -86,13 +93,17 @@ export function SelectionLayer({ state, s, acrossMm, manipulate, typing, edited 
       setGuides(snapped.guides);
       state.placeElement(element.id, snapped.box, run);
     };
+    const stop = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      stopDrag.current = null;
+    };
     const end = (ended: PointerEvent) => {
       if (ended.pointerId !== event.pointerId) {
         return;
       }
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', end);
-      window.removeEventListener('pointercancel', end);
+      stop();
       setGuides(null);
       if (!dragging && wasSelected && handle === null && ended.type === 'pointerup') {
         state.startTyping();
@@ -101,6 +112,7 @@ export function SelectionLayer({ state, s, acrossMm, manipulate, typing, edited 
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', end);
     window.addEventListener('pointercancel', end);
+    stopDrag.current = stop;
   };
 
   return (
@@ -115,7 +127,11 @@ export function SelectionLayer({ state, s, acrossMm, manipulate, typing, edited 
             key={element.id}
             class="hit"
             data-hit={element.id}
-            style={{ ...pxRect(hitBox(box, s), s), pointerEvents: typing === element.id ? 'none' : undefined }}
+            style={{
+              ...pxRect(hitBox(box, s), s),
+              pointerEvents: typing === element.id ? 'none' : undefined,
+              touchAction: manipulate ? undefined : 'pan-x pan-y',
+            }}
             onPointerDown={(event) => press(event, element, null)}
           />
         );

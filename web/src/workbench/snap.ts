@@ -1,5 +1,5 @@
 import type { Box } from '../design/Box.ts';
-import type { Handle } from './dragBox.ts';
+import { MIN_BOX_MM, type Handle } from './dragBox.ts';
 
 /** Lines along each axis a moved or resized box snaps to, in mm: `x` along the label, `y` across it. */
 export interface SnapTargets {
@@ -88,7 +88,8 @@ export function snapResize(box: Box, handle: Handle, targets: SnapTargets, toler
       }
     }
   }
-  if (w <= 0 || h <= 0) {
+  // Snapping never makes a dragged side smaller than a box may be.
+  if ((guidesX.length > 0 && w < MIN_BOX_MM) || (guidesY.length > 0 && h < MIN_BOX_MM)) {
     return { box, guides: { x: [], y: [] } };
   }
   return { box: { x, y, w, h }, guides: { x: guidesX, y: guidesY } };

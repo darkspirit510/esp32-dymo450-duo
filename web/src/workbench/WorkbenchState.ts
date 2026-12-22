@@ -334,10 +334,14 @@ export class WorkbenchState {
     this.replaceElement({ ...line, orientation, box: { x: x + (w - h) / 2, y: y + (h - w) / 2, w: h, h: w } });
   }
 
-  /** Thinner (-1) or Thicker (+1) by 0.1 mm about the Line's centre, within 0.1–5 mm; formatting, like the style. */
+  /** Thinner (-1) or Thicker (+1) by 0.1 mm about the Line's centre, within 0.1–5 mm. It changes the box, so a Locked Line stays. */
   stepLineThickness(steps: number): void {
     const line = this.selectedLine();
     if (line === null) {
+      return;
+    }
+    if (line.locked) {
+      this.refuseLocked();
       return;
     }
     const horizontal = line.orientation === 'horizontal';
@@ -403,7 +407,12 @@ export class WorkbenchState {
 
   /** Where new Elements go on the selected Media, around the ones already drawn. */
   private placement(): PlacementContext {
-    return { media: this.media.value, printableArea: this.layout.value.printableArea, boxes: [...this.drawnBoxes.value.values()] };
+    const { printableArea, image } = this.layout.value;
+    const boxes = [...this.drawnBoxes.value.values()];
+    if (image !== null) {
+      boxes.push({ x: image.x, y: image.y, w: image.width, h: image.height });
+    }
+    return { media: this.media.value, printableArea, boxes };
   }
 
   /** A warning chip was clicked: selects the first Element it names. */
@@ -417,8 +426,12 @@ export class WorkbenchState {
 
   /** Changes the Design and saves the Draft, as an Undo step of its own or of the run `run` names. */
   private edit(changes: Partial<Design>, run: string | null = null): void {
+    const design = { ...this.design.value, ...changes };
+    if (JSON.stringify(design) === JSON.stringify(this.design.value)) {
+      return;
+    }
     this.history.record(this.design.value, run);
-    this.design.value = { ...this.design.value, ...changes };
+    this.design.value = design;
     this.saveDraft();
     this.edited();
   }
@@ -434,15 +447,21 @@ export class WorkbenchState {
     this.settings.saveDraft(this.design.value, this.designMedia);
   }
 
-  /** A single-Text Design made for another Media becomes this one's *Text* Template, and is saved for it. */
-  private followMedia(media: Media): void {
+  /**
+   * A single-Text Design made for another Media becomes this one's *Text* Template, and is saved for it. When the
+   * user picked the Media, Undo takes that back (the Text's box included); on opening there is nothing to undo.
+   */
+  private followMedia(media: Media, undoable = false): void {
     if (media.id === this.designMedia.id) {
       return;
     }
     const followed = followMedia(this.design.value, media);
     if (followed !== this.design.value) {
-      // Undo can't bring back a Design made for the other Media.
-      this.history.clear();
+      if (undoable) {
+        this.history.record(this.design.value, null);
+      } else {
+        this.history.clear();
+      }
       this.design.value = followed;
       this.designMedia = media;
       this.saveDraft();
@@ -502,7 +521,7 @@ export class WorkbenchState {
       this.dropBanner();
     }
     this.media.value = media;
-    this.followMedia(media);
+    this.followMedia(media, true);
     this.printError.value = null;
     // The Image shrinks to a narrower band, and stays that size when switching back.
     const image = this.image.value;

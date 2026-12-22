@@ -53,6 +53,12 @@ describe('snapResize', () => {
     expect(snapped.guides).toEqual({ x: [60], y: [] });
   });
 
+  it('does not snap a box below 1 mm', () => {
+    const box = { x: 59.5, y: 2, w: 1, h: 5 };
+
+    expect(snapResize(box, 'w', targets, 0.6)).toEqual({ box, guides: { x: [], y: [] } });
+  });
+
   it('snaps the top edge of a north handle, keeping the bottom', () => {
     const snapped = snapResize({ x: 10, y: 1.8, w: 20, h: 10 }, 'n', targets, 0.5);
 

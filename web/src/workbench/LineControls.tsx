@@ -46,11 +46,11 @@ export function LineControls({ state, line }: LineControlsProps) {
         ))}
       </span>
       <span class="group">
-        <button type="button" class="btn" onClick={() => state.stepLineThickness(-1)}>
+        <button type="button" class="btn" disabled={line.locked} onClick={() => state.stepLineThickness(-1)}>
           {t.t('line.thinner')}
         </button>
         <span class="value">{t.t('line.thickness', { mm: t.number(thickness, 1) })}</span>
-        <button type="button" class="btn" onClick={() => state.stepLineThickness(1)}>
+        <button type="button" class="btn" disabled={line.locked} onClick={() => state.stepLineThickness(1)}>
           {t.t('line.thicker')}
         </button>
       </span>

@@ -485,6 +485,31 @@ describe('WorkbenchState Line controls', () => {
     }
     expect(state.selectedElement.value!.box!.h).toBeCloseTo(0.1);
   });
+
+  it('keeps the thickness of a Locked Line, since that is its size, and says so', () => {
+    const state = withLine();
+    state.toggleLock();
+
+    state.stepLineThickness(1);
+
+    expect(state.selectedElement.value!.box).toEqual({ x: 10, y: 14, w: 30, h: 0.5 });
+    expect(state.toast.value).toBe('canvas.lockedToast');
+  });
+});
+
+describe('WorkbenchState new Elements on tape', () => {
+  it('appends a new Text after the docked Image too', () => {
+    const { state } = workbench();
+    state.selectMedia(mediaById('tape-12'));
+    state.editText({ text: 'Fach' });
+    state.addImage(PICTURE);
+    state.editImage({ side: 'right' });
+    const image = state.layout.value.image!;
+
+    state.addText();
+
+    expect(state.selectedElement.value?.box?.x).toBeCloseTo(image.x + image.width + 2);
+  });
 });
 
 describe('WorkbenchState Undo and Redo', () => {
@@ -589,12 +614,27 @@ describe('WorkbenchState Undo and Redo', () => {
     expect(state.text.value.text).toBe('');
   });
 
-  it('forgets Undo when a Media switch turns the single Text into the new Media’s Template', () => {
+  it('takes back a Media switch that turned the single Text into the new Media’s Template, box included', () => {
     const { state } = workbench();
+    state.selectMedia(mediaById('tape-12'));
     state.editText({ text: 'Fach' });
+    state.placeElement('e1', { x: 20, y: 1, w: 30, h: 8 });
 
     state.selectMedia(PAPER);
+    expect(state.text.value.box).toBeNull();
+    state.undo();
 
-    expect(state.canUndo.value).toBe(false);
+    expect(state.text.value).toMatchObject({ text: 'Fach', box: { x: 20, y: 1, w: 30, h: 8 } });
+  });
+
+  it('records no step for an edit that changes nothing, so Redo stays', () => {
+    const { state } = onPaper();
+    state.select('cut');
+    state.setLineStyle('dashed');
+    state.undo();
+
+    state.setLineStyle('solid');
+
+    expect(state.canRedo.value).toBe(true);
   });
 });
