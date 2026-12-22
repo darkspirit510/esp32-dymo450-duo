@@ -5,6 +5,7 @@ import type { DesignElement } from '../design/DesignElement.ts';
 import type { FieldRef } from '../design/FieldRef.ts';
 import { TAPE_MAX_MM, TAPE_MIN_MM } from '../design/FitModel.ts';
 import { FONT_FAMILIES } from '../design/FontFamily.ts';
+import { freeElementId } from '../design/freeElementId.ts';
 import { FONT_SIZES_PT } from '../design/fontSizes.ts';
 import type { ImageElement } from '../design/ImageElement.ts';
 import { LINE_ORIENTATIONS, LINE_STYLES, type LineElement } from '../design/LineElement.ts';
@@ -168,15 +169,11 @@ function withIds(elements: readonly DesignElement[]): DesignElement[] {
     kept.add(element.id);
     return true;
   });
-  let next = 1;
   return elements.map((element, i) => {
     if (keeps[i] === true) {
       return element;
     }
-    while (kept.has(`e${next}`)) {
-      next++;
-    }
-    const id = `e${next}`;
+    const id = freeElementId(kept);
     kept.add(id);
     return { ...element, id };
   });

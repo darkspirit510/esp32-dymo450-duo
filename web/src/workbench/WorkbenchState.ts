@@ -7,6 +7,7 @@ import type { Design, TapeLength } from '../design/Design.ts';
 import type { DesignImage } from '../design/DesignImage.ts';
 import type { Layout } from '../design/Layout.ts';
 import { FitModel } from '../design/FitModel.ts';
+import { freeElementId } from '../design/freeElementId.ts';
 import { followMedia, NEW_TEXT_FORMAT, textTemplateText, type TextFormat } from '../design/newDesign.ts';
 import type { TextElement } from '../design/TextElement.ts';
 import type { TextLayout } from '../design/TextLayout.ts';
@@ -59,7 +60,7 @@ export class WorkbenchState {
    * Template's Text on the first edit.
    */
   readonly text = computed<TextElement>(
-    () => this.design.value.elements.find((element) => element.kind === 'text') ?? textTemplateText(this.freeId(), NEW_TEXT_FORMAT, this.media.value),
+    () => this.design.value.elements.find((element) => element.kind === 'text') ?? textTemplateText(freeElementId(new Set(this.design.value.elements.map((element) => element.id))), NEW_TEXT_FORMAT, this.media.value),
   );
   /** How the edited Text is laid out. */
   readonly textLayout = computed<TextLayout>(() => {
@@ -198,15 +199,6 @@ export class WorkbenchState {
     }
   }
 
-  /** The lowest `e<n>` no Element of the Design has. */
-  private freeId(): string {
-    const taken = new Set(this.design.value.elements.map((element) => element.id));
-    let next = 1;
-    while (taken.has(`e${next}`)) {
-      next++;
-    }
-    return `e${next}`;
-  }
 
   /**
    * Puts a decoded picture in as the Image. A new Image starts at the start of the Media, as tall as the
