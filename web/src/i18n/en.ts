@@ -187,14 +187,16 @@ export const en = {
   'canvas.fontSize': '{size} pt',
   'canvas.fittedSize': '{size} pt (fitted {fitted} pt)',
 
-  'warning.image-clipped': 'Image is clipped',
-  'warning.image-clipped.detail': 'Part of the image lies outside the printable area and will not be printed.',
   'warning.text-clipped': 'Text is clipped',
-  'warning.text-clipped.detail': 'Part of the text lies outside the printable area and will not be printed.',
-  'warning.small-text': 'Small text',
+  'warning.text-clipped.detail': "Part of the text doesn't fit its box and will not be printed.",
+  'warning.small-text': 'Text is too small',
   'warning.small-text.detail': 'Strokes are thinner than 2 dots and may break up in print.',
-  'warning.tape-maximum': 'Tape at maximum length',
+  'warning.outside': 'Element is outside the printable area',
+  'warning.outside.detail': 'Part of it lies outside the printable area and will not be printed.',
+  'warning.tape-maximum': 'Tape is at its maximum length',
   'warning.tape-maximum.detail': 'The tape cannot grow beyond 325.12 cm.',
+  /** A chip shared by several Elements. */
+  'warning.count': '{chip} ({count})',
 
   'statusbar.media': 'Media',
   'statusbar.tapeType': 'Tape type',
@@ -217,7 +219,7 @@ export const en = {
   'print.cancelling': 'Cancelling…',
 
   'footer.summary': { one: '{count} label will be printed.', other: '{count} labels will be printed.' },
-  'footer.empty': 'Nothing to print: type some text or add an image',
+  'footer.empty': 'Nothing to print: fill in the label or add something',
   'footer.copies': 'Copies',
   'footer.fewer': 'Fewer copies',
   'footer.more': 'More copies',

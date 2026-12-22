@@ -222,3 +222,71 @@ describe('WorkbenchState Design and Draft', () => {
     expect(state.textLayout.value.lines.map((line) => line.text)).toEqual(['Test']);
   });
 });
+
+describe('WorkbenchState selection and warning chips', () => {
+  const PAPER = mediaById('paper-28x89');
+  const boxedText = (id: string, text: string, box: { x: number; y: number; w: number; h: number }) => ({
+    ...textTemplateText(id, { ...NEW_TEXT_FORMAT, text, fit: 'none' as const }, PAPER),
+    box,
+    locked: false,
+  });
+
+  /** A Workbench on paper with a Line and two Texts too large for their boxes, from the Draft. */
+  function crowded(): WorkbenchState {
+    const settings = new BrowserSettings(memoryStorage());
+    settings.saveDraft(
+      {
+        elements: [
+          { id: 'cut', kind: 'line', box: { x: 10, y: 14, w: 60, h: 0.5 }, locked: false, orientation: 'horizontal', style: 'dashed' },
+          boxedText('first', 'Keller', { x: 10, y: 3, w: 4, h: 2 }),
+          boxedText('second', 'Regal', { x: 40, y: 3, w: 4, h: 2 }),
+        ],
+        tapeLength: { mode: 'auto', fixedCm: 4 },
+      },
+      PAPER,
+    );
+    const { state } = workbench(settings);
+    state.selectMedia(PAPER);
+    return state;
+  }
+
+  it('selects nothing at first, and the toolbar edits the first Text', () => {
+    const state = crowded();
+
+    expect(state.selected.value).toBeNull();
+    expect(state.text.value.id).toBe('first');
+  });
+
+  it('selects the first Element a warning chip names, and edits that Text', () => {
+    const state = crowded();
+    const clipped = state.layout.value.warnings.find((warning) => warning.kind === 'text-clipped')!;
+    expect(clipped.elements).toEqual(['first', 'second']);
+
+    state.selectWarning(clipped);
+    state.editText({ text: 'Fach' });
+
+    expect(state.selected.value).toBe('first');
+    expect(state.design.value.elements.map((element) => (element.kind === 'text' ? element.text : element.kind))).toEqual(['line', 'Fach', 'Regal']);
+  });
+
+  it('edits the selected Text', () => {
+    const state = crowded();
+
+    state.select('second');
+    state.editText({ bold: true });
+
+    expect(state.text.value).toMatchObject({ id: 'second', bold: true });
+  });
+
+  it('forgets a selection whose Element is gone', () => {
+    const state = crowded();
+    state.select('second');
+
+    state.selectMedia(mediaById('tape-12'));
+    state.selectMedia(PAPER);
+
+    expect(state.selected.value).toBe('second');
+    state.select('missing');
+    expect(state.selected.value).toBeNull();
+  });
+});

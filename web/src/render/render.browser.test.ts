@@ -2,7 +2,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { GoldenFile } from '../../tests/GoldenFile.ts';
 import type { Design } from '../design/Design.ts';
 import type { DesignImage } from '../design/DesignImage.ts';
-import { followMedia } from '../design/newDesign.ts';
+import type { DesignElement } from '../design/DesignElement.ts';
+import type { LineElement } from '../design/LineElement.ts';
+import { followMedia, NEW_TAPE_LENGTH, NEW_TEXT_FORMAT, type TextFormat } from '../design/newDesign.ts';
+import type { TextElement } from '../design/TextElement.ts';
 import { loadBundledFonts } from '../fonts/loadBundledFonts.ts';
 import { mediaById } from '../media/catalogue.ts';
 import { BrowserSettings } from '../persistence/BrowserSettings.ts';
@@ -119,6 +122,117 @@ describe('render with an Image', () => {
   });
 });
 
+function line(id: string, box: LineElement['box'], changes: Partial<LineElement> = {}): LineElement {
+  return { id, kind: 'line', box, locked: false, orientation: 'horizontal', style: 'solid', ...changes };
+}
+
+function text(id: string, box: TextElement['box'], format: Partial<TextFormat>): TextElement {
+  return { id, kind: 'text', box, locked: false, ...NEW_TEXT_FORMAT, ...format, autoWidth: false };
+}
+
+/** Elements on a fixed 10 cm tape. */
+function onTape(...elements: DesignElement[]): Design {
+  return { elements, tapeLength: fixed(10).tapeLength };
+}
+
+/** The black dots across one row. */
+function blackDots(raster: Raster, row: number): number[] {
+  return Array.from({ length: raster.width }, (_, dot) => dot).filter((dot) => raster.isBlack(row, dot));
+}
+
+// 12 mm tape at 180 dpi: 7.087 dots per mm along; across, the band starts 4.40 pt = 11 dots in, 64 dots wide.
+// The raster counts dots from the band's far edge: pixel p across is dot 63 − p.
+describe('render with Lines', () => {
+  it('draws a solid Line on whole dots along its box, its thickness centred on the box', () => {
+    // 20–50 mm = rows 142–353; 0.5 mm = 4 pixels centred on 5.25 mm (pixel 26.2 of the band): 24–27, dots 36–39.
+    const raster = rasterize(render(onTape(line('cut', { x: 20, y: 5, w: 30, h: 0.5 })), mediaById('tape-12')).image);
+
+    expect(blackRows(raster)).toEqual(Array.from({ length: 212 }, (_, i) => 142 + i));
+    expect(blackDots(raster, 200)).toEqual([36, 37, 38, 39]);
+  });
+
+  it('draws a vertical Line across its box', () => {
+    // 4 rows centred on 30.25 mm (row 214.4): rows 212–215; 2–8 mm across = pixels 3–45, dots 18–60.
+    const raster = rasterize(render(onTape(line('cut', { x: 30, y: 2, w: 0.5, h: 6 }, { orientation: 'vertical' })), mediaById('tape-12')).image);
+
+    expect(blackRows(raster)).toEqual([212, 213, 214, 215]);
+    expect(blackDots(raster, 212)).toEqual(Array.from({ length: 43 }, (_, i) => 18 + i));
+  });
+
+  it('never draws a Line thinner than 1 dot', () => {
+    const raster = rasterize(render(onTape(line('hair', { x: 20, y: 5, w: 30, h: 0.02 })), mediaById('tape-12')).image);
+
+    expect(blackDots(raster, 200)).toHaveLength(1);
+  });
+
+  it.each(['dashed', 'dotted'] as const)('leaves gaps in a %s Line, starting with ink at its start', (style) => {
+    const raster = rasterize(render(onTape(line('cut', { x: 20, y: 5, w: 30, h: 0.5 }, { style })), mediaById('tape-12')).image);
+    const rows = blackRows(raster);
+
+    expect(rows[0]).toBe(142);
+    expect(rows.length).toBeGreaterThan(60);
+    expect(rows.length).toBeLessThan(160);
+  });
+
+  it('dashes are longer than dots', () => {
+    const runs = (style: 'dashed' | 'dotted') => {
+      const rows = blackRows(rasterize(render(onTape(line('cut', { x: 20, y: 5, w: 30, h: 0.5 }, { style })), mediaById('tape-12')).image));
+      return rows.filter((row, i) => rows[i - 1] !== row - 1).length;
+    };
+
+    expect(runs('dashed')).toBeLessThan(runs('dotted'));
+  });
+});
+
+describe('render with inverted Text', () => {
+  // The frame of a fixed 10 cm tape: 10.5–89.5 mm = rows 74–634.
+  it('fills the whole box black and draws the text white', () => {
+    const raster = rasterize(render(design({ text: 'Test', invert: true, ...fixed(10) }), mediaById('tape-12')).image);
+
+    expect(blackRows(raster)[0]).toBe(74);
+    expect(blackRows(raster).at(-1)).toBe(633);
+    expect(blackDots(raster, 80)).toHaveLength(64);
+    const middle = Array.from({ length: 560 }, (_, i) => 74 + i).filter((row) => blackDots(raster, row).length < 64);
+    expect(middle.length).toBeGreaterThan(50);
+  });
+
+  it('prints nothing for an empty inverted Text', () => {
+    const raster = rasterize(render(design({ text: ' ', invert: true }), mediaById('tape-12')).image);
+
+    expect(raster.packRows().every((byte) => byte === 0)).toBe(true);
+  });
+});
+
+describe('render paints Elements in list order, last on top', () => {
+  // A 5 mm Line (the thickest) across 10–90 mm, and inverted Text inside it from 20 to 80 mm (rows 142–566).
+  const cut = line('cut', { x: 10, y: 3.5, w: 80, h: 5 });
+  const inverted = text('label', { x: 20, y: 4, w: 60, h: 4 }, { text: 'IIII', invert: true });
+  const inBox = Array.from({ length: 425 }, (_, i) => 142 + i);
+  /** Row 100 (14 mm) crosses only the Line. */
+  const lineOnly = (raster: Raster) => blackDots(raster, 100);
+
+  it('lets inverted Text knock out a Line below it', () => {
+    const raster = rasterize(render(onTape(cut, inverted), mediaById('tape-12')).image);
+
+    // Inside the box the white text cuts through the Line.
+    expect(inBox.some((row) => blackDots(raster, row).length < lineOnly(raster).length)).toBe(true);
+  });
+
+  it('draws a Line on top of inverted Text', () => {
+    const raster = rasterize(render(onTape(inverted, cut), mediaById('tape-12')).image);
+
+    expect(inBox.every((row) => blackDots(raster, row).join() === lineOnly(raster).join())).toBe(true);
+  });
+
+  it('lets a Line show through plain Text on top of it', () => {
+    const thin = line('cut', { x: 10, y: 5, w: 80, h: 0.5 });
+    const plain = text('label', { x: 20, y: 1.5, w: 60, h: 9 }, { text: 'IIII' });
+    const raster = rasterize(render(onTape(thin, plain), mediaById('tape-12')).image);
+
+    expect(Array.from({ length: 566 }, (_, i) => 71 + i).every((row) => raster.isBlack(row, 37))).toBe(true);
+  });
+});
+
 /** Dummy text only. Each golden is `rasterize(render(design))` as a binary PBM, compared exactly. */
 const GOLDENS: readonly (readonly [name: string, media: string, design: V1Changes])[] = [
   ['tape-12-fit-centre', 'tape-12', { text: 'Test' }],
@@ -140,6 +254,33 @@ const GOLDENS: readonly (readonly [name: string, media: string, design: V1Change
 describe('rasterizer goldens', () => {
   it.each(GOLDENS)('%s', async (name, id, changes) => {
     const pbm = rasterize(render(design(changes), mediaById(id)).image).toPbm();
+
+    await new GoldenFile(`web/src/render/goldens/${name}.pbm`).expectBytes(pbm);
+  });
+});
+
+/** Element Designs with no v1 counterpart, added on purpose through the `goldens` workflow. Dummy text only. */
+const ELEMENT_GOLDENS: readonly (readonly [name: string, media: string, design: Design])[] = [
+  [
+    'paper-28x89-lines',
+    'paper-28x89',
+    {
+      elements: [
+        line('solid', { x: 10, y: 6, w: 69, h: 0.5 }),
+        line('dashed', { x: 10, y: 12, w: 69, h: 1 }, { style: 'dashed' }),
+        line('dotted', { x: 10, y: 18, w: 69, h: 0.3 }, { style: 'dotted' }),
+        line('hair', { x: 10, y: 23, w: 69, h: 0.1 }),
+        line('vertical', { x: 44, y: 3, w: 2, h: 22 }, { orientation: 'vertical', style: 'dashed' }),
+      ],
+      tapeLength: NEW_TAPE_LENGTH,
+    },
+  ],
+  ['tape-12-inverted-text', 'tape-12', textDesign({ text: 'Muster', invert: true })],
+];
+
+describe('rasterizer goldens for Elements', () => {
+  it.each(ELEMENT_GOLDENS)('%s', async (name, id, elementDesign) => {
+    const pbm = rasterize(render(elementDesign, mediaById(id)).image).toPbm();
 
     await new GoldenFile(`web/src/render/goldens/${name}.pbm`).expectBytes(pbm);
   });

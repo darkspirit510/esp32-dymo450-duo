@@ -1,6 +1,12 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { FakeScenario } from '../fake-api/FakeScenario.ts';
+import type { Box } from './design/Box.ts';
+import type { DesignElement } from './design/DesignElement.ts';
+import type { LineElement } from './design/LineElement.ts';
+import { NEW_TAPE_LENGTH, NEW_TEXT_FORMAT, textTemplateText } from './design/newDesign.ts';
+import type { TextElement } from './design/TextElement.ts';
 import { loadBundledFonts } from './fonts/loadBundledFonts.ts';
+import { mediaById } from './media/catalogue.ts';
 import { fakeFetch, harness, pause, receivedJobs, renderApp } from './testing/appHarness.tsx';
 import { pictureFile } from './testing/pictureFile.ts';
 
@@ -210,12 +216,106 @@ describe('Image', () => {
   });
 });
 
+const ADDRESS = mediaById('paper-28x89');
+
+function boxedText(id: string, text: string, box: Box, changes: Partial<TextElement> = {}): TextElement {
+  return { ...textTemplateText(id, { ...NEW_TEXT_FORMAT, text, fit: 'none' }, ADDRESS), box, locked: false, ...changes };
+}
+
+function line(id: string, box: Box, changes: Partial<LineElement> = {}): LineElement {
+  return { id, kind: 'line', box, locked: false, orientation: 'horizontal', style: 'solid', ...changes };
+}
+
+/** Opens the App on the Address label with these Elements in its Draft. Elements only come from the Draft so far. */
+async function openWith(...elements: DesignElement[]) {
+  harness.settings.saveDraft({ elements, tapeLength: NEW_TAPE_LENGTH }, ADDRESS);
+  const screen = await renderApp();
+  await screen.getByRole('button', { name: /Address · 28 × 89 mm/ }).click();
+  return screen;
+}
+
+describe('Several Elements on one label', () => {
+  // Address: printable 5.842–87.376 mm along, 1.524–26.839 mm across.
+  const fits = boxedText('fits', 'Ok', { x: 10, y: 3, w: 30, h: 8 }, { fit: 'fit' });
+  const first = boxedText('first', 'Keller', { x: 10, y: 14, w: 4, h: 2 });
+  const second = boxedText('second', 'Regal', { x: 50, y: 14, w: 4, h: 2 });
+
+  it('counts the Elements on one chip and outlines each of them in amber', async () => {
+    const screen = await openWith(fits, first, second);
+
+    await expect.element(screen.getByRole('button', { name: 'Text is clipped (2)' })).toBeVisible();
+    expect(screen.container.querySelectorAll('.warn-outline')).toHaveLength(2);
+    await expect.element(screen.getByRole('button', { name: 'Print', exact: true })).toBeEnabled();
+  });
+
+  it('selects the first Element a chip names, so the toolbar and canvas edit it', async () => {
+    const screen = await openWith(fits, first, second);
+    await expect.element(screen.getByRole('textbox', { name: 'Label text' })).toHaveValue('Ok');
+
+    await screen.getByRole('button', { name: 'Text is clipped (2)' }).click();
+
+    await expect.element(screen.getByRole('textbox', { name: 'Label text' })).toHaveValue('Keller');
+  });
+
+  it('warns about an Element outside the printable area and shows the part past the label faded', async () => {
+    const screen = await openWith(fits, line('cut', { x: 60, y: 20, w: 40, h: 0.5 }));
+
+    await expect.element(screen.getByRole('button', { name: 'Element is outside the printable area' })).toBeVisible();
+    expect(screen.container.querySelectorAll('.label-end')).toHaveLength(1);
+    expect(screen.container.querySelector('.overflow .label-line')).not.toBeNull();
+  });
+
+  it('draws Lines in their style, and every Text, in list order', async () => {
+    const screen = await openWith(fits, line('cut', { x: 10, y: 20, w: 60, h: 0.5 }, { style: 'dashed' }), boxedText('other', 'Fach 2', { x: 50, y: 3, w: 30, h: 8 }));
+
+    const drawn = [...screen.container.querySelectorAll<HTMLElement>('.label .element')].map((element) => element.dataset['element']);
+    expect(drawn).toEqual(['fits', 'cut', 'other']);
+    expect(screen.container.querySelector('.label .label-line.dashed')).not.toBeNull();
+    expect(screen.container.querySelector('.label [data-element="other"]')?.textContent).toBe('Fach 2');
+  });
+
+  it('draws inverted Text as tape-coloured text on an ink-coloured box', async () => {
+    const screen = await openWith(boxedText('inverted', 'Muster', { x: 10, y: 3, w: 40, h: 10 }, { invert: true, fit: 'fit' }));
+
+    const box = screen.container.querySelector<HTMLElement>('.label [data-element="inverted"]')!;
+    expect(getComputedStyle(box).backgroundColor).toBe('rgb(17, 17, 17)');
+    await expect.element(screen.getByRole('textbox', { name: 'Label text' })).toHaveStyle({ color: 'rgb(255, 255, 255)' });
+  });
+
+  it('keeps the placeholder of an empty inverted Text in ink until it has a box to stand out on', async () => {
+    const screen = await openWith(boxedText('inverted', '', { x: 10, y: 3, w: 40, h: 10 }, { invert: true }));
+
+    await expect.element(screen.getByRole('textbox', { name: 'Label text' })).toHaveStyle({ color: 'rgb(17, 17, 17)' });
+  });
+
+  it('lets clicks through Elements drawn over the edited Text', async () => {
+    const screen = await openWith(fits, line('over', { x: 10, y: 6, w: 30, h: 2 }), boxedText('cover', 'Fach', { x: 10, y: 3, w: 30, h: 8 }));
+
+    for (const id of ['over', 'cover']) {
+      const shape = screen.container.querySelector<HTMLElement>(`.label [data-element="${id}"]`)!;
+      expect(getComputedStyle(shape).pointerEvents).toBe('none');
+    }
+  });
+
+  it('marks the 2.6 mm inset with a guide', async () => {
+    const screen = await openWith(fits);
+
+    expect(screen.container.querySelector('.label .inset-guide')).not.toBeNull();
+  });
+
+  it('prints a Line on its own', async () => {
+    const screen = await openWith(boxedText('blank', ' ', { x: 10, y: 3, w: 30, h: 8 }), line('cut', { x: 10, y: 20, w: 60, h: 0.5 }));
+
+    await expect.element(screen.getByRole('button', { name: 'Print', exact: true })).toBeEnabled();
+  });
+});
+
 describe('Print blockers and printer status', () => {
   it('disables Print for empty text', async () => {
     const screen = await renderApp();
     await screen.getByRole('textbox', { name: 'Label text' }).fill('   ');
 
-    await expect.element(screen.getByText('Nothing to print: type some text or add an image')).toBeVisible();
+    await expect.element(screen.getByText('Nothing to print: fill in the label or add something')).toBeVisible();
     await expect.element(screen.getByRole('button', { name: 'Print', exact: true })).toBeDisabled();
   });
 
