@@ -1,10 +1,10 @@
 import { beforeAll, expect, it } from 'vitest';
 import { GoldenFile } from '../../tests/GoldenFile.ts';
-import { NEW_DESIGN } from '../design/newDesign.ts';
 import { loadBundledFonts } from '../fonts/loadBundledFonts.ts';
 import { mediaById, TAPE_TYPES } from '../media/catalogue.ts';
 import { rasterize } from '../raster/rasterize.ts';
 import { render } from '../render/render.ts';
+import { textDesign } from '../testing/textDesign.ts';
 import { printQuery } from './printQuery.ts';
 
 /*
@@ -20,7 +20,7 @@ beforeAll(async () => {
 
 it('writes the packed rows and query string of "Test" on 12 mm tape, 2 copies', async () => {
   const tape12 = mediaById('tape-12');
-  const raster = rasterize(render({ ...NEW_DESIGN, text: 'Test' }, tape12).image);
+  const raster = rasterize(render(textDesign({ text: 'Test' }), tape12).image);
   const body = raster.packRows();
   const query = printQuery({ media: tape12, raster, copies: 2, tapeType: TAPE_TYPES[0] });
 
@@ -40,7 +40,7 @@ it.each([
   ['paper-51x89', 'Test Test Test\nExample 123'],
 ])('writes the rows and query string of the golden %s Design, 1 copy', async (mediaId, text) => {
   const media = mediaById(mediaId);
-  const raster = rasterize(render({ ...NEW_DESIGN, text }, media).image);
+  const raster = rasterize(render(textDesign({ text }), media).image);
   const query = printQuery({ media, raster, copies: 1, tapeType: TAPE_TYPES[0] });
 
   await new GoldenFile(`${FIXTURES}/golden-${mediaId}.query`).expectBytes(new TextEncoder().encode(query));

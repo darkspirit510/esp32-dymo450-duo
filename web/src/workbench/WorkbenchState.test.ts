@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { DeviceApi } from '../api/DeviceApi.ts';
 import type { TextMeasure } from '../design/TextMeasure.ts';
-import { mediaById } from '../media/catalogue.ts';
+import { NEW_TEXT_FORMAT, textTemplateText } from '../design/newDesign.ts';
+import { MEDIA, mediaById } from '../media/catalogue.ts';
 import { BrowserSettings } from '../persistence/BrowserSettings.ts';
 import { WorkbenchState } from './WorkbenchState.ts';
 
@@ -29,9 +30,8 @@ function memoryStorage(): () => Storage {
   return () => storage;
 }
 
-/** The Image methods never reach the device. */
-function workbench(): { state: WorkbenchState; settings: BrowserSettings } {
-  const settings = new BrowserSettings(memoryStorage());
+/** The Image and Design methods never reach the device. */
+function workbench(settings = new BrowserSettings(memoryStorage())): { state: WorkbenchState; settings: BrowserSettings } {
   return { state: new WorkbenchState({} as DeviceApi, settings, fakeMeasure), settings };
 }
 
@@ -46,7 +46,7 @@ describe('WorkbenchState Image', () => {
 
     state.addImage(PICTURE);
 
-    expect(state.design.value.image).toEqual({ source: PICTURE, side: 'left', heightMm: expect.closeTo(9.031, 3), photo: false });
+    expect(state.image.value).toEqual({ source: PICTURE, side: 'left', heightMm: expect.closeTo(9.031, 3), photo: false });
   });
 
   it('prints an Image without text', () => {
@@ -65,7 +65,7 @@ describe('WorkbenchState Image', () => {
 
     state.addImage(OTHER);
 
-    expect(state.design.value.image).toEqual({ source: OTHER, side: 'right', heightMm: 12, photo: true });
+    expect(state.image.value).toEqual({ source: OTHER, side: 'right', heightMm: 12, photo: true });
   });
 
   it('deletes the Image', () => {
@@ -74,17 +74,18 @@ describe('WorkbenchState Image', () => {
 
     state.removeImage();
 
-    expect(state.design.value.image).toBeNull();
+    expect(state.image.value).toBeNull();
   });
 
   it('never saves the Image in the Draft, while still saving the text', () => {
     const { state, settings } = workbench();
-    state.edit({ text: 'Box 3' });
+    state.editText({ text: 'Box 3' });
 
     state.addImage(PICTURE);
     state.editImage({ photo: true });
 
-    expect(settings.draft()).toMatchObject({ text: 'Box 3', image: null });
+    expect(settings.draft(state.media.value).design.elements).toEqual([expect.objectContaining({ text: 'Box 3' })]);
+    expect(JSON.stringify(settings.draft(state.media.value))).not.toContain('source');
   });
 
   it('says when a file is no image it can read, keeping the Image it has', () => {
@@ -94,7 +95,7 @@ describe('WorkbenchState Image', () => {
     state.rejectImage();
 
     expect(state.imageUnreadable.value).toBe(true);
-    expect(state.design.value.image?.source).toBe(PICTURE);
+    expect(state.image.value?.source).toBe(PICTURE);
   });
 
   it('forgets the unreadable message with the next Image or edit', () => {
@@ -105,7 +106,7 @@ describe('WorkbenchState Image', () => {
     expect(state.imageUnreadable.value).toBe(false);
 
     state.rejectImage();
-    state.edit({ text: 'x' });
+    state.editText({ text: 'x' });
 
     expect(state.imageUnreadable.value).toBe(false);
   });
@@ -118,11 +119,11 @@ describe('WorkbenchState Image', () => {
 
     state.selectMedia(mediaById('tape-12'));
 
-    expect(state.design.value.image?.heightMm).toBeCloseTo(9.031, 3);
+    expect(state.image.value?.heightMm).toBeCloseTo(9.031, 3);
 
     state.selectMedia(mediaById('paper-28x89'));
 
-    expect(state.design.value.image?.heightMm).toBeCloseTo(9.031, 3);
+    expect(state.image.value?.heightMm).toBeCloseTo(9.031, 3);
   });
 
   it('draws the Image as dots at its drawn size, and only again when that changes', () => {
@@ -131,7 +132,7 @@ describe('WorkbenchState Image', () => {
     state.addImage(PICTURE);
 
     const dots = state.imageDots();
-    state.edit({ text: 'Typing does not redraw it' });
+    state.editText({ text: 'Typing does not redraw it' });
 
     expect(dots).toMatchObject({ width: 160, height: 64 });
     expect(state.imageDots()).toBe(dots);
@@ -153,6 +154,71 @@ describe('WorkbenchState Image', () => {
 
     state.selectMedia(mediaById('tape-12'));
 
-    expect(state.design.value.image?.heightMm).toBe(6);
+    expect(state.image.value?.heightMm).toBe(6);
+  });
+});
+
+describe('WorkbenchState Design and Draft', () => {
+  const TAPE = mediaById('tape-12');
+  const PAPER = mediaById('paper-28x89');
+
+  it("opens on the Media's Text Template without a Draft", () => {
+    const { state } = workbench();
+
+    expect(state.design.value.elements).toEqual([textTemplateText('e1', NEW_TEXT_FORMAT, MEDIA[0])]);
+    expect(state.text.value).toBe(state.design.value.elements[0]);
+  });
+
+  it('saves the Draft with its Media on every edit', () => {
+    const { state, settings } = workbench();
+    state.selectMedia(PAPER);
+
+    state.editText({ text: 'Box 3', bold: true });
+    state.setTapeLength({ mode: 'fixed', fixedCm: 7.5 });
+
+    expect(settings.draft(TAPE)).toEqual({
+      mediaId: 'paper-28x89',
+      design: { elements: [{ ...textTemplateText('e1', NEW_TEXT_FORMAT, PAPER), text: 'Box 3', bold: true }], tapeLength: { mode: 'fixed', fixedCm: 7.5 } },
+    });
+  });
+
+  it("turns a single Text into each new Media's Text Template, keeping its text and formatting", () => {
+    const { state } = workbench();
+    state.selectMedia(TAPE);
+    state.editText({ text: 'Keller', sizePt: 24 });
+
+    state.selectMedia(PAPER);
+
+    expect(state.text.value).toMatchObject({ box: null, locked: true, autoWidth: false, text: 'Keller', sizePt: 24 });
+
+    state.selectMedia(TAPE);
+
+    expect(state.text.value).toMatchObject({ box: null, locked: false, autoWidth: true, text: 'Keller', sizePt: 24 });
+  });
+
+  it('keeps a single Text with a box when the Draft opens on its own Media', () => {
+    const settings = new BrowserSettings(memoryStorage());
+    const boxed = { ...textTemplateText('e1', { ...NEW_TEXT_FORMAT, text: 'Keller' }, MEDIA[0]), box: { x: 12, y: 1, w: 20, h: 5 } };
+    settings.saveDraft({ elements: [boxed], tapeLength: { mode: 'auto', fixedCm: 4 } }, MEDIA[0]);
+
+    expect(workbench(settings).state.text.value).toEqual(boxed);
+  });
+
+  it('lets a single-Text Draft made on another Media follow the Media it opens on', () => {
+    const settings = new BrowserSettings(memoryStorage());
+    settings.saveDraft({ elements: [{ ...textTemplateText('e1', { ...NEW_TEXT_FORMAT, text: 'Keller' }, PAPER), box: { x: 12, y: 1, w: 20, h: 5 } }], tapeLength: { mode: 'auto', fixedCm: 4 } }, PAPER);
+
+    const { state } = workbench(settings);
+
+    expect(MEDIA[0].kind).toBe('tape');
+    expect(state.text.value).toMatchObject({ box: null, locked: false, autoWidth: true, text: 'Keller' });
+  });
+
+  it('lays out the edited Text', () => {
+    const { state } = workbench();
+
+    state.editText({ text: 'Test' });
+
+    expect(state.textLayout.value.lines.map((line) => line.text)).toEqual(['Test']);
   });
 });

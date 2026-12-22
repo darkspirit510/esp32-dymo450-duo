@@ -38,22 +38,22 @@ interface ToolbarProps {
  */
 export function Toolbar({ state, labelled = false }: ToolbarProps) {
   const t = useI18n();
-  const design = state.design.value;
-  const layout = state.layout.value;
+  const edited = state.text.value;
+  const layout = state.textLayout.value;
   // With Fit or Shrink to fit the size box shows the size actually drawn, e.g. 22.3.
-  const shownSize = design.fit === 'none' ? design.sizePt : layout.drawnSizePt;
+  const shownSize = edited.fit === 'none' ? edited.sizePt : layout.drawnSizePt;
   const sizes: readonly number[] = (FONT_SIZES_PT as readonly number[]).includes(shownSize)
     ? FONT_SIZES_PT
     : [...FONT_SIZES_PT, shownSize].sort((a, b) => a - b);
   // A−/A+ step from the size drawn under Fit, but from the chosen size (the upper bound) under Shrink to fit.
-  const stepFrom = design.fit === 'shrink-to-fit' ? design.sizePt : shownSize;
+  const stepFrom = edited.fit === 'shrink-to-fit' ? edited.sizePt : shownSize;
   // Under Fit a chosen size would have no effect, so choosing one turns fitting off.
-  const chooseSize = (sizePt: number) => state.edit({ sizePt, ...(design.fit === 'fit' ? { fit: 'none' as const } : {}) });
+  const chooseSize = (sizePt: number) => state.editText({ sizePt, ...(edited.fit === 'fit' ? { fit: 'none' as const } : {}) });
 
   const controls: readonly (readonly [MessageKey, JSX.Element])[] = [
     [
       'toolbar.font',
-      <select aria-label={t.t('toolbar.font')} value={design.font} onChange={(event) => state.edit({ font: event.currentTarget.value as FontFamily })}>
+      <select aria-label={t.t('toolbar.font')} value={edited.font} onChange={(event) => state.editText({ font: event.currentTarget.value as FontFamily })}>
         {FONT_FAMILIES.map((family) => (
           <option key={family} value={family}>
             {family}
@@ -82,18 +82,18 @@ export function Toolbar({ state, labelled = false }: ToolbarProps) {
     [
       'toolbar.style',
       <span class="segmented">
-        <button type="button" class="btn bold" aria-label={t.t('toolbar.bold')} aria-pressed={design.bold} onClick={() => state.edit({ bold: !design.bold })}>
+        <button type="button" class="btn bold" aria-label={t.t('toolbar.bold')} aria-pressed={edited.bold} onClick={() => state.editText({ bold: !edited.bold })}>
           {t.t('toolbar.boldShort')}
         </button>
-        <button type="button" class="btn italic" aria-label={t.t('toolbar.italic')} aria-pressed={design.italic} onClick={() => state.edit({ italic: !design.italic })}>
+        <button type="button" class="btn italic" aria-label={t.t('toolbar.italic')} aria-pressed={edited.italic} onClick={() => state.editText({ italic: !edited.italic })}>
           {t.t('toolbar.italicShort')}
         </button>
         <button
           type="button"
           class="btn underline"
           aria-label={t.t('toolbar.underline')}
-          aria-pressed={design.underline}
-          onClick={() => state.edit({ underline: !design.underline })}
+          aria-pressed={edited.underline}
+          onClick={() => state.editText({ underline: !edited.underline })}
         >
           {t.t('toolbar.underlineShort')}
         </button>
@@ -109,8 +109,8 @@ export function Toolbar({ state, labelled = false }: ToolbarProps) {
             class="btn"
             aria-label={t.t(key)}
             title={t.t(key)}
-            aria-pressed={design.horizontalAlign === align}
-            onClick={() => state.edit({ horizontalAlign: align })}
+            aria-pressed={edited.horizontalAlign === align}
+            onClick={() => state.editText({ horizontalAlign: align })}
           >
             <Icon name={icon} />
           </button>
@@ -127,8 +127,8 @@ export function Toolbar({ state, labelled = false }: ToolbarProps) {
             class="btn"
             aria-label={t.t(key)}
             title={t.t(key)}
-            aria-pressed={design.verticalAlign === align}
-            onClick={() => state.edit({ verticalAlign: align })}
+            aria-pressed={edited.verticalAlign === align}
+            onClick={() => state.editText({ verticalAlign: align })}
           >
             <Icon name={icon} />
           </button>
@@ -139,7 +139,7 @@ export function Toolbar({ state, labelled = false }: ToolbarProps) {
       'toolbar.fit',
       <span class="segmented" role="group" aria-label={t.t('toolbar.fit')}>
         {FIT.map(([fit, key]) => (
-          <button key={fit} type="button" class="btn" aria-pressed={design.fit === fit} onClick={() => state.edit({ fit })}>
+          <button key={fit} type="button" class="btn" aria-pressed={edited.fit === fit} onClick={() => state.editText({ fit })}>
             {t.t(key)}
           </button>
         ))}

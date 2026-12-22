@@ -30,7 +30,7 @@ interface ImageControlsProps {
  */
 export function ImageControls({ state, labelled = false }: ImageControlsProps) {
   const t = useI18n();
-  const image = state.design.value.image;
+  const image = state.image.value;
   const placed = state.layout.value.image;
   const dots = state.imageDots();
   const media = state.media.value;

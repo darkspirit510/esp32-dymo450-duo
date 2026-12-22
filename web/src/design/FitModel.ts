@@ -1,10 +1,14 @@
 import { imageDotSize } from '../image/imageDotSize.ts';
 import { alongImageablePoints, dpiOf, mediaDots } from '../media/dots.ts';
 import type { Media } from '../media/Media.ts';
-import type { Design } from './Design.ts';
+import type { Design, VerticalAlign } from './Design.ts';
+import type { DesignImage } from './DesignImage.ts';
 import type { LaidOutLine } from './LaidOutLine.ts';
+import type { LineMetrics } from './LineMetrics.ts';
 import type { FitWarning, Layout } from './Layout.ts';
 import type { PlacedImage } from './PlacedImage.ts';
+import type { TextElement } from './TextElement.ts';
+import type { TextLayout } from './TextLayout.ts';
 import type { TextMeasure } from './TextMeasure.ts';
 
 const MM_PER_INCH = 25.4;
@@ -29,34 +33,40 @@ const SMALL_TEXT_PT = { tapeRegular: 9, tapeBold: 6, paper: 5.5 };
 /** Overflow smaller than this isn't reported as clipping. */
 const CLIP_TOLERANCE_MM = 0.05;
 
+/** A Text's lines as measured, before a size is chosen. */
+interface MeasuredText {
+  readonly element: TextElement;
+  readonly empty: boolean;
+  readonly texts: readonly string[];
+  readonly metrics: readonly LineMetrics[];
+  readonly widestEm: number;
+  readonly ascentEm: number;
+  readonly descentEm: number;
+}
+
 /**
- * Lays a Design's text and Image out on a Media: the size actually drawn, the tape length, where each
- * line and the Image sit, and the fit warnings. The Image docks at one end of the frame (centred without
- * text) and the text fits into the rest. Pure: the only outside input is the injected text measurement.
+ * Lays a Design's Elements out on a Media: the label-level layout (tape length, extent, warnings) and, for each
+ * Text, the size actually drawn and where each line sits. A frame-following Text (`box: null`) fills the text
+ * frame, which on Auto length tape hugs its widest line; a Text with a box is fitted inside it. Until Images
+ * become Elements, the session's one docked Image takes its end of the text frame. Pure: the only outside input
+ * is the injected text measurement.
  */
 export class FitModel {
   constructor(
     private readonly measurer: TextMeasure,
   ) {}
 
-  layout(design: Design, media: Media): Layout {
+  layout(design: Design, media: Media, image: DesignImage | null = null): Layout {
     const isTape = media.kind === 'tape';
-    const empty = design.text.trim() === '';
-    const image = design.image;
-    const font = { family: design.font, bold: design.bold, italic: design.italic };
-    const texts = design.text.split('\n');
-    const metrics = texts.map((line) => this.measurer.measure(line, font));
-    const widestEm = empty ? 0 : Math.max(0, ...metrics.map((m) => m.widthEm));
-    // Font metrics, taken from every line so an empty line (no ascent on a canvas) can't skew the baseline.
-    const ascentEm = Math.max(0, ...metrics.map((m) => m.ascentEm));
-    const descentEm = Math.max(0, ...metrics.map((m) => m.descentEm));
+    const measured = design.elements.filter((element) => element.kind === 'text').map((text) => this.measure(text));
+    const following = measured.filter((text) => text.element.box === null);
+    // The docked Image's gap is kept only beside frame-following text.
+    const empty = following.every((text) => text.empty);
 
     const [x0, , x1] = media.ppd.imageableArea;
     const [alongStart, alongEnd] = alongImageablePoints(media);
     const band = [x0 * MM_PER_PT, x1 * MM_PER_PT] as const;
     const bandHeight = band[1] - band[0];
-    const fillsHeightMm = bandHeight / (texts.length * LINE_BOX_EM);
-    const chosenMm = design.sizePt * MM_PER_PT;
 
     const dots = mediaDots(media);
     const mmPerDot = MM_PER_INCH / dots.dpi;
@@ -68,68 +78,52 @@ export class FitModel {
     // What the Image takes from the text frame: its width, and the gap when there is text beside it.
     const reserve = image === null ? 0 : imageWidth + (empty ? 0 : IMAGE_GAP_MM);
 
-    const sizeFor = (frameWidth: number): number => {
-      // With no room left beside the Image the text can't fit at all: it keeps its size and is clipped.
-      const fillsWidthMm = widestEm > 0 && frameWidth > 0 ? frameWidth / widestEm : Infinity;
-      if (design.fit === 'none') {
-        return chosenMm;
-      }
-      if (design.fit === 'fit') {
-        return Math.min(fillsHeightMm, fillsWidthMm);
-      }
-      return Math.min(chosenMm, fillsHeightMm, fillsWidthMm);
-    };
-
     const endSpace = TAPE_END_PADDING_MM + TEXT_FRAME_INSET_MM;
     // Paper: the frame keeps the larger unprintable end at both ends, so Centre centres on the label.
     const paperEnd = Math.max(alongStart, media.ppd.pageSize[1] - alongEnd) * MM_PER_PT + TEXT_FRAME_INSET_MM;
+    // The frame-following Texts' sizes for a frame width (unlimited on Auto length tape).
+    const followingSizes = (frameWidth: number) => following.map((text) => this.sizeFor(text, bandHeight, frameWidth));
     let length: number;
-    let sizeMm: number;
+    let sizes: number[];
     let hitMaximum = false;
     if (isTape && design.tapeLength.mode === 'auto') {
-      sizeMm = sizeFor(Infinity);
-      const wanted = widestEm * sizeMm + reserve + 2 * endSpace;
+      sizes = followingSizes(Infinity);
+      const widest = Math.max(0, ...following.map((text, i) => text.widestEm * (sizes[i] ?? 0)));
+      const wanted = widest + reserve + 2 * endSpace;
       length = clamp(wanted, TAPE_MIN_MM, TAPE_MAX_MM);
       if (wanted > TAPE_MAX_MM) {
         hitMaximum = true;
-        sizeMm = sizeFor(TAPE_MAX_MM - 2 * endSpace - reserve);
+        sizes = followingSizes(TAPE_MAX_MM - 2 * endSpace - reserve);
       }
     } else if (isTape) {
       const asked = design.tapeLength.fixedCm * 10;
       length = Number.isFinite(asked) ? clamp(asked, TAPE_MIN_MM, TAPE_MAX_MM) : TAPE_MIN_MM;
-      sizeMm = sizeFor(length - 2 * endSpace - reserve);
+      sizes = followingSizes(length - 2 * endSpace - reserve);
     } else {
       length = media.ppd.pageSize[1] * MM_PER_PT;
-      sizeMm = sizeFor(length - 2 * paperEnd - reserve);
+      sizes = followingSizes(length - 2 * paperEnd - reserve);
     }
     const contentFrame = isTape ? ([endSpace, length - endSpace] as const) : ([paperEnd, length - paperEnd] as const);
     const frame = this.textFrame(image?.side ?? 'left', contentFrame, reserve);
-    const frameWidth = frame[1] - frame[0];
 
-    const lineHeight = LINE_BOX_EM * sizeMm;
-    const blockHeight = texts.length * lineHeight;
-    const blockWidth = widestEm * sizeMm;
-    const blockTop = this.blockTop(design, band, blockHeight);
-    const baselineInBox = (lineHeight - (ascentEm + descentEm) * sizeMm) / 2 + ascentEm * sizeMm;
+    const texts = measured.map((text) => {
+      const box = text.element.box;
+      if (box === null) {
+        return this.place(text, sizes[following.indexOf(text)] ?? 0, frame, band, media);
+      }
+      const boxFrame = [box.x, box.x + box.w] as const;
+      const boxBand = [box.y, box.y + box.h] as const;
+      return this.place(text, this.sizeFor(text, box.h, box.w), boxFrame, boxBand, media);
+    });
 
-    const lines: LaidOutLine[] = empty
-      ? []
-      : texts.map((text, i) => {
-          const width = (metrics[i]?.widthEm ?? 0) * sizeMm;
-          return {
-            text,
-            x: this.lineX(design, frame, width, blockWidth),
-            width,
-            baseline: blockTop + i * lineHeight + baselineInBox,
-          };
-        });
-
+    // Across, the Image follows the first frame-following Text's vertical alignment.
+    const imageAlign = following[0]?.element.verticalAlign ?? 'middle';
     const placedImage: PlacedImage | null =
       imageDots === null
         ? null
         : {
             x: this.imageX(image?.side ?? 'left', empty, contentFrame, imageWidth),
-            y: this.blockTop(design, band, imageHeight),
+            y: this.blockTop(imageAlign, band, imageHeight),
             width: imageWidth,
             height: imageHeight,
             widthDots: imageDots.width,
@@ -137,19 +131,14 @@ export class FitModel {
             clipped: imageWidth > contentFrame[1] - contentFrame[0] + CLIP_TOLERANCE_MM,
           };
 
-    const drawnSizePt = Math.round((sizeMm / MM_PER_PT) * 10) / 10;
-    const clipped = {
-      vertical: !empty && blockHeight > bandHeight + CLIP_TOLERANCE_MM,
-      horizontal: !empty && blockWidth > frameWidth + CLIP_TOLERANCE_MM,
-    };
     const warnings: FitWarning[] = [];
     if (placedImage?.clipped === true) {
       warnings.push('image-clipped');
     }
-    if (clipped.vertical || clipped.horizontal) {
+    if (texts.some((text) => text.clipped.vertical || text.clipped.horizontal)) {
       warnings.push('text-clipped');
     }
-    if (!empty && drawnSizePt < smallTextLimitPt(media, design.bold)) {
+    if (texts.some((text) => text.small)) {
       warnings.push('small-text');
     }
     if (!empty && hitMaximum) {
@@ -157,7 +146,80 @@ export class FitModel {
     }
 
     return {
-      empty: empty && image === null,
+      empty: texts.every((text) => text.empty) && image === null,
+      texts,
+      band,
+      contentFrame,
+      image: placedImage,
+      extent: this.extent(
+        texts.flatMap((text) => text.lines),
+        placedImage,
+        contentFrame,
+      ),
+      length,
+      lengthDots: dots.pageLength ?? Math.round((length / MM_PER_INCH) * dpiOf(media)),
+      warnings,
+    };
+  }
+
+  private measure(element: TextElement): MeasuredText {
+    const empty = element.text.trim() === '';
+    const font = { family: element.font, bold: element.bold, italic: element.italic };
+    const texts = element.text.split('\n');
+    const metrics = texts.map((line) => this.measurer.measure(line, font));
+    return {
+      element,
+      empty,
+      texts,
+      metrics,
+      widestEm: empty ? 0 : Math.max(0, ...metrics.map((m) => m.widthEm)),
+      // Font metrics, taken from every line so an empty line (no ascent on a canvas) can't skew the baseline.
+      ascentEm: Math.max(0, ...metrics.map((m) => m.ascentEm)),
+      descentEm: Math.max(0, ...metrics.map((m) => m.descentEm)),
+    };
+  }
+
+  /** The size a Text is drawn at in a box `boxHeight` tall and `frameWidth` wide. */
+  private sizeFor(text: MeasuredText, boxHeight: number, frameWidth: number): number {
+    const fillsHeightMm = boxHeight / (text.texts.length * LINE_BOX_EM);
+    const chosenMm = text.element.sizePt * MM_PER_PT;
+    // With no room left beside the Image the text can't fit at all: it keeps its size and is clipped.
+    const fillsWidthMm = text.widestEm > 0 && frameWidth > 0 ? frameWidth / text.widestEm : Infinity;
+    if (text.element.fit === 'none') {
+      return chosenMm;
+    }
+    if (text.element.fit === 'fit') {
+      return Math.min(fillsHeightMm, fillsWidthMm);
+    }
+    return Math.min(chosenMm, fillsHeightMm, fillsWidthMm);
+  }
+
+  /** A Text at `sizeMm` in its box: `frame` along the Media, `band` across it. */
+  private place(text: MeasuredText, sizeMm: number, frame: readonly [number, number], band: readonly [number, number], media: Media): TextLayout {
+    const { element, empty } = text;
+    const frameWidth = frame[1] - frame[0];
+    const lineHeight = LINE_BOX_EM * sizeMm;
+    const blockHeight = text.texts.length * lineHeight;
+    const blockWidth = text.widestEm * sizeMm;
+    const blockTop = this.blockTop(element.verticalAlign, band, blockHeight);
+    const baselineInBox = (lineHeight - (text.ascentEm + text.descentEm) * sizeMm) / 2 + text.ascentEm * sizeMm;
+
+    const lines: LaidOutLine[] = empty
+      ? []
+      : text.texts.map((line, i) => {
+          const width = (text.metrics[i]?.widthEm ?? 0) * sizeMm;
+          return {
+            text: line,
+            x: this.lineX(element, frame, width, blockWidth),
+            width,
+            baseline: blockTop + i * lineHeight + baselineInBox,
+          };
+        });
+
+    const drawnSizePt = Math.round((sizeMm / MM_PER_PT) * 10) / 10;
+    return {
+      id: element.id,
+      empty,
       lines,
       sizeMm,
       drawnSizePt,
@@ -165,15 +227,13 @@ export class FitModel {
       blockWidth,
       blockHeight,
       blockTop,
-      band,
       frame,
-      contentFrame,
-      image: placedImage,
-      extent: this.extent(lines, placedImage, contentFrame),
-      length,
-      lengthDots: dots.pageLength ?? Math.round((length / MM_PER_INCH) * dpiOf(media)),
-      clipped,
-      warnings,
+      band,
+      clipped: {
+        vertical: !empty && blockHeight > band[1] - band[0] + CLIP_TOLERANCE_MM,
+        horizontal: !empty && blockWidth > frameWidth + CLIP_TOLERANCE_MM,
+      },
+      small: !empty && drawnSizePt < smallTextLimitPt(media, element.bold),
     };
   }
 
@@ -203,19 +263,19 @@ export class FitModel {
     return [Math.min(...spans.map(([start]) => start)), Math.max(...spans.map(([, end]) => end))];
   }
 
-  private blockTop(design: Design, band: readonly [number, number], blockHeight: number): number {
-    if (design.verticalAlign === 'top') {
+  private blockTop(verticalAlign: VerticalAlign, band: readonly [number, number], blockHeight: number): number {
+    if (verticalAlign === 'top') {
       return band[0];
     }
-    if (design.verticalAlign === 'bottom') {
+    if (verticalAlign === 'bottom') {
       return band[1] - blockHeight;
     }
     return band[0] + (band[1] - band[0] - blockHeight) / 2;
   }
 
-  private lineX(design: Design, frame: readonly [number, number], width: number, blockWidth: number): number {
+  private lineX(text: TextElement, frame: readonly [number, number], width: number, blockWidth: number): number {
     const frameWidth = frame[1] - frame[0];
-    switch (design.horizontalAlign) {
+    switch (text.horizontalAlign) {
       case 'left':
         return frame[0];
       case 'right':

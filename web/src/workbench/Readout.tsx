@@ -12,16 +12,16 @@ interface ReadoutProps {
 export function Readout({ state, chips = false }: ReadoutProps) {
   const t = useI18n();
   const media = state.media.value;
-  const design = state.design.value;
+  const edited = state.text.value;
   const layout = state.layout.value;
   const size =
     media.kind === 'tape'
       ? t.t('canvas.size', { across: media.widthMm, along: t.number(layout.length, 1) })
       : t.t('canvas.size', { across: media.sizeMm[0], along: media.sizeMm[1] });
   const fontSize =
-    design.fit === 'none'
-      ? t.t('canvas.fontSize', { size: design.sizePt })
-      : t.t('canvas.fittedSize', { size: design.sizePt, fitted: layout.drawnSizePt });
+    edited.fit === 'none'
+      ? t.t('canvas.fontSize', { size: edited.sizePt })
+      : t.t('canvas.fittedSize', { size: edited.sizePt, fitted: state.textLayout.value.drawnSizePt });
   return (
     <div class="readout">
       <span>{size}</span>
