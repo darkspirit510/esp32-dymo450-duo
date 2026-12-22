@@ -45,7 +45,7 @@ describe('Media catalogue', () => {
       ['paper-25x54', 'Return address', 'Absender'],
       ['paper-54x101', 'Shipping', 'Versand'],
       ['paper-59x102', 'Large shipping', 'Versand (groß)'],
-      ['paper-59x190', 'Lever arch', 'Bestätigung'],
+      ['paper-59x190', 'Lever arch', 'Ordnerrücken'],
       ['paper-51x89', 'Appointment card', 'Bestell-/Visitenkarte'],
     ]);
   });
