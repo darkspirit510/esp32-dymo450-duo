@@ -44,6 +44,42 @@ describe('Translator', () => {
   });
 });
 
+describe('Element designer wording', () => {
+  const english = new Translator('en', en);
+  const german = new Translator('de', de);
+
+  it.each([
+    ['text-clipped', 'Text is clipped', 'Text abgeschnitten'],
+    ['small-text', 'Text is too small', 'Schrift zu klein'],
+    ['outside', 'Element is outside the printable area', 'Element außerhalb des Druckbereichs'],
+    ['tape-maximum', 'Tape is at its maximum length', 'Band auf Maximallänge'],
+  ] as const)('names the %s chip', (kind, inEnglish, inGerman) => {
+    expect(english.t(`warning.${kind}`)).toBe(inEnglish);
+    expect(german.t(`warning.${kind}`)).toBe(inGerman);
+  });
+
+  it('explains the new chips', () => {
+    expect(english.t('warning.text-clipped.detail')).toBe("Part of the text doesn't fit its box and will not be printed.");
+    expect(german.t('warning.text-clipped.detail')).toBe('Ein Teil des Textes passt nicht in seinen Rahmen und wird nicht gedruckt.');
+    expect(english.t('warning.outside.detail')).toBe('Part of it lies outside the printable area and will not be printed.');
+    expect(german.t('warning.outside.detail')).toBe('Ein Teil liegt außerhalb des Druckbereichs und wird nicht gedruckt.');
+  });
+
+  it('counts several Elements on one chip', () => {
+    expect(english.t('warning.count', { chip: 'Text is clipped', count: 2 })).toBe('Text is clipped (2)');
+    expect(german.t('warning.count', { chip: 'Text abgeschnitten', count: 3 })).toBe('Text abgeschnitten (3)');
+  });
+
+  it('says there is nothing to print', () => {
+    expect(english.t('footer.empty')).toBe('Nothing to print: fill in the label or add something');
+    expect(german.t('footer.empty')).toBe('Nichts zu drucken: Etikett ausfüllen oder etwas hinzufügen');
+  });
+
+  it('has retired "Image is clipped"', () => {
+    expect(Object.keys(en)).not.toContain('warning.image-clipped');
+  });
+});
+
 describe('pickLanguage', () => {
   it('takes the first supported entry of navigator.languages', () => {
     expect(pickLanguage(['fr-FR', 'de-AT', 'en-US'])).toBe('de');

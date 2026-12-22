@@ -6,6 +6,7 @@ import type { Job, PrinterKind } from '../api/Job.ts';
 import type { Design, TapeLength } from '../design/Design.ts';
 import type { DesignImage } from '../design/DesignImage.ts';
 import type { Layout } from '../design/Layout.ts';
+import type { LayoutWarning } from '../design/LayoutWarning.ts';
 import { FitModel } from '../design/FitModel.ts';
 import { freeElementId } from '../design/freeElementId.ts';
 import { followMedia, NEW_TEXT_FORMAT, textTemplateText, type TextFormat } from '../design/newDesign.ts';
@@ -53,15 +54,24 @@ export class WorkbenchState {
   /** The API code of the last Print that was refused, until the next edit. */
   readonly printError = signal<string | null>(null);
 
+  /** The id of the selected Element, or `null`. One Element is selected at a time. */
+  readonly selected = signal<string | null>(null);
+
   readonly printer = computed<PrinterKind>(() => (this.media.value.kind === 'tape' ? 'tape' : 'label'));
   readonly layout: ReadonlySignal<Layout>;
   /**
-   * The Text the toolbar and the canvas edit: the Design's first Text. A Design without one gets the *Text*
-   * Template's Text on the first edit.
+   * The Text the toolbar and the canvas edit: the selected Text, else the Design's first Text. A Design without
+   * one gets the *Text* Template's Text on the first edit.
    */
-  readonly text = computed<TextElement>(
-    () => this.design.value.elements.find((element) => element.kind === 'text') ?? textTemplateText(freeElementId(new Set(this.design.value.elements.map((element) => element.id))), NEW_TEXT_FORMAT, this.media.value),
-  );
+  readonly text = computed<TextElement>(() => {
+    const elements = this.design.value.elements;
+    const texts = elements.filter((element) => element.kind === 'text');
+    return (
+      texts.find((text) => text.id === this.selected.value) ??
+      texts[0] ??
+      textTemplateText(freeElementId(new Set(elements.map((element) => element.id))), NEW_TEXT_FORMAT, this.media.value)
+    );
+  });
   /** How the edited Text is laid out. */
   readonly textLayout = computed<TextLayout>(() => {
     const id = this.text.value.id;
@@ -162,6 +172,16 @@ export class WorkbenchState {
     const elements = this.design.value.elements;
     const index = elements.findIndex((element) => element.id === text.id);
     this.edit({ elements: index < 0 ? [...elements, text] : elements.map((element, i) => (i === index ? text : element)) });
+  }
+
+  /** Selects the Element with this id; an id the Design doesn't hold selects nothing. */
+  select(id: string | null): void {
+    this.selected.value = this.design.value.elements.some((element) => element.id === id) ? id : null;
+  }
+
+  /** A warning chip was clicked: selects the first Element it names. */
+  selectWarning(warning: LayoutWarning): void {
+    this.select(warning.elements[0] ?? null);
   }
 
   setTapeLength(tapeLength: TapeLength): void {

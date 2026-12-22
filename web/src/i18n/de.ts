@@ -183,14 +183,15 @@ export const de: Messages = {
   'canvas.fontSize': '{size} pt',
   'canvas.fittedSize': '{size} pt (angepasst {fitted} pt)',
 
-  'warning.image-clipped': 'Bild abgeschnitten',
-  'warning.image-clipped.detail': 'Ein Teil des Bildes liegt außerhalb des druckbaren Bereichs und wird nicht gedruckt.',
   'warning.text-clipped': 'Text abgeschnitten',
-  'warning.text-clipped.detail': 'Ein Teil des Textes liegt außerhalb des druckbaren Bereichs und wird nicht gedruckt.',
-  'warning.small-text': 'Kleine Schrift',
+  'warning.text-clipped.detail': 'Ein Teil des Textes passt nicht in seinen Rahmen und wird nicht gedruckt.',
+  'warning.small-text': 'Schrift zu klein',
   'warning.small-text.detail': 'Die Striche sind dünner als 2 Punkte und können im Druck ausbrechen.',
+  'warning.outside': 'Element außerhalb des Druckbereichs',
+  'warning.outside.detail': 'Ein Teil liegt außerhalb des Druckbereichs und wird nicht gedruckt.',
   'warning.tape-maximum': 'Band auf Maximallänge',
   'warning.tape-maximum.detail': 'Das Band kann nicht länger als 325,12 cm werden.',
+  'warning.count': '{chip} ({count})',
 
   'statusbar.media': 'Medium',
   'statusbar.tapeType': 'Bandart',
@@ -213,7 +214,7 @@ export const de: Messages = {
   'print.cancelling': 'Wird abgebrochen…',
 
   'footer.summary': { one: '{count} Etikett wird gedruckt.', other: '{count} Etiketten werden gedruckt.' },
-  'footer.empty': 'Nichts zu drucken: Text eingeben oder Bild hinzufügen',
+  'footer.empty': 'Nichts zu drucken: Etikett ausfüllen oder etwas hinzufügen',
   'footer.copies': 'Kopien',
   'footer.fewer': 'Weniger Kopien',
   'footer.more': 'Mehr Kopien',

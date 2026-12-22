@@ -444,6 +444,51 @@ input[readonly] {
   outline-offset: -1px;
 }
 
+/* The Printable area: every Element is clipped to it, like the print. */
+.printable {
+  position: absolute;
+  overflow: hidden;
+}
+
+/* The Elements in list order, positioned on the whole label. */
+.elements {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.label-box {
+  position: absolute;
+  overflow: hidden;
+}
+
+.label-line {
+  position: absolute;
+}
+
+/* The 2.6 mm inset: a faint guide that never clips and never prints. */
+.inset-guide {
+  position: absolute;
+  border-left: 1px dashed rgba(28, 86, 212, 0.18);
+  border-right: 1px dashed rgba(28, 86, 212, 0.18);
+  pointer-events: none;
+}
+
+/* An Element with a warning. */
+.warn-outline {
+  position: absolute;
+  outline: 2px solid var(--warn);
+  outline-offset: 1px;
+  pointer-events: none;
+}
+
+.selected-outline {
+  position: absolute;
+  outline: 1.5px solid var(--accent);
+  outline-offset: 3px;
+  pointer-events: none;
+}
+
 /* The Image as the dots it prints, clipped at the frame like the print. */
 .image-frame {
   position: absolute;

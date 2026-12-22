@@ -75,7 +75,7 @@ describe('Portrait', () => {
     await expect.element(screen.getByRole('textbox', { name: 'Label text' })).toBeVisible();
     await expect.element(screen.getByRole('status').getByText('Tape printer')).toBeVisible();
     await expect.element(screen.getByRole('status').getByText('Ready')).toBeVisible();
-    await expect.element(screen.getByText('Nothing to print: type some text or add an image')).toBeVisible();
+    await expect.element(screen.getByText('Nothing to print: fill in the label or add something')).toBeVisible();
     for (const name of ['Format', 'Tape', 'Fewer copies', 'More copies']) {
       await expect.element(screen.getByRole('button', { name, exact: true })).toBeVisible();
     }

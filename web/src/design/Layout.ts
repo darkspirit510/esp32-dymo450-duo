@@ -1,8 +1,9 @@
+import type { Box } from './Box.ts';
+import type { LayoutWarning } from './LayoutWarning.ts';
+import type { LineLayout } from './LineLayout.ts';
 import type { PlacedImage } from './PlacedImage.ts';
 import type { TextLayout } from './TextLayout.ts';
 
-/** Fit warnings. None of them blocks printing. */
-export type FitWarning = 'image-clipped' | 'text-clipped' | 'small-text' | 'tape-maximum';
 
 /**
  * Where a Design's Elements sit on a Media. All lengths are in mm in print orientation (landscape):
@@ -13,6 +14,15 @@ export interface Layout {
   readonly empty: boolean;
   /** Every Text Element, fitted in its box, in list order. */
   readonly texts: readonly TextLayout[];
+  /** Every Line as drawn, in list order. */
+  readonly lines: readonly LineLayout[];
+  /**
+   * What the Printer can print on, clipping every Element: across, the printable band; along, the paper's
+   * imageable length or the whole tape length. Anything outside it is not printed.
+   */
+  readonly printableArea: Box;
+  /** The 2.6 mm inset guide along the Media, across the whole band: a faint dashed guide that never clips. */
+  readonly guide: Box;
   /** The printable band across the Media, `[y0, y1]`. */
   readonly band: readonly [number, number];
   /** The band inset at both ends along the Media: the frame-following Text and the docked Image are clipped to it. */
@@ -28,5 +38,6 @@ export interface Layout {
   readonly length: number;
   /** `length` in printer dots: rows at 180 dpi on tape, the page length at 300 dpi on paper. */
   readonly lengthDots: number;
-  readonly warnings: readonly FitWarning[];
+  /** One per kind that applies, in chip order. */
+  readonly warnings: readonly LayoutWarning[];
 }

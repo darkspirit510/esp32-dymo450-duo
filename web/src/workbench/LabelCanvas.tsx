@@ -1,18 +1,20 @@
 import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { HorizontalAlign } from '../design/Design.ts';
-import { LINE_BOX_EM } from '../design/FitModel.ts';
+import type { Box } from '../design/Box.ts';
+import type { Layout } from '../design/Layout.ts';
 import { useI18n } from '../i18n/I18nContext.ts';
 import { canvasScale, PHONE_CANVAS, WORKBENCH_CANVAS } from './canvasGeometry.ts';
 import { DotsCanvas } from './DotsCanvas.tsx';
+import { LineShape } from './LineShape.tsx';
+import { pxRect } from './pxRect.ts';
 import { Ruler, RULER_PX } from './Ruler.tsx';
 import { Readout } from './Readout.tsx';
 import { labelColours } from './tapeColours.ts';
+import { textBlockStyle } from './textBlockStyle.ts';
+import { TextShape } from './TextShape.tsx';
 import type { WorkbenchState } from './WorkbenchState.ts';
 
 const MM_PER_PT = 25.4 / 72;
-/** Room for the caret at the ends of a line, in CSS px. */
-const CARET_PX = 2;
 /** Content reaching less than this past the frame isn't shown as overflow, in mm. */
 const OVERFLOW_TOLERANCE_MM = 0.05;
 
@@ -28,10 +30,11 @@ interface LabelCanvasProps {
 
 /**
  * The label in landscape at true proportions, centred in a dotted work area, with cm rulers along the
- * top and left edges. You type directly on the label: a textarea sits over the text frame in the
- * FitModel's size, line box and position, clipped at the frame like the print. The Image shows as the
- * dots it prints, in the ink colour. Whatever runs past the frame shows faded, and a dashed line marks
- * each end of the label it runs past; neither is printed. Long tape scrolls sideways.
+ * top and left edges. The Elements are drawn in list order, last on top; you type directly on the edited Text:
+ * a textarea sits over its box in the FitModel's size, line box and position, clipped at the box like the
+ * print. The Image shows as the dots it prints, in the ink colour. A faint dashed guide marks the 2.6 mm inset.
+ * Whatever lies outside the Printable area shows faded, and a dashed line marks each end of the label it runs
+ * past; neither is printed. Elements with a warning get an amber outline. Long tape scrolls sideways.
  */
 export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
   const t = useI18n();
@@ -53,6 +56,7 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
   }, []);
 
   const media = state.media.value;
+  const design = state.design.value;
   const edited = state.text.value;
   const layout = state.layout.value;
   const textLayout = state.textLayout.value;
@@ -63,31 +67,9 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
   const room = phone === undefined ? WORKBENCH_CANVAS : PHONE_CANVAS;
   const s = canvasScale(alongMm, acrossMm, area.width - rulerRoom, area.height - rulerRoom, room);
 
+  const editedBlock = textBlockStyle(edited, textLayout, s, edited.invert ? colours.tape : colours.ink);
+  const editedInverted = edited.invert && !textLayout.empty;
   const frameWidth = (textLayout.frame[1] - textLayout.frame[0]) * s;
-  const blockWidth = textLayout.blockWidth * s;
-  const widest = Math.max(frameWidth, blockWidth);
-  const boxes: Record<HorizontalAlign, readonly [left: number, width: number]> = {
-    'left': [0, widest],
-    'right': [frameWidth - widest, widest],
-    'center': [(frameWidth - widest) / 2, widest],
-    'center-block': [(frameWidth - blockWidth) / 2, blockWidth],
-  };
-  const [left, width] = boxes[edited.horizontalAlign];
-  const lineHeight = textLayout.lineHeight * s;
-  const textStyle = {
-    width: `${width + 2 * CARET_PX}px`,
-    top: `${(textLayout.blockTop - textLayout.band[0]) * s}px`,
-    height: `${Math.max(textLayout.blockHeight * s, lineHeight)}px`,
-    paddingInline: `${CARET_PX}px`,
-    fontFamily: `"${edited.font}"`,
-    fontWeight: edited.bold ? 700 : 400,
-    fontStyle: edited.italic ? 'italic' : 'normal',
-    textDecoration: edited.underline ? 'underline' : 'none',
-    fontSize: `${textLayout.sizeMm * s}px`,
-    lineHeight: String(LINE_BOX_EM),
-    textAlign: edited.horizontalAlign === 'center-block' ? 'left' : edited.horizontalAlign,
-    color: colours.ink,
-  } as const;
 
   const dots = state.imageDots();
   const placed = layout.image;
@@ -97,6 +79,7 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
   const pastEnd = Math.max(0, extentEnd - alongMm);
   // A faded copy spans the label and whatever runs past it, shown only outside the frame it is clipped at.
   const ghostStart = -pastStart;
+  const ghostWidth = (alongMm + pastStart + pastEnd) * s;
   const faded = (clippedAt: readonly [number, number], content: JSX.Element) => {
     const from = (clippedAt[0] - ghostStart) * s;
     const to = (clippedAt[1] - ghostStart) * s;
@@ -106,7 +89,7 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
         aria-hidden="true"
         style={{
           left: `${ghostStart * s}px`,
-          width: `${(alongMm + pastStart + pastEnd) * s}px`,
+          width: `${ghostWidth}px`,
           height: `${acrossMm * s}px`,
           maskImage: `linear-gradient(to right, #000 ${from}px, transparent ${from}px, transparent ${to}px, #000 ${to}px)`,
         }}
@@ -121,7 +104,7 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
       textLayout.frame,
       <div
         class="overflow-text"
-        style={{ ...textStyle, left: `${(textLayout.frame[0] - ghostStart) * s + left - CARET_PX}px`, marginTop: `${textLayout.band[0] * s}px` }}
+        style={{ ...editedBlock.style, left: `${(textLayout.frame[0] - ghostStart) * s + editedBlock.left}px`, marginTop: `${textLayout.band[0] * s}px` }}
       >
         {edited.text}
       </div>,
@@ -138,6 +121,73 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
         style={{ left: `${(placed.x - ghostStart) * s}px`, top: `${placed.y * s}px`, width: `${placed.width * s}px`, height: `${placed.height * s}px` }}
       />,
     );
+
+  const texts = new Map(layout.texts.map((laidOut) => [laidOut.id, laidOut]));
+  const lines = new Map(layout.lines.map((laidOut) => [laidOut.id, laidOut]));
+  // A Design without a Text still offers the *Text* Template's Text to type into, on top.
+  const drawn = design.elements.some((element) => element.id === edited.id) ? design.elements : [...design.elements, edited];
+  /** Every Element in list order, the edited Text as `editable` (the textarea) or as a static copy. */
+  const elements = (editable: boolean) =>
+    drawn.map((element) => {
+      if (element.kind === 'line') {
+        const line = lines.get(element.id);
+        return line === undefined ? null : <LineShape key={element.id} line={line} s={s} ink={colours.ink} />;
+      }
+      if (element.kind !== 'text') {
+        return null;
+      }
+      if (editable && element.id === edited.id) {
+        return (
+          <div
+            key={element.id}
+            class="element text-frame"
+            data-element={element.id}
+            style={{
+              left: `${textLayout.frame[0] * s}px`,
+              top: `${textLayout.band[0] * s}px`,
+              width: `${frameWidth}px`,
+              height: `${(textLayout.band[1] - textLayout.band[0]) * s}px`,
+              background: editedInverted ? colours.ink : 'transparent',
+            }}
+          >
+            <textarea
+              ref={text}
+              class="label-text"
+              aria-label={t.t('canvas.text')}
+              placeholder={t.t('canvas.placeholder')}
+              spellcheck={false}
+              wrap="off"
+              value={edited.text}
+              onInput={(event) => state.editText({ text: event.currentTarget.value })}
+              onFocus={phone?.onTypingStart}
+              onBlur={phone?.onTypingEnd}
+              style={{ ...editedBlock.style, left: `${editedBlock.left}px` }}
+            />
+          </div>
+        );
+      }
+      const laidOut = element.id === edited.id ? textLayout : texts.get(element.id);
+      return laidOut === undefined ? null : <TextShape key={element.id} text={element} laidOut={laidOut} s={s} colours={colours} />;
+    });
+
+  const printable = layout.printableArea;
+  // Outside the Printable area along or across: the faded copy shows there only.
+  const outside = [
+    `linear-gradient(to right, #000 ${(printable.x - ghostStart) * s}px, transparent ${(printable.x - ghostStart) * s}px, transparent ${(printable.x + printable.w - ghostStart) * s}px, #000 ${(printable.x + printable.w - ghostStart) * s}px)`,
+    `linear-gradient(to bottom, #000 ${printable.y * s}px, transparent ${printable.y * s}px, transparent ${(printable.y + printable.h) * s}px, #000 ${(printable.y + printable.h) * s}px)`,
+  ].join(', ');
+  const outsideGhost = drawn.some((element) => element.kind !== 'text' || element.box !== null) && (
+    <div class="overflow" aria-hidden="true" style={{ left: `${ghostStart * s}px`, width: `${ghostWidth}px`, height: `${acrossMm * s}px`, maskImage: outside }}>
+      <div class="elements" style={{ left: `${-ghostStart * s}px` }}>
+        {elements(false)}
+      </div>
+    </div>
+  );
+
+  const warned = new Set(layout.warnings.flatMap((warning) => warning.elements));
+  const boxes = elementBoxes(layout);
+  const selected = state.selected.value;
+  const selectedBox = selected === null ? undefined : boxes.get(selected);
 
   const label = (
     <div class="label-wrap" style={{ width: `${alongMm * s}px`, height: `${acrossMm * s}px` }}>
@@ -158,32 +208,21 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
             />
           </div>
         )}
-        <div
-          class="text-frame"
-          style={{
-            left: `${textLayout.frame[0] * s}px`,
-            top: `${textLayout.band[0] * s}px`,
-            width: `${frameWidth}px`,
-            height: `${(textLayout.band[1] - textLayout.band[0]) * s}px`,
-          }}
-        >
-          <textarea
-            ref={text}
-            class="label-text"
-            aria-label={t.t('canvas.text')}
-            placeholder={t.t('canvas.placeholder')}
-            spellcheck={false}
-            wrap="off"
-            value={edited.text}
-            onInput={(event) => state.editText({ text: event.currentTarget.value })}
-            onFocus={phone?.onTypingStart}
-            onBlur={phone?.onTypingEnd}
-            style={{ ...textStyle, left: `${left - CARET_PX}px` }}
-          />
+        <span class="inset-guide" aria-hidden="true" style={pxRect(layout.guide, s)} />
+        <div class="printable" style={pxRect(printable, s)}>
+          <div class="elements" style={{ left: `${-printable.x * s}px`, top: `${-printable.y * s}px` }}>
+            {elements(true)}
+          </div>
         </div>
       </div>
+      {outsideGhost}
       {textOverflow}
       {imageOverflow}
+      {[...warned].map((id) => {
+        const box = boxes.get(id);
+        return box === undefined ? null : <span key={id} class="warn-outline" aria-hidden="true" style={pxRect(box, s)} />;
+      })}
+      {selectedBox !== undefined && <span class="selected-outline" aria-hidden="true" style={pxRect(selectedBox, s)} />}
       {pastStart > OVERFLOW_TOLERANCE_MM && <span class="label-end" style={{ left: '0px' }} />}
       {pastEnd > OVERFLOW_TOLERANCE_MM && <span class="label-end" style={{ left: `${alongMm * s}px` }} />}
     </div>
@@ -217,4 +256,16 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
       <Readout state={state} chips={phone !== undefined} />
     </div>
   );
+}
+
+/** Each laid-out Element's drawn box by id: a Text's box (its frame and band), a Line as drawn. */
+function elementBoxes(layout: Layout): ReadonlyMap<string, Box> {
+  const boxes = new Map<string, Box>();
+  for (const text of layout.texts) {
+    boxes.set(text.id, { x: text.frame[0], y: text.band[0], w: text.frame[1] - text.frame[0], h: text.band[1] - text.band[0] });
+  }
+  for (const line of layout.lines) {
+    boxes.set(line.id, line);
+  }
+  return boxes;
 }

@@ -1,5 +1,5 @@
 import { useI18n } from '../i18n/I18nContext.ts';
-import { FitChips } from './FitChips.tsx';
+import { chipText, FitChips } from './FitChips.tsx';
 import type { WorkbenchState } from './WorkbenchState.ts';
 
 interface ReadoutProps {
@@ -27,11 +27,11 @@ export function Readout({ state, chips = false }: ReadoutProps) {
       <span>{size}</span>
       <span>{fontSize}</span>
       {chips ? (
-        <FitChips warnings={layout.warnings} />
+        <FitChips warnings={layout.warnings} onSelect={(warning) => state.selectWarning(warning)} />
       ) : (
         layout.warnings.map((warning) => (
-          <span key={warning} class="readout-warning">
-            {t.t(`warning.${warning}`)}
+          <span key={warning.kind} class="readout-warning">
+            {chipText(t, warning)}
           </span>
         ))
       )}

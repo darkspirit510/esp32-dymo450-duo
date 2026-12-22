@@ -21,7 +21,7 @@ export function Footer({ state }: FooterProps) {
       <PrinterStatus state={state} />
       <div class="print-box">
         <PrintSummary state={state} />
-        <FitChips warnings={state.layout.value.warnings} />
+        <FitChips warnings={state.layout.value.warnings} onSelect={(warning) => state.selectWarning(warning)} />
         <Copies state={state} />
         <PrintButton state={state} />
       </div>

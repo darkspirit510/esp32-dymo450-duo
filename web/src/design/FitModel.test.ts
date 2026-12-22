@@ -3,9 +3,11 @@ import { MEDIA } from '../media/catalogue.ts';
 import type { Media } from '../media/Media.ts';
 import { textDesign } from '../testing/textDesign.ts';
 import type { Design } from './Design.ts';
+import type { DesignElement } from './DesignElement.ts';
 import type { DesignImage } from './DesignImage.ts';
 import { FitModel } from './FitModel.ts';
 import type { Layout } from './Layout.ts';
+import type { LineElement } from './LineElement.ts';
 import { NEW_TEXT_FORMAT, type TextFormat } from './newDesign.ts';
 import type { TextElement } from './TextElement.ts';
 import type { TextLayout } from './TextLayout.ts';
@@ -20,11 +22,18 @@ const fitModel = new FitModel(fakeMeasure);
 
 /** The first Text's layout (the single Text these tests lay out) with the label-level layout on top. */
 const model = {
-  layout: (design: Design, media: Media, image: DesignImage | null = null): Layout & TextLayout => {
+  layout: (design: Design, media: Media, image: DesignImage | null = null): Omit<Layout, 'lines'> & TextLayout => {
     const layout = fitModel.layout(design, media, image);
-    return { ...layout.texts[0]!, ...layout };
+    const text = layout.texts[0]!;
+    // `lines` is the Text's lines here, not the Design's Line Elements.
+    return { ...text, ...layout, lines: text.lines };
   },
 };
+
+/** The kinds of warning a layout gives, in chip order. */
+function kinds(layout: Pick<Layout, 'warnings'>): string[] {
+  return layout.warnings.map((warning) => warning.kind);
+}
 
 function media(id: Media['id']): Media {
   const found = MEDIA.find((entry) => entry.id === id);
@@ -93,7 +102,7 @@ describe('FitModel text fit modes', () => {
 
     expect(layout.drawnSizePt).toBe(72);
     expect(layout.clipped).toEqual({ vertical: true, horizontal: false });
-    expect(layout.warnings).toContain('text-clipped');
+    expect(kinds(layout)).toContain('text-clipped');
   });
 
   it('Shrink to fit keeps the chosen size while it fits', () => {
@@ -106,7 +115,7 @@ describe('FitModel text fit modes', () => {
     const layout = model.layout(design({ fit: 'shrink-to-fit', sizePt: 36 }), media('tape-12'));
 
     expect(layout.drawnSizePt).toBe(22.3);
-    expect(layout.warnings).toEqual([]);
+    expect(kinds(layout)).toEqual([]);
   });
 
   it('Fit fills only the height on Auto length, however long the text', () => {
@@ -148,7 +157,7 @@ describe('FitModel on Fixed length tape', () => {
     const layout = model.layout(design({ text: 'Werkzeugschrank link', fit: 'none', ...fixed(4) }), media('tape-12'));
 
     expect(layout.clipped).toEqual({ vertical: false, horizontal: true });
-    expect(layout.warnings).toContain('text-clipped');
+    expect(kinds(layout)).toContain('text-clipped');
   });
 });
 
@@ -160,7 +169,7 @@ describe('FitModel at the 325.12 cm maximum', () => {
     expect(layout.length).toBe(3251.2);
     expect(layout.drawnSizePt).toBe(72);
     expect(layout.clipped.horizontal).toBe(true);
-    expect(layout.warnings).toEqual(['text-clipped', 'tape-maximum']);
+    expect(kinds(layout)).toEqual(['text-clipped', 'tape-maximum']);
   });
 
   it('Fit makes the text smaller to fit the maximum length', () => {
@@ -170,7 +179,7 @@ describe('FitModel at the 325.12 cm maximum', () => {
     expect(layout.length).toBe(3251.2);
     expect(layout.drawnSizePt).toBe(36.6);
     expect(layout.clipped).toEqual({ vertical: false, horizontal: false });
-    expect(layout.warnings).toEqual(['tape-maximum']);
+    expect(kinds(layout)).toEqual(['tape-maximum']);
   });
 
   it('Shrink to fit makes the text smaller too', () => {
@@ -292,7 +301,7 @@ describe('FitModel alignment', () => {
 
 describe('FitModel warnings', () => {
   it('gives none for text that fits', () => {
-    expect(model.layout(design({}), media('tape-12')).warnings).toEqual([]);
+    expect(kinds(model.layout(design({}), media('tape-12')))).toEqual([]);
   });
 
   it.each([
@@ -305,13 +314,13 @@ describe('FitModel warnings', () => {
   ] as const)('small text on %s (%s) at %s pt warns: %s', (_case, id, bold, sizePt, warns) => {
     const layout = model.layout(design({ fit: 'none', bold, sizePt }), media(id));
 
-    expect(layout.warnings.includes('small-text')).toBe(warns);
+    expect(kinds(layout).includes('small-text')).toBe(warns);
   });
 
   it('judges small text by the drawn size, not the chosen one', () => {
     const layout = model.layout(design({ text: 'Werkzeugschrank link', sizePt: 12, ...fixed(4) }), media('tape-12'));
 
-    expect(layout.warnings).toEqual(['small-text']);
+    expect(kinds(layout)).toEqual(['small-text']);
   });
 });
 
@@ -336,7 +345,7 @@ describe('FitModel with awkward input', () => {
   });
 
   it('gives no maximum warning when a Fixed length is only clamped to it', () => {
-    expect(model.layout(design(fixed(400)), media('tape-12')).warnings).toEqual([]);
+    expect(kinds(model.layout(design(fixed(400)), media('tape-12')))).toEqual([]);
   });
 });
 
@@ -346,7 +355,7 @@ describe('FitModel with empty text', () => {
 
     expect(layout.empty).toBe(true);
     expect(layout.lines).toEqual([]);
-    expect(layout.warnings).toEqual([]);
+    expect(kinds(layout)).toEqual([]);
     expect(layout.length).toBe(40);
   });
 
@@ -432,16 +441,16 @@ describe('FitModel with an image', () => {
     expect(layout.frame[0]).toBeCloseTo(34.995, 3);
     expect(layout.contentFrame).toEqual([expect.closeTo(8.442, 3), expect.closeTo(80.458, 3)]);
     expect(layout.sizeMm).toBeCloseTo(45.463 / 8, 3);
-    expect(layout.warnings).toEqual([]);
+    expect(kinds(layout)).toEqual([]);
   });
 
-  it('warns when the image is wider than the frame, and clips the text that has no room left', () => {
+  it('clips an image wider than the frame without a warning of its own, and the text that has no room left', () => {
     // A 40 × 4 image across 12 mm tape is 90.3 mm wide, more than the 19 mm frame of 4 cm tape.
     const wide = { width: 40, height: 4, data: new Uint8ClampedArray(40 * 4 * 4) };
     const layout = model.layout(design(fixed(4)), media('tape-12'), image({ source: wide }));
 
     expect(layout.image!.clipped).toBe(true);
-    expect(layout.warnings).toEqual(['image-clipped', 'text-clipped']);
+    expect(kinds(layout)).toEqual(['text-clipped']);
   });
 
   it('has no image without one', () => {
@@ -494,7 +503,7 @@ describe('FitModel with a list of Elements', () => {
     );
 
     expect(layout.texts[0]!.clipped).toEqual({ vertical: true, horizontal: true });
-    expect(layout.warnings).toEqual(['text-clipped']);
+    expect(kinds(layout)).toEqual(['text-clipped']);
   });
 
   it('lays out every Text in list order, the frame-following one in the text frame', () => {
@@ -513,5 +522,176 @@ describe('FitModel with a list of Elements', () => {
     const layout = fitModel.layout({ elements: [], tapeLength: fixed(10).tapeLength }, media('tape-12'));
 
     expect(layout).toMatchObject({ empty: true, texts: [], length: 100, warnings: [] });
+  });
+});
+
+function line(id: string, box: LineElement['box'], changes: Partial<LineElement> = {}): LineElement {
+  return { id, kind: 'line', box, locked: false, orientation: 'horizontal', style: 'solid', ...changes };
+}
+
+function elements(...list: DesignElement[]): Design {
+  return { elements: list, tapeLength: fixed(10).tapeLength };
+}
+
+describe('FitModel with Lines', () => {
+  it('draws a horizontal Line along its box, the short side its thickness', () => {
+    const layout = fitModel.layout(elements(line('cut', { x: 20, y: 5, w: 30, h: 0.5 }, { style: 'dashed' })), media('paper-28x89'));
+
+    expect(layout.lines).toEqual([{ id: 'cut', x: 20, y: 5, w: 30, h: 0.5, orientation: 'horizontal', style: 'dashed', dash: [2, 1] }]);
+  });
+
+  it.each([
+    // [Default] a dash is 3 × the thickness but at least 2 mm, its gap 2 × but at least 1 mm.
+    ['dashed', 0.5, [2, 1]],
+    ['dashed', 1, [3, 2]],
+    // A dot is as long as the Line is thick, its gap as long but at least 0.35 mm.
+    ['dotted', 0.2, [0.2, 0.35]],
+    ['dotted', 1, [1, 1]],
+    ['solid', 1, null],
+  ] as const)('gives a %s Line %s mm thick the dash pattern %j along it', (style, thickness, dash) => {
+    const layout = fitModel.layout(elements(line('cut', { x: 20, y: 5, w: 30, h: thickness }, { style })), media('paper-28x89'));
+
+    expect(layout.lines[0]!.dash).toEqual(dash);
+  });
+
+  it('draws a vertical Line across its box', () => {
+    const layout = fitModel.layout(elements(line('cut', { x: 40, y: 2, w: 1, h: 20 }, { orientation: 'vertical' })), media('paper-28x89'));
+
+    expect(layout.lines[0]).toMatchObject({ x: 40, y: 2, w: 1, h: 20, orientation: 'vertical' });
+  });
+
+  it('keeps the thickness within 0.1–5 mm, centred on the box', () => {
+    const thin = fitModel.layout(elements(line('thin', { x: 20, y: 5, w: 30, h: 0.02 })), media('paper-28x89'));
+    const thick = fitModel.layout(elements(line('thick', { x: 20, y: 5, w: 30, h: 8 })), media('paper-28x89'));
+
+    expect(thin.lines[0]!.h).toBeCloseTo(0.1, 9);
+    expect(thin.lines[0]!.y).toBeCloseTo(4.96, 9);
+    expect(thick.lines[0]!.h).toBeCloseTo(5, 9);
+    expect(thick.lines[0]!.y).toBeCloseTo(6.5, 9);
+  });
+
+  it('reaches the extent to a Line past the end of the label', () => {
+    const layout = fitModel.layout(elements(text('t', null, { text: 'Test' }), line('long', { x: 60, y: 10, w: 50, h: 0.5 })), media('paper-28x89'));
+
+    expect(layout.extent[1]).toBe(110);
+  });
+
+  it('never draws a Line thinner than 1 dot: 0.141 mm at 180 dpi', () => {
+    const layout = fitModel.layout(elements(line('thin', { x: 20, y: 2, w: 0.1, h: 8 }, { orientation: 'vertical' })), media('tape-12'));
+
+    expect(layout.lines[0]!.w).toBeCloseTo(25.4 / 180, 9);
+    expect(layout.lines[0]!.x).toBeCloseTo(20.05 - 25.4 / 360, 9);
+  });
+});
+
+describe('FitModel: nothing to print', () => {
+  it('prints a Line on its own, even beside an empty Text', () => {
+    const layout = fitModel.layout(elements(text('empty', null, { text: '  ' }), line('cut', { x: 10, y: 10, w: 30, h: 0.5 })), media('paper-28x89'));
+
+    expect(layout.empty).toBe(false);
+  });
+
+  it('has nothing to print when every Element lies wholly outside the Printable area', () => {
+    const layout = fitModel.layout(
+      elements(line('beyond', { x: 100, y: 10, w: 30, h: 0.5 }), text('below', { x: 10, y: 30, w: 20, h: 5 }, { text: 'Keller' })),
+      media('paper-28x89'),
+    );
+
+    expect(layout.empty).toBe(true);
+  });
+
+  it('prints a Text that is only partly outside', () => {
+    const layout = fitModel.layout(elements(text('below', { x: 10, y: 25, w: 20, h: 5 }, { text: 'Keller' })), media('paper-28x89'));
+
+    expect(layout.empty).toBe(false);
+  });
+});
+
+describe('FitModel warnings name their Elements', () => {
+  it('names every clipped Text in list order', () => {
+    const layout = fitModel.layout(
+      elements(
+        text('a', { x: 30, y: 5, w: 4, h: 1 }, { text: 'Keller', fit: 'none' }),
+        text('fits', { x: 30, y: 10, w: 40, h: 10 }, { text: 'Ok' }),
+        text('b', { x: 50, y: 5, w: 4, h: 1 }, { text: 'Keller', fit: 'none' }),
+      ),
+      media('paper-28x89'),
+    );
+
+    expect(layout.warnings).toEqual([{ kind: 'text-clipped', elements: ['a', 'b'] }]);
+  });
+
+  it('names the Text that is too small', () => {
+    const layout = fitModel.layout(elements(text('tiny', { x: 30, y: 5, w: 40, h: 10 }, { text: 'Keller', fit: 'none', sizePt: 5 })), media('paper-28x89'));
+
+    expect(layout.warnings).toEqual([{ kind: 'small-text', elements: ['tiny'] }]);
+  });
+
+  it('names the frame-following Text when the tape is at its maximum length', () => {
+    const layout = fitModel.layout(textDesign({ text: 'x'.repeat(500) }), media('tape-24'));
+
+    expect(layout.warnings).toEqual([{ kind: 'tape-maximum', elements: ['e1'] }]);
+  });
+
+  it('warns about an Element partly or wholly outside the Printable area', () => {
+    // Address: printable 5.842–87.376 mm along, 1.524–26.839 mm across.
+    const layout = fitModel.layout(
+      elements(
+        line('inside', { x: 10, y: 10, w: 30, h: 0.5 }),
+        line('past-end', { x: 70, y: 10, w: 30, h: 0.5 }),
+        text('below', { x: 10, y: 26, w: 20, h: 5 }, { text: 'Keller' }),
+        line('beyond', { x: 100, y: 10, w: 30, h: 0.5 }),
+      ),
+      media('paper-28x89'),
+    );
+
+    expect(layout.warnings).toEqual([{ kind: 'outside', elements: ['past-end', 'below', 'beyond'] }]);
+  });
+
+  it('keeps an Element on the Printable area edge inside', () => {
+    const layout = fitModel.layout(elements(line('edge', { x: 0, y: 1.552, w: 100, h: 0.5 })), media('tape-12'));
+
+    expect(layout.warnings).toEqual([]);
+  });
+
+  it('lists the chips in the spec order: clipped, too small, outside, maximum', () => {
+    const layout = fitModel.layout(
+      elements(
+        line('out', { x: 100, y: 10, w: 30, h: 0.5 }),
+        text('tiny', { x: 30, y: 5, w: 40, h: 10 }, { text: 'Keller', fit: 'none', sizePt: 5 }),
+        text('clipped', { x: 30, y: 5, w: 4, h: 1 }, { text: 'Keller', fit: 'none' }),
+      ),
+      media('paper-28x89'),
+    );
+
+    expect(kinds(layout)).toEqual(['text-clipped', 'small-text', 'outside']);
+  });
+});
+
+describe('FitModel Printable area and inset guide', () => {
+  it('on tape is the printable band across and the whole tape length along', () => {
+    const layout = fitModel.layout(design(fixed(10)), media('tape-12'));
+
+    expect(layout.printableArea).toEqual({ x: 0, y: expect.closeTo(1.552, 3), w: 100, h: expect.closeTo(9.031, 3) });
+  });
+
+  it('on paper is the imageable area', () => {
+    // Address: 4.32–76.08 pt across (1.524–26.839 mm), 5.842–87.376 mm along.
+    const layout = fitModel.layout(design(), media('paper-28x89'));
+
+    expect(layout.printableArea).toEqual({
+      x: expect.closeTo(5.842, 3),
+      y: expect.closeTo(1.524, 3),
+      w: expect.closeTo(81.534, 3),
+      h: expect.closeTo(25.315, 3),
+    });
+  });
+
+  it('puts the guide 2.6 mm inside the text frame ends, across the whole band', () => {
+    const tape = fitModel.layout(design(fixed(10)), media('tape-12'));
+    const paper = fitModel.layout(design(), media('paper-28x89'));
+
+    expect(tape.guide).toEqual({ x: expect.closeTo(10.5, 9), y: expect.closeTo(1.552, 3), w: expect.closeTo(79, 9), h: expect.closeTo(9.031, 3) });
+    expect(paper.guide).toEqual({ x: expect.closeTo(8.442, 3), y: expect.closeTo(1.524, 3), w: expect.closeTo(72.016, 3), h: expect.closeTo(25.315, 3) });
   });
 });
