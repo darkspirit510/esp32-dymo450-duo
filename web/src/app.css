@@ -457,13 +457,16 @@ input[readonly] {
   left: 0;
 }
 
+/* Drawn only: a click goes through to the edited Text's textarea below. */
 .label-box {
   position: absolute;
   overflow: hidden;
+  pointer-events: none;
 }
 
 .label-line {
   position: absolute;
+  pointer-events: none;
 }
 
 /* The 2.6 mm inset: a faint guide that never clips and never prints. */

@@ -126,8 +126,8 @@ function drawLine(context: OffscreenCanvasRenderingContext2D, line: LineLayout, 
   const t = Math.max(1, Math.round(thickness * pxPerMm));
   const edge = Math.round(across(side + thickness / 2) - t / 2);
   // Dashes and gaps at least one dot each.
-  const toDots = (mm: number) => Math.max(1, Math.round(mm * pxPerMm));
-  const [ink, gap] = line.dash === null ? [to - from, 0] : [toDots(line.dash[0]), toDots(line.dash[1])];
+  const mmToDots = (mm: number) => Math.max(1, Math.round(mm * pxPerMm));
+  const [ink, gap] = line.dash === null ? [to - from, 0] : [mmToDots(line.dash[0]), mmToDots(line.dash[1])];
   context.fillStyle = '#000';
   for (let at = from; at < to; at += ink + gap) {
     const run = Math.min(ink, to - at);

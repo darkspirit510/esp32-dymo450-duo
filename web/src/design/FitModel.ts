@@ -55,10 +55,9 @@ export class FitModel {
     const [alongStart, alongEnd] = alongImageablePoints(media);
     const band = [x0 * MM_PER_PT, x1 * MM_PER_PT] as const;
 
-    // How wide each frame-following Text would be with the width unlimited, as on Auto length tape.
-    const unlimited = following.map((text) => this.textFit.fit(text, { frame: band, band, fitWidth: Infinity }, media));
+    const autoLength = isTape && design.tapeLength.mode === 'auto';
     // The docked Image's gap is kept only beside frame-following text.
-    const empty = unlimited.every((text) => text.empty);
+    const empty = following.every((text) => text.text.trim() === '');
 
     const dots = mediaDots(media);
     const mmPerDot = MM_PER_INCH / dots.dpi;
@@ -77,9 +76,10 @@ export class FitModel {
     // How wide Fit may make the frame-following Texts.
     let fitWidth: number;
     let hitMaximum = false;
-    if (isTape && design.tapeLength.mode === 'auto') {
+    if (autoLength) {
       fitWidth = Infinity;
-      const widest = Math.max(0, ...unlimited.map((text) => text.blockWidth));
+      // How wide each frame-following Text is with the width unlimited; the band stands in for its frame.
+      const widest = Math.max(0, ...following.map((text) => this.textFit.fit(text, { frame: band, band, fitWidth }, media).blockWidth));
       const wanted = widest + reserve + 2 * endSpace;
       length = clamp(wanted, TAPE_MIN_MM, TAPE_MAX_MM);
       if (wanted > TAPE_MAX_MM) {
@@ -135,7 +135,7 @@ export class FitModel {
       'text-clipped': texts.filter((text) => text.clipped.vertical || text.clipped.horizontal).map((text) => text.id),
       'small-text': texts.filter((text) => text.small).map((text) => text.id),
       'outside': boxes.filter(({ box }) => !within(box, printableArea)).map(({ id }) => id),
-      'tape-maximum': !empty && hitMaximum ? unlimited.filter((text) => !text.empty).map((text) => text.id) : [],
+      'tape-maximum': hitMaximum ? following.filter((text) => text.text.trim() !== '').map((text) => text.id) : [],
     };
     const warnings: LayoutWarning[] = WARNING_KINDS.filter((kind) => named[kind].length > 0).map((kind) => ({ kind, elements: named[kind] }));
 

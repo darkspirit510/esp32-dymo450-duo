@@ -282,6 +282,21 @@ describe('Several Elements on one label', () => {
     await expect.element(screen.getByRole('textbox', { name: 'Label text' })).toHaveStyle({ color: 'rgb(255, 255, 255)' });
   });
 
+  it('keeps the placeholder of an empty inverted Text in ink until it has a box to stand out on', async () => {
+    const screen = await openWith(boxedText('inverted', '', { x: 10, y: 3, w: 40, h: 10 }, { invert: true }));
+
+    await expect.element(screen.getByRole('textbox', { name: 'Label text' })).toHaveStyle({ color: 'rgb(17, 17, 17)' });
+  });
+
+  it('lets clicks through Elements drawn over the edited Text', async () => {
+    const screen = await openWith(fits, line('over', { x: 10, y: 6, w: 30, h: 2 }), boxedText('cover', 'Fach', { x: 10, y: 3, w: 30, h: 8 }));
+
+    for (const id of ['over', 'cover']) {
+      const shape = screen.container.querySelector<HTMLElement>(`.label [data-element="${id}"]`)!;
+      expect(getComputedStyle(shape).pointerEvents).toBe('none');
+    }
+  });
+
   it('marks the 2.6 mm inset with a guide', async () => {
     const screen = await openWith(fits);
 

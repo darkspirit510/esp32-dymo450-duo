@@ -2,6 +2,7 @@ import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Box } from '../design/Box.ts';
 import type { Layout } from '../design/Layout.ts';
+import { dpiOf } from '../media/dots.ts';
 import { useI18n } from '../i18n/I18nContext.ts';
 import { canvasScale, PHONE_CANVAS, WORKBENCH_CANVAS } from './canvasGeometry.ts';
 import { DotsCanvas } from './DotsCanvas.tsx';
@@ -67,8 +68,9 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
   const room = phone === undefined ? WORKBENCH_CANVAS : PHONE_CANVAS;
   const s = canvasScale(alongMm, acrossMm, area.width - rulerRoom, area.height - rulerRoom, room);
 
-  const editedBlock = textBlockStyle(edited, textLayout, s, edited.invert ? colours.tape : colours.ink);
   const editedInverted = edited.invert && !textLayout.empty;
+  // Tape-coloured text only on its ink box: an empty inverted Text keeps an ink placeholder and caret.
+  const editedBlock = textBlockStyle(edited, textLayout, s, editedInverted ? colours.tape : colours.ink);
   const frameWidth = (textLayout.frame[1] - textLayout.frame[0]) * s;
 
   const dots = state.imageDots();
@@ -104,7 +106,13 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
       textLayout.frame,
       <div
         class="overflow-text"
-        style={{ ...editedBlock.style, left: `${(textLayout.frame[0] - ghostStart) * s + editedBlock.left}px`, marginTop: `${textLayout.band[0] * s}px` }}
+        // In ink even when inverted: past its box there is no black box for white text to show on.
+        style={{
+          ...editedBlock.style,
+          color: colours.ink,
+          left: `${(textLayout.frame[0] - ghostStart) * s + editedBlock.left}px`,
+          marginTop: `${textLayout.band[0] * s}px`,
+        }}
       >
         {edited.text}
       </div>,
@@ -131,7 +139,7 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
     drawn.map((element) => {
       if (element.kind === 'line') {
         const line = lines.get(element.id);
-        return line === undefined ? null : <LineShape key={element.id} line={line} s={s} ink={colours.ink} />;
+        return line === undefined ? null : <LineShape key={element.id} line={line} s={s} ink={colours.ink} dotMm={25.4 / dpiOf(media)} />;
       }
       if (element.kind !== 'text') {
         return null;
