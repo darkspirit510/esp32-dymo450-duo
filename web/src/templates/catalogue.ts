@@ -69,23 +69,24 @@ const SPOOL_HALF: readonly TemplateField[] = [
     hint: { en: 'Colour', de: 'Farbe' },
     example: { en: 'Red', de: 'Rot' },
   }),
-  {
-    key: 'captions',
-    seed: textSeed({ x: 6, y: 30, w: 20, h: 22 }, { text: null, sizePt: 8, fit: 'none', horizontalAlign: 'left', verticalAlign: 'middle' }),
-    hint: { en: 'Captions', de: 'Beschriftungen' },
-    prefill: { en: 'Nozzle:\nBed Temp:\nDrying:\nRGB:', de: 'Düse:\nDruckbett:\nTrocknung:\nRGB:' },
-    singleLine: false,
-  },
+  // Four rows on a 5.5 mm pitch: a prefilled caption, then its value, each a single-line Field of its own.
   ...(
     [
-      ['nozzle', { en: 'Nozzle temperature', de: 'Düsentemperatur' }, '200–220 °C'],
-      ['bed', { en: 'Bed temperature', de: 'Druckbetttemperatur' }, '60 °C'],
-      ['drying', { en: 'Drying', de: 'Trocknung' }, '55 °C · 6 h'],
-      ['colour-code', { en: 'Colour code', de: 'Farbcode' }, '#RRGGBB'],
+      ['nozzle', { en: 'Nozzle:', de: 'Düse:' }, { en: 'Nozzle temperature', de: 'Düsentemperatur' }, '200–220 °C'],
+      ['bed', { en: 'Bed Temp:', de: 'Druckbett:' }, { en: 'Bed temperature', de: 'Druckbetttemperatur' }, '60 °C'],
+      ['drying', { en: 'Drying:', de: 'Trocknung:' }, { en: 'Drying', de: 'Trocknung' }, '55 °C · 6 h'],
+      ['colour-code', { en: 'RGB:', de: 'RGB:' }, { en: 'Colour code', de: 'Farbcode' }, '#RRGGBB'],
     ] as const
-  ).map(([key, hint, example], n) =>
-    singleLine(key, { x: 26, y: 30 + n * 5.5, w: 22.5, h: 5.5 }, { sizePt: 8, horizontalAlign: 'right' }, { hint, example: { en: example, de: example } }),
-  ),
+  ).flatMap(([key, caption, hint, example], n) => {
+    const y = 30 + n * 5.5;
+    return [
+      {
+        ...singleLine(`${key}-caption`, { x: 6, y, w: 20, h: 5.5 }, { text: null, sizePt: 8 }, { hint: { en: 'Caption', de: 'Beschriftung' } }),
+        prefill: caption,
+      },
+      singleLine(key, { x: 26, y, w: 22.5, h: 5.5 }, { sizePt: 8, horizontalAlign: 'right' }, { hint, example: { en: example, de: example } }),
+    ];
+  }),
 ];
 
 /** The right half is a copy of the left one, this far along. */
