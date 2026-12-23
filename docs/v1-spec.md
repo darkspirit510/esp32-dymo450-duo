@@ -389,18 +389,18 @@ The Elements of each Template are in [Template layouts](#template-layouts).
 
 Boxes are `x, y, w × h` in mm from the Media's top-left in print orientation. All Fields are Locked. Single-line Text Fields (¹) use Shrink to fit with a 5.5 pt floor, aligned left / middle, unless noted. Printable areas are in landscape mm, from the PPD lines in the catalogue. **[Default]** marks the layouts no ticket drew; review or change them in their build slice.
 
-**Filament spools (2 per label)**, Shipping 54×101 (printable x 5.5–99.4, y 1.5–53.0), decided in #104. A vertical dotted cut Line at x 50.5 across the full height; the right half is a copy translated by +50.5 mm. Per half, in half-local mm:
+**Filament spools (2 per label)**, Shipping 54×101 (printable x 5.5–99.4, y 1.5–53.0), decided in #104. A vertical dotted cut Line at x 50.5 across the full height; the right half is a copy translated by +47.5 mm, so its logo and Material start as far after the cut (3 mm) as the left QR code's dark modules end before it. Per half, in half-local mm:
 
 | Field | Box | Text |
 |---|---|---|
 | Brand logo (Image slot) | 6, 2.5, 23.5 × 10 | |
 | Link (QR) | 29.5, 2.5, 20 × 20 | quiet zone inside the box |
-| Material ¹ | 6, 13.5, 23.5 × 7 | 14 pt bold, inverted, centre |
+| Material ¹ | 6, 13.5, 23.5 × 7 | 14 pt bold, inverted |
 | Colour ¹ | 6, 23, 42.5 × 6 | 12 pt bold |
 | Captions ¹ (prefilled, one per row) | 6, 30 + n × 5.5, 20 × 5.5 (n = 0…3) | 8 pt, `Nozzle:` / `Bed Temp:` / `Drying:` / `RGB:` |
 | Nozzle temperature, Bed temperature, Drying, Colour code ¹ | 26, 30 + n × 5.5, 22.5 × 5.5 (n = 0…3) | 8 pt, **right-aligned** |
 
-Each caption is a Field of its own, level with its value, and comes right before it in list order, so Tab goes along the row. (One 4-line caption Text, as #104 drew it, can't meet the 5.5 mm rows: its 1.15 em line box is 3.2 mm at 8 pt.) The left half's content ends 1.9 mm before the cut (the leading 5.5 mm never prints); the right half's QR code area ends at 98.4 mm. The empty spool weight was dropped.
+Each caption is a Field of its own, level with its value, and comes right before it in list order, so Tab goes along the row. (One 4-line caption Text, as #104 drew it, can't meet the 5.5 mm rows: its 1.15 em line box is 3.2 mm at 8 pt.) The left half's content ends 1.9 mm before the cut (the leading 5.5 mm never prints); the right half's QR code box ends at 97.0 mm, inside the printable edge, leaving the wider margin on the right. The empty spool weight was dropped.
 
 **Address** [Default]: Address 28×89 (printable x 5.8–87.4, y 1.5–26.8) and Large address 36×89 (x 6.0–87.4, y 1.5–34.7).
 

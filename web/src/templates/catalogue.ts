@@ -67,7 +67,7 @@ function qrLink(box: Box): TemplateField {
 const SPOOL_HALF: readonly TemplateField[] = [
   logo({ x: 6, y: 2.5, w: 23.5, h: 10 }, { en: 'Brand logo', de: 'Markenlogo' }),
   qrLink({ x: 29.5, y: 2.5, w: 20, h: 20 }),
-  singleLine('material', { x: 6, y: 13.5, w: 23.5, h: 7 }, { sizePt: 14, bold: true, invert: true, horizontalAlign: 'center' }, {
+  singleLine('material', { x: 6, y: 13.5, w: 23.5, h: 7 }, { sizePt: 14, bold: true, invert: true }, {
     hint: { en: 'Material', de: 'Material' },
     example: { en: 'PLA', de: 'PLA' },
   }),
@@ -126,8 +126,14 @@ function addressLines(column: AddressColumn): TemplateField[] {
 
 const LOGO_HINT = { en: 'Logo', de: 'Logo' };
 
-/** The right half is a copy of the left one, this far along. */
-const SPOOL_HALF_MM = 50.5;
+/** Where the dotted cut Line runs between the two spool halves. */
+const SPOOL_CUT_MM = 50.5;
+
+/**
+ * The right half is a copy of the left one, this far along: less than the cut, so the right half's logo and Material
+ * start as far after the cut as the left QR code's dark modules end before it (its quiet zone lies inside its box).
+ */
+const SPOOL_RIGHT_HALF_MM = 47.5;
 
 /** *Shipping label*: a one-line 8 pt sender, a solid 0.3 mm Line under it, then the large recipient, all as wide as it. */
 function shippingLabel(media: string, recipient: AddressColumn): Template {
@@ -203,9 +209,9 @@ export const TEMPLATES: readonly Template[] = [
     media: 'paper-54x101',
     fields: [
       // A vertical dotted cut Line centred on 50.5 mm, across the printable height.
-      { key: 'cut', seed: { kind: 'line', box: { x: SPOOL_HALF_MM - 0.25, y: 1.5, w: 0.5, h: 51.5 }, locked: true, orientation: 'vertical', style: 'dotted' }, singleLine: false },
+      { key: 'cut', seed: { kind: 'line', box: { x: SPOOL_CUT_MM - 0.25, y: 1.5, w: 0.5, h: 51.5 }, locked: true, orientation: 'vertical', style: 'dotted' }, singleLine: false },
       ...SPOOL_HALF.map((field) => shifted(field, 'left', 0)),
-      ...SPOOL_HALF.map((field) => shifted(field, 'right', SPOOL_HALF_MM)),
+      ...SPOOL_HALF.map((field) => shifted(field, 'right', SPOOL_RIGHT_HALF_MM)),
     ],
   },
   // Shipping 54×101: printable x 5.5–99.4, y 1.5–53.0.
