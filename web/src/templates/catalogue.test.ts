@@ -11,6 +11,11 @@ describe('Template catalogue', () => {
   it('starts with Text, the only Template not bound to a Media, under stable slugs', () => {
     expect(TEMPLATES.map((template) => [template.id, template.media])).toEqual([
       ['text', null],
+      ['paper-28x89-address', 'paper-28x89'],
+      ['paper-28x89-logo-address', 'paper-28x89'],
+      ['paper-36x89-address', 'paper-36x89'],
+      ['paper-36x89-logo-address', 'paper-36x89'],
+      ['paper-25x54-return-address', 'paper-25x54'],
       [SPOOLS, 'paper-54x101'],
     ]);
   });
@@ -43,8 +48,14 @@ describe('templatesFor', () => {
     expect(templatesFor(SHIPPING).map((template) => template.id)).toEqual(['text', SPOOLS]);
   });
 
+  it('offers Address and Logo + address on both address sizes, and Return address on 25×54', () => {
+    expect(ids(templatesFor(mediaById('paper-28x89')))).toEqual(['text', 'paper-28x89-address', 'paper-28x89-logo-address']);
+    expect(ids(templatesFor(mediaById('paper-36x89')))).toEqual(['text', 'paper-36x89-address', 'paper-36x89-logo-address']);
+    expect(ids(templatesFor(mediaById('paper-25x54')))).toEqual(['text', 'paper-25x54-return-address']);
+  });
+
   it('offers only Text where a Media has no Template of its own', () => {
-    expect(templatesFor(mediaById('paper-28x89')).map((template) => template.id)).toEqual(['text']);
+    expect(ids(templatesFor(mediaById('paper-59x190')))).toEqual(['text']);
   });
 
   it('offers only Text on tape', () => {
@@ -201,6 +212,98 @@ describe('Filament spools (2 per label)', () => {
   });
 });
 
+describe('Address', () => {
+  it.each([
+    ['paper-28x89-address', 14, [
+      ['name', { x: 8.5, y: 2.5, w: 76.3, h: 7.5 }, true],
+      ['street', { x: 8.5, y: 10.3, w: 76.3, h: 7.5 }, false],
+      ['town', { x: 8.5, y: 18.1, w: 76.3, h: 7.5 }, false],
+    ]],
+    ['paper-36x89-address', 18, [
+      ['name', { x: 8.7, y: 2.5, w: 76, h: 10 }, true],
+      ['street', { x: 8.7, y: 12.9, w: 76, h: 10 }, false],
+      ['town', { x: 8.7, y: 23.3, w: 76, h: 10 }, false],
+    ]],
+  ] as const)('%s has three single-line %d pt Text Fields, the Name bold', (id, sizePt, fields) => {
+    const template = templateById(id)!;
+    const design = templateDesign(template, mediaById(template.media!), NEW_TAPE_LENGTH);
+
+    expect(design.elements.map((element) => element.field?.key)).toEqual(['name', 'street', 'town']);
+    for (const [key, box, bold] of fields) {
+      expect(byKey(design.elements, key)).toMatchObject({
+        kind: 'text',
+        box,
+        locked: true,
+        text: '',
+        sizePt,
+        bold,
+        fit: 'shrink-to-fit',
+        horizontalAlign: 'left',
+        verticalAlign: 'middle',
+      });
+      expect(templateField({ template: id, key })).toMatchObject({ singleLine: true, minSizePt: 5.5 });
+    }
+  });
+});
+
+describe('Logo + address', () => {
+  it.each([
+    ['paper-28x89-logo-address', 12, { x: 8.5, y: 2.5, w: 20, h: 23.1 }, [
+      ['name', { x: 31, y: 2.5, w: 53.8, h: 7.5 }],
+      ['street', { x: 31, y: 10.3, w: 53.8, h: 7.5 }],
+      ['town', { x: 31, y: 18.1, w: 53.8, h: 7.5 }],
+    ]],
+    ['paper-36x89-logo-address', 14, { x: 8.7, y: 2.5, w: 28, h: 30.8 }, [
+      ['name', { x: 39.5, y: 2.5, w: 45.3, h: 10 }],
+      ['street', { x: 39.5, y: 12.9, w: 45.3, h: 10 }],
+      ['town', { x: 39.5, y: 23.3, w: 45.3, h: 10 }],
+    ]],
+  ] as const)('%s puts a Logo slot left of three %d pt address lines', (id, sizePt, logoBox, fields) => {
+    const template = templateById(id)!;
+    const design = templateDesign(template, mediaById(template.media!), NEW_TAPE_LENGTH);
+
+    expect(design.elements.map((element) => element.field?.key)).toEqual(['logo', 'name', 'street', 'town']);
+    expect(byKey(design.elements, 'logo')).toMatchObject({ kind: 'image', box: logoBox, locked: true });
+    expect(templateField({ template: id, key: 'logo' })?.hint).toEqual({ en: 'Logo', de: 'Logo' });
+    for (const [key, box] of fields) {
+      expect(byKey(design.elements, key)).toMatchObject({ kind: 'text', box, sizePt, bold: key === 'name', fit: 'shrink-to-fit' });
+    }
+  });
+});
+
+describe('Return address', () => {
+  it('has three single-line 10 pt Text Fields, the Name bold', () => {
+    const design = templateDesign(templateById('paper-25x54-return-address')!, mediaById('paper-25x54'), NEW_TAPE_LENGTH);
+
+    expect(design.elements.map((element) => [element.field?.key, element.box])).toEqual([
+      ['name', { x: 5.2, y: 2.5, w: 45, h: 6.9 }],
+      ['street', { x: 5.2, y: 9.5, w: 45, h: 6.9 }],
+      ['town', { x: 5.2, y: 16.5, w: 45, h: 6.9 }],
+    ]);
+    expect(design.elements.map((element) => element.kind === 'text' && [element.sizePt, element.bold, element.horizontalAlign])).toEqual([
+      [10, true, 'left'],
+      [10, false, 'left'],
+      [10, false, 'left'],
+    ]);
+  });
+});
+
+describe('Address Fields wording', () => {
+  it.each(['paper-28x89-address', 'paper-28x89-logo-address', 'paper-36x89-address', 'paper-36x89-logo-address', 'paper-25x54-return-address'])(
+    '%s words Name, Street and number, Town and postcode as the spec does',
+    (id) => {
+      const words = (key: string) => {
+        const field = templateField({ template: id, key })!;
+        return [field.hint?.en, field.example?.en, field.hint?.de, field.example?.de];
+      };
+
+      expect(words('name')).toEqual(['Name', 'Jane Doe', 'Name', 'Erika Mustermann']);
+      expect(words('street')).toEqual(['Street and number', '1 Sample Street', 'Straße und Hausnummer', 'Musterstraße 1']);
+      expect(words('town')).toEqual(['Town and postcode', 'Sampletown AB1 2CD', 'PLZ und Ort', '12345 Musterstadt']);
+    },
+  );
+});
+
 describe('fieldText', () => {
   const design = templateDesign(templateById(SPOOLS)!, SHIPPING, NEW_TAPE_LENGTH);
   const captions = byKey(design.elements, 'left-nozzle-caption');
@@ -224,4 +327,8 @@ function byKey(elements: readonly DesignElement[], key: string): DesignElement {
     throw new Error(`no Field ${key}`);
   }
   return found;
+}
+
+function ids(templates: readonly { id: string }[]): string[] {
+  return templates.map((template) => template.id);
 }

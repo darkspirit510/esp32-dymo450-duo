@@ -46,3 +46,28 @@ describe.each(LANGUAGES.map((language) => language.code))('Templates filled with
     expect(layout.texts.filter((text) => !text.empty).every((text) => text.drawnSizePt >= SMALLEST_PT)).toBe(true);
   });
 });
+
+/** "About 1 mm": a little under, since the spec's own Return address box sits 0.98 mm inside. */
+const EDGE_MM = 0.95;
+// The spool Template is left out: its cut Line runs across the printable height and its halves start 0.5 mm in (#104).
+const EDGED = bound.filter((template) => template.id !== 'paper-54x101-filament-spools');
+
+describe('Bound Templates other than the spools', () => {
+  it.each(EDGED.map((template) => [template.id, template] as const))('%s keeps every box about 1 mm inside the printable edge', (_, template) => {
+    const media = mediaById(template.media!);
+    const design = templateDesign(template, media, NEW_TAPE_LENGTH);
+    const area = fitModel.layout(design, media, 'en').printableArea;
+
+    for (const element of design.elements) {
+      const box = element.box;
+      expect(box, element.id).not.toBeNull();
+      if (box === null) {
+        continue;
+      }
+      expect(box.x - area.x, element.id).toBeGreaterThanOrEqual(EDGE_MM);
+      expect(box.y - area.y, element.id).toBeGreaterThanOrEqual(EDGE_MM);
+      expect(area.x + area.w - (box.x + box.w), element.id).toBeGreaterThanOrEqual(EDGE_MM);
+      expect(area.y + area.h - (box.y + box.h), element.id).toBeGreaterThanOrEqual(EDGE_MM);
+    }
+  });
+});

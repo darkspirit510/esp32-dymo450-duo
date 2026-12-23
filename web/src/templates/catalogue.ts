@@ -17,6 +17,7 @@ import type { Design } from '../design/Design.ts';
 import type { TextElement } from '../design/TextElement.ts';
 import type { LanguageCode } from '../i18n/languages.ts';
 import type { Media } from '../media/Media.ts';
+import type { LocalizedName } from '../media/LocalizedName.ts';
 import { localized } from '../media/localized.ts';
 import type { Template } from './Template.ts';
 import type { TemplateField } from './TemplateField.ts';
@@ -46,14 +47,14 @@ function shifted(field: TemplateField, prefix: string, dx: number): TemplateFiel
   return { ...field, key: `${prefix}-${field.key}`, seed: { ...seed, box } as TemplateField['seed'] };
 }
 
+/** A Locked Image slot for a logo, under the key `logo`. */
+function logo(box: Box, hint: LocalizedName): TemplateField {
+  return { key: 'logo', seed: { kind: 'image', box, locked: true, photo: false }, hint, singleLine: false };
+}
+
 /** One half of *Filament spools (2 per label)*, in half-local mm (#104). */
 const SPOOL_HALF: readonly TemplateField[] = [
-  {
-    key: 'logo',
-    seed: { kind: 'image', box: { x: 6, y: 2.5, w: 23.5, h: 10 }, locked: true, photo: false },
-    hint: { en: 'Brand logo', de: 'Markenlogo' },
-    singleLine: false,
-  },
+  logo({ x: 6, y: 2.5, w: 23.5, h: 10 }, { en: 'Brand logo', de: 'Markenlogo' }),
   {
     key: 'link',
     seed: { kind: 'barcode', box: { x: 29.5, y: 2.5, w: 20, h: 20 }, locked: true, symbology: 'qr', data: '', options: { errorCorrection: 'M' } },
@@ -89,6 +90,37 @@ const SPOOL_HALF: readonly TemplateField[] = [
   }),
 ];
 
+/** Where the three address lines go: one column at `x`, `w` × `h` each, at the three `ys` (Name, Street, Town). */
+interface AddressColumn {
+  readonly x: number;
+  readonly ys: readonly [number, number, number];
+  readonly w: number;
+  readonly h: number;
+  readonly sizePt: number;
+}
+
+/** Name, Street and number, Town and postcode: single-line, `sizePt`, the Name bold. */
+function addressLines(column: AddressColumn): TemplateField[] {
+  const { x, w, h, sizePt } = column;
+  const [nameY, streetY, townY] = column.ys;
+  return [
+    singleLine('name', { x, y: nameY, w, h }, { sizePt, bold: true }, {
+      hint: { en: 'Name', de: 'Name' },
+      example: { en: 'Jane Doe', de: 'Erika Mustermann' },
+    }),
+    singleLine('street', { x, y: streetY, w, h }, { sizePt }, {
+      hint: { en: 'Street and number', de: 'Straße und Hausnummer' },
+      example: { en: '1 Sample Street', de: 'Musterstraße 1' },
+    }),
+    singleLine('town', { x, y: townY, w, h }, { sizePt }, {
+      hint: { en: 'Town and postcode', de: 'PLZ und Ort' },
+      example: { en: 'Sampletown AB1 2CD', de: '12345 Musterstadt' },
+    }),
+  ];
+}
+
+const LOGO_HINT = { en: 'Logo', de: 'Logo' };
+
 /** The right half is a copy of the left one, this far along. */
 const SPOOL_HALF_MM = 50.5;
 
@@ -107,6 +139,39 @@ export const TEMPLATES: readonly Template[] = [
         singleLine: false,
       },
     ],
+  },
+  {
+    // Address 28×89: printable x 5.8–87.4, y 1.5–26.8. [Default] layout.
+    id: 'paper-28x89-address',
+    name: { en: 'Address', de: 'Adresse' },
+    media: 'paper-28x89',
+    fields: addressLines({ x: 8.5, ys: [2.5, 10.3, 18.1], w: 76.3, h: 7.5, sizePt: 14 }),
+  },
+  {
+    id: 'paper-28x89-logo-address',
+    name: { en: 'Logo + address', de: 'Logo + Adresse' },
+    media: 'paper-28x89',
+    fields: [logo({ x: 8.5, y: 2.5, w: 20, h: 23.1 }, LOGO_HINT), ...addressLines({ x: 31, ys: [2.5, 10.3, 18.1], w: 53.8, h: 7.5, sizePt: 12 })],
+  },
+  {
+    // Large address 36×89: printable x 6.0–87.4, y 1.5–34.7. [Default] layout.
+    id: 'paper-36x89-address',
+    name: { en: 'Address', de: 'Adresse' },
+    media: 'paper-36x89',
+    fields: addressLines({ x: 8.7, ys: [2.5, 12.9, 23.3], w: 76, h: 10, sizePt: 18 }),
+  },
+  {
+    id: 'paper-36x89-logo-address',
+    name: { en: 'Logo + address', de: 'Logo + Adresse' },
+    media: 'paper-36x89',
+    fields: [logo({ x: 8.7, y: 2.5, w: 28, h: 30.8 }, LOGO_HINT), ...addressLines({ x: 39.5, ys: [2.5, 12.9, 23.3], w: 45.3, h: 10, sizePt: 14 })],
+  },
+  {
+    // Return address 25×54: printable x 2.6–52.8, y 1.4–24.4. [Default] layout.
+    id: 'paper-25x54-return-address',
+    name: { en: 'Return address', de: 'Absender' },
+    media: 'paper-25x54',
+    fields: addressLines({ x: 5.2, ys: [2.5, 9.5, 16.5], w: 45, h: 6.9, sizePt: 10 }),
   },
   {
     // Shipping 54×101: printable x 5.5–99.4, y 1.5–53.0.
