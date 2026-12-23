@@ -148,22 +148,22 @@ describe('Filament spools (2 per label)', () => {
     ['drying', 'text', { x: 26, y: 41, w: 22.5, h: 5.5 }],
     ['colour-code-caption', 'text', { x: 6, y: 46.5, w: 20, h: 5.5 }],
     ['colour-code', 'text', { x: 26, y: 46.5, w: 22.5, h: 5.5 }],
-  ] as const)('puts %s at its box in the left half and 50.5 mm further in the right', (key, kind, box) => {
+  ] as const)('puts %s at its box in the left half and 47.5 mm further in the right', (key, kind, box) => {
     const left = byKey(design.elements, `left-${key}`);
     const right = byKey(design.elements, `right-${key}`);
 
     expect(left.kind).toBe(kind);
     expect(left.box).toEqual(box);
-    expect(right.box).toEqual({ ...box, x: box.x + 50.5 });
+    expect(right.box).toEqual({ ...box, x: box.x + 47.5 });
   });
 
-  it('draws Material 14 pt bold, inverted and centred, shrinking to fit down to 5.5 pt', () => {
+  it('draws Material 14 pt bold, inverted and left-aligned, shrinking to fit down to 5.5 pt', () => {
     expect(byKey(design.elements, 'left-material')).toMatchObject({
       sizePt: 14,
       bold: true,
       invert: true,
       fit: 'shrink-to-fit',
-      horizontalAlign: 'center',
+      horizontalAlign: 'left',
       verticalAlign: 'middle',
     });
     expect(templateField({ template: SPOOLS, key: 'left-material' })?.minSizePt).toBe(5.5);
