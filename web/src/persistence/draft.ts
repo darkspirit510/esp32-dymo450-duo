@@ -12,6 +12,7 @@ import { LINE_ORIENTATIONS, LINE_STYLES, type LineElement } from '../design/Line
 import { followMedia, freshDesign, NEW_TAPE_LENGTH, NEW_TEXT_FORMAT, textTemplateText, type TextFormat } from '../design/newDesign.ts';
 import type { TextElement } from '../design/TextElement.ts';
 import { MEDIA } from '../media/catalogue.ts';
+import { fieldBase, followField } from '../templates/fieldBase.ts';
 import type { Media } from '../media/Media.ts';
 import type { RestoredDraft } from './RestoredDraft.ts';
 
@@ -22,13 +23,21 @@ import type { RestoredDraft } from './RestoredDraft.ts';
  * Damage drops one Element, never the whole Draft: bad JSON, an unknown version or `elements` that isn't a
  * list give a fresh Design; an Element of an unknown kind or symbology, or with a bad box, is dropped; any
  * other bad field falls back to its own default; missing and duplicate ids get new ones. A v1 Draft (one text
- * block, no Media) becomes the *Text* Template with its text and formatting.
+ * block, no Media) becomes the *Text* Template with its text and formatting. Each Field also stores its catalogue
+ * base, so a later catalogue change reaches it on restore wherever the user left it unchanged (`fieldBase.ts`).
  */
 const DRAFT_VERSION = 2;
 const V1 = 1;
 
 export function serializeDraft(design: Design, media: Media): string {
-  return JSON.stringify({ version: DRAFT_VERSION, media: media.id, tapeLength: design.tapeLength, elements: design.elements.map(withoutPicture) });
+  return JSON.stringify({ version: DRAFT_VERSION, media: media.id, tapeLength: design.tapeLength, elements: design.elements.map((element) => stored(element, media)) });
+}
+
+/** An Element as the Draft keeps it: without its picture, a Field with the catalogue's values today as its base. */
+function stored(element: DesignElement, media: Media): DesignElement & { base?: Record<string, unknown> } {
+  const slot = withoutPicture(element);
+  const base = fieldBase(element, media.id);
+  return base === undefined ? slot : { ...slot, base };
 }
 
 /** An Image as the empty slot the Draft keeps; other Elements as they are. */
@@ -62,8 +71,12 @@ export function parseDraft(json: string | null, current: Media): RestoredDraft {
   if (stored['version'] !== DRAFT_VERSION || !Array.isArray(elements)) {
     return fresh;
   }
-  const design: Design = { elements: withIds(elements.map(element).filter((kept) => kept !== null)), tapeLength: tapeLength(stored['tapeLength']) };
   const media = MEDIA.find((known) => known.id === stored['media']);
+  const restored = elements.map((raw: unknown) => {
+    const kept = element(raw);
+    return kept === null || media === undefined || !isRecord(raw) ? kept : followField(kept, media.id, raw['base']);
+  });
+  const design: Design = { elements: withIds(restored.filter((kept) => kept !== null)), tapeLength: tapeLength(stored['tapeLength']) };
   if (media !== undefined) {
     return { mediaId: media.id, design };
   }
