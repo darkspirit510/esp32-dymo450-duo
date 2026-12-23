@@ -1,3 +1,5 @@
+import { BarcodeFit } from './BarcodeFit.ts';
+import type { BarcodeLayout } from './BarcodeLayout.ts';
 import { containedDotSize } from '../image/containedDotSize.ts';
 import { alongImageablePoints, dpiOf, mediaDots } from '../media/dots.ts';
 import type { Media } from '../media/Media.ts';
@@ -11,6 +13,7 @@ import type { LineLayout } from './LineLayout.ts';
 import type { Layout } from './Layout.ts';
 import { WARNING_KINDS, type LayoutWarning, type WarningKind } from './LayoutWarning.ts';
 import { CLIP_TOLERANCE_MM, TextFit } from './TextFit.ts';
+import type { TextLayout } from './TextLayout.ts';
 import type { TextMeasure } from './TextMeasure.ts';
 
 const MM_PER_INCH = 25.4;
@@ -25,6 +28,10 @@ export const TEXT_FRAME_INSET_MM = 2.6;
 export const TAPE_END_PADDING_MM = 7.9;
 export const TAPE_MIN_MM = 40;
 export const TAPE_MAX_MM = 3251.2;
+/** A QR code's thinnest module under this many dots may not scan (#99). */
+const QR_SCAN_DOTS = 4;
+/** Under this many dots a QR code blocks Print: 2-dot modules didn't scan on the real printer (#99). */
+const QR_PRINT_DOTS = 3;
 
 /**
  * The label-level layout of a Design on a Media: the Printable area, the inset guide, the tape length, the
@@ -36,6 +43,7 @@ export const TAPE_MAX_MM = 3251.2;
 export class FitModel {
   private readonly textFit: TextFit;
   private readonly lineFit = new LineFit();
+  private readonly barcodeFit = new BarcodeFit();
 
   constructor(
     measurer: TextMeasure,
@@ -101,6 +109,7 @@ export class FitModel {
 
     const lines = design.elements.filter((element) => element.kind === 'line').map((line) => this.lineFit.fit(line, media));
     const images = design.elements.filter((element) => element.kind === 'image').map((image) => this.imageFit(image, mmPerDot));
+    const barcodes = design.elements.filter((element) => element.kind === 'barcode').map((barcode) => this.barcodeFit.fit(barcode, mmPerDot));
 
     const printableAlong = isTape ? ([0, length] as const) : ([alongStart * MM_PER_PT, alongEnd * MM_PER_PT] as const);
     const printableArea = span(printableAlong, band);
@@ -110,12 +119,24 @@ export class FitModel {
       ...texts.map((text) => ({ id: text.id, box: span(text.frame, text.band), inks: !text.empty })),
       ...lines.map((line): { id: string; box: Box; inks: boolean } => ({ id: line.id, box: line, inks: true })),
       ...images.map((image) => ({ id: image.id, box: image, inks: image.picture !== null })),
+      ...barcodes.map((barcode): { id: string; box: Box; inks: boolean } => ({ id: barcode.id, box: barcode, inks: barcode.inks })),
     ].sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+    // What each Element paints, in list order: covering a QR code means painting over its square later in the list.
+    const painted = [
+      ...texts.filter((text) => !text.empty).map((text) => ({ id: text.id, box: textPaint(text, design) })),
+      ...lines.map((line) => ({ id: line.id, box: line as Box })),
+      ...images.flatMap((image) => (image.picture === null ? [] : [{ id: image.id, box: pictureBox(image) }])),
+      ...barcodes.flatMap((barcode) => (barcode.code === null ? [] : [{ id: barcode.id, box: barcode as Box }])),
+    ].sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+    const covered = (barcode: BarcodeLayout) =>
+      painted.some(({ id, box }) => order.get(id)! > order.get(barcode.id)! && overlaps(box, barcode));
 
     const named: Record<WarningKind, string[]> = {
       'text-clipped': texts.filter((text) => text.clipped.vertical || text.clipped.horizontal).map((text) => text.id),
       'small-text': texts.filter((text) => text.small).map((text) => text.id),
       'outside': boxes.filter(({ box }) => !within(box, printableArea)).map(({ id }) => id),
+      'qr-may-not-scan': barcodes.filter((barcode) => barcode.code !== null && barcode.code.dotsPerModule < QR_SCAN_DOTS).map((barcode) => barcode.id),
+      'qr-covered': barcodes.filter((barcode) => barcode.code !== null && covered(barcode)).map((barcode) => barcode.id),
       'tape-maximum': hitMaximum ? following.filter((text) => text.text.trim() !== '').map((text) => text.id) : [],
     };
     const warnings: LayoutWarning[] = WARNING_KINDS.filter((kind) => named[kind].length > 0).map((kind) => ({ kind, elements: named[kind] }));
@@ -128,9 +149,13 @@ export class FitModel {
       texts,
       lines,
       images,
+      barcodes,
+      tooSmallQr: barcodes
+        .filter((barcode) => barcode.inks && (barcode.code === null || barcode.code.dotsPerModule < QR_PRINT_DOTS))
+        .map((barcode) => barcode.id),
       band,
       contentFrame,
-      extent: this.extent(texts.flatMap((text) => text.lines), [...lines, ...images], contentFrame),
+      extent: this.extent(texts.flatMap((text) => text.lines), [...lines, ...images, ...barcodes], contentFrame),
       length,
       lengthDots: dots.pageLength ?? Math.round((length / MM_PER_INCH) * dpiOf(media)),
       warnings,
@@ -166,6 +191,30 @@ export class FitModel {
     }
     return [Math.min(...spans.map(([start]) => start)), Math.max(...spans.map(([, end]) => end))];
   }
+}
+
+/** Where a Text paints: an inverted one its whole box, a plain one its text block, clipped to its box. */
+function textPaint(text: TextLayout, design: Design): Box {
+  const box = span(text.frame, text.band);
+  const element = design.elements.find((candidate) => candidate.id === text.id);
+  if (element?.kind === 'text' && element.invert) {
+    return box;
+  }
+  const inked = text.lines.filter((line) => line.width > 0);
+  if (inked.length === 0) {
+    return { ...box, w: 0, h: 0 };
+  }
+  const left = Math.max(box.x, Math.min(...inked.map((line) => line.x)));
+  const right = Math.min(box.x + box.w, Math.max(...inked.map((line) => line.x + line.width)));
+  const top = Math.max(box.y, text.blockTop);
+  const bottom = Math.min(box.y + box.h, text.blockTop + text.blockHeight);
+  return { x: left, y: top, w: Math.max(0, right - left), h: Math.max(0, bottom - top) };
+}
+
+/** Where an Image's picture is drawn, white included. */
+function pictureBox(image: ImageLayout): Box {
+  const placed = image.picture!;
+  return { x: placed.x, y: placed.y, w: placed.width, h: placed.height };
 }
 
 /** `inner` lies inside `outer`, give or take the clipping tolerance. */

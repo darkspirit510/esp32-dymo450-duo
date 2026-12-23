@@ -13,6 +13,7 @@ const PATHS = {
   'image': 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5h.01',
   'text': 'M5 6V4h14v2M12 4v16M9 20h6',
   'line': 'M4 12h16',
+  'qr': 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2',
   'to-front': 'M8 8h12v12H8zM4 4h12v2M4 4v12h2',
   'to-back': 'M4 4h12v12H4zM18 8h2v12H8v-2',
   'duplicate': 'M9 9h11v11H9zM5 15H4V4h11v1',

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MEDIA } from '../media/catalogue.ts';
 import type { Media } from '../media/Media.ts';
 import { textDesign } from '../testing/textDesign.ts';
+import type { BarcodeElement } from './BarcodeElement.ts';
 import type { Box } from './Box.ts';
 import type { Design } from './Design.ts';
 import type { DesignElement } from './DesignElement.ts';
@@ -703,5 +704,107 @@ describe('FitModel Printable area and inset guide', () => {
 
     expect(tape.guide).toEqual({ x: expect.closeTo(10.5, 9), y: expect.closeTo(1.552, 3), w: expect.closeTo(79, 9), h: expect.closeTo(9.031, 3) });
     expect(paper.guide).toEqual({ x: expect.closeTo(8.442, 3), y: expect.closeTo(1.524, 3), w: expect.closeTo(72.016, 3), h: expect.closeTo(25.315, 3) });
+  });
+});
+
+function qr(id: string, box: Box, data = 'https://example.com', changes: Partial<BarcodeElement> = {}): BarcodeElement {
+  return { id, kind: 'barcode', box, locked: false, symbology: 'qr', data, options: { errorCorrection: 'M' }, ...changes };
+}
+
+// Paper is 300 dpi: one dot is 0.08467 mm. "https://example.com" at M is version 2, 25 modules; with the 4-module
+// quiet zone on each side the square holds 33 modules.
+describe('FitModel with QR codes', () => {
+  it('fills the square box with the code and its quiet zone, module edges on whole dots', () => {
+    // 20 mm = 236 dots; 236 / 33 = 7.15, so modules are 7 or 8 dots.
+    const [code] = fitModel.layout(elements(qr('q', { x: 20, y: 4, w: 20, h: 20 })), media('paper-28x89')).barcodes;
+
+    expect(code).toMatchObject({ id: 'q', x: 20, y: 4, sideDots: 236 });
+    expect(code!.w).toBeCloseTo(19.981, 3);
+    expect(code!.h).toBeCloseTo(19.981, 3);
+    expect(code!.code).toMatchObject({ version: 2, size: 25, dotsPerModule: 7 });
+    const edges = code!.code!.edges;
+    expect(edges).toHaveLength(34);
+    expect([edges[0], edges[1], edges[2], edges[33]]).toEqual([0, 7, 14, 236]);
+    const widths = edges.slice(1).map((edge, i) => edge - edges[i]!);
+    expect(new Set(widths)).toEqual(new Set([7, 8]));
+  });
+
+  it('keeps the code square in a box that is not', () => {
+    const [code] = fitModel.layout(elements(qr('q', { x: 20, y: 4, w: 30, h: 20 })), media('paper-28x89')).barcodes;
+
+    expect(code!.sideDots).toBe(236);
+  });
+
+  it('warns "QR code may not scan" under 4 dots per module, without blocking Print', () => {
+    // 10 mm = 118 dots: 3 dots per module.
+    const layout = fitModel.layout(elements(qr('small', { x: 20, y: 4, w: 10, h: 10 }), qr('big', { x: 40, y: 4, w: 20, h: 20 })), media('paper-28x89'));
+
+    expect(layout.barcodes[0]!.code!.dotsPerModule).toBe(3);
+    expect(layout.warnings).toEqual([{ kind: 'qr-may-not-scan', elements: ['small'] }]);
+    expect(layout.tooSmallQr).toEqual([]);
+  });
+
+  it('blocks Print under 3 dots per module: "QR code too small for its data"', () => {
+    // 8 mm = 94 dots: 2 dots per module.
+    const layout = fitModel.layout(elements(qr('tiny', { x: 20, y: 4, w: 8, h: 8 })), media('paper-28x89'));
+
+    expect(layout.barcodes[0]!.code!.dotsPerModule).toBe(2);
+    expect(layout.tooSmallQr).toEqual(['tiny']);
+    expect(kinds(layout)).toContain('qr-may-not-scan');
+  });
+
+  it('blocks Print for data too long for any QR code', () => {
+    const layout = fitModel.layout(elements(qr('long', { x: 20, y: 4, w: 20, h: 20 }, 'a'.repeat(3000))), media('paper-28x89'));
+
+    expect(layout.barcodes[0]!.code).toBeNull();
+    expect(layout.tooSmallQr).toEqual(['long']);
+  });
+
+  it('prints nothing for a QR code without data, and neither warns nor blocks', () => {
+    const layout = fitModel.layout(elements(qr('q', { x: 20, y: 4, w: 5, h: 5 }, '')), media('paper-28x89'));
+
+    expect(layout.barcodes[0]!.code).toBeNull();
+    expect(layout.empty).toBe(true);
+    expect(layout.warnings).toEqual([]);
+    expect(layout.tooSmallQr).toEqual([]);
+  });
+
+  it('prints a QR code with data', () => {
+    expect(fitModel.layout(elements(qr('q', { x: 20, y: 4, w: 20, h: 20 })), media('paper-28x89')).empty).toBe(false);
+  });
+
+  it('counts the QR square in the extent and the outside warning', () => {
+    const layout = fitModel.layout(elements(qr('q', { x: 80, y: 4, w: 20, h: 20 })), media('paper-28x89'));
+
+    expect(layout.extent[1]).toBeCloseTo(99.981, 3);
+    expect(kinds(layout)).toContain('outside');
+  });
+
+  it('warns "QR code is covered" when an Element is painted on top of it', () => {
+    const code = qr('q', { x: 20, y: 4, w: 20, h: 20 });
+    const covering = line('cut', { x: 10, y: 10, w: 40, h: 0.5 });
+
+    expect(fitModel.layout(elements(code, covering), media('paper-28x89')).warnings).toEqual([{ kind: 'qr-covered', elements: ['q'] }]);
+    expect(fitModel.layout(elements(covering, code), media('paper-28x89')).warnings).toEqual([]);
+  });
+
+  it('counts plain Text as covering only where its text is, and an empty Element not at all', () => {
+    const code = qr('q', { x: 20, y: 4, w: 20, h: 20 });
+    // A box 5–35 mm over the code's left part; "Ab" is 4.2 mm wide, left-aligned well before the code.
+    const format = { text: 'Ab', fit: 'none', sizePt: 12 } as const;
+    const beside = text('t', { x: 5, y: 4, w: 30, h: 5 }, { ...format, horizontalAlign: 'left' });
+    const over = text('t', { x: 5, y: 4, w: 30, h: 5 }, { ...format, horizontalAlign: 'right' });
+    const inverted = text('t', { x: 5, y: 4, w: 30, h: 5 }, { ...format, horizontalAlign: 'left', invert: true });
+
+    expect(kinds(fitModel.layout(elements(code, beside), media('paper-28x89')))).not.toContain('qr-covered');
+    expect(kinds(fitModel.layout(elements(code, over), media('paper-28x89')))).toContain('qr-covered');
+    expect(kinds(fitModel.layout(elements(code, inverted), media('paper-28x89')))).toContain('qr-covered');
+    expect(kinds(fitModel.layout(elements(code, emptySlot({ x: 25, y: 5, w: 5, h: 5 })), media('paper-28x89')))).not.toContain('qr-covered');
+  });
+
+  it('orders the QR chips after "outside" and before the tape maximum', () => {
+    const layout = fitModel.layout(elements(qr('q', { x: 80, y: 4, w: 10, h: 10 }), line('cut', { x: 85, y: 8, w: 10, h: 0.5 })), media('paper-28x89'));
+
+    expect(kinds(layout)).toEqual(['outside', 'qr-may-not-scan', 'qr-covered']);
   });
 });

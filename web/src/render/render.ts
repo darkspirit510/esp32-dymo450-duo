@@ -1,3 +1,5 @@
+import { QUIET_ZONE_MODULES } from '../design/BarcodeFit.ts';
+import type { BarcodeLayout } from '../design/BarcodeLayout.ts';
 import type { Design } from '../design/Design.ts';
 import { FitModel } from '../design/FitModel.ts';
 import type { ImageElement } from '../design/ImageElement.ts';
@@ -41,6 +43,7 @@ export function render(design: Design, media: Media, options: { readonly measure
   const texts = new Map(layout.texts.map((laidOut) => [laidOut.id, laidOut]));
   const lines = new Map(layout.lines.map((laidOut) => [laidOut.id, laidOut]));
   const images = new Map(layout.images.map((laidOut) => [laidOut.id, laidOut]));
+  const barcodes = new Map(layout.barcodes.map((laidOut) => [laidOut.id, laidOut]));
   // In list order, last on top.
   for (const element of design.elements) {
     if (element.kind === 'text') {
@@ -57,6 +60,11 @@ export function render(design: Design, media: Media, options: { readonly measure
       const laidOut = images.get(element.id);
       if (laidOut !== undefined) {
         drawImage(context, element, laidOut, x, y);
+      }
+    } else {
+      const laidOut = barcodes.get(element.id);
+      if (laidOut !== undefined) {
+        drawBarcode(context, laidOut, x, y);
       }
     }
   }
@@ -146,4 +154,31 @@ function drawImage(context: OffscreenCanvasRenderingContext2D, image: ImageEleme
   context.fillStyle = '#fff';
   context.fillRect(left, top, mask.width, mask.height);
   context.drawImage(dots, left, top);
+}
+
+/**
+ * A QR code over its whole square on whole dots: the square white, quiet zone included, knocking out what lies
+ * below, then each dark module between its dot edges. Without a code (no data) it draws nothing.
+ */
+function drawBarcode(context: OffscreenCanvasRenderingContext2D, laidOut: BarcodeLayout, x: ToPx, y: ToPx): void {
+  const code = laidOut.code;
+  if (code === null) {
+    return;
+  }
+  const left = Math.round(x(laidOut.x));
+  const top = Math.round(y(laidOut.y));
+  context.fillStyle = '#fff';
+  context.fillRect(left, top, laidOut.sideDots, laidOut.sideDots);
+  context.fillStyle = '#000';
+  const edges = code.edges;
+  code.modules.forEach((row, r) => {
+    const from = edges[r + QUIET_ZONE_MODULES]!;
+    const height = edges[r + QUIET_ZONE_MODULES + 1]! - from;
+    row.forEach((dark, c) => {
+      if (dark) {
+        const start = edges[c + QUIET_ZONE_MODULES]!;
+        context.fillRect(left + start, top + from, edges[c + QUIET_ZONE_MODULES + 1]! - start, height);
+      }
+    });
+  });
 }

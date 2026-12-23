@@ -1,6 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { GoldenFile } from '../../tests/GoldenFile.ts';
+import type { BarcodeElement } from '../design/BarcodeElement.ts';
 import type { Design } from '../design/Design.ts';
+import { decodeRgba } from '../testing/decodeMatrix.ts';
 import type { ImageElement } from '../design/ImageElement.ts';
 import { Picture } from '../design/Picture.ts';
 import type { DesignElement } from '../design/DesignElement.ts';
@@ -230,6 +232,61 @@ describe('render paints Elements in list order, last on top', () => {
   });
 });
 
+function qr(id: string, box: BarcodeElement['box'], data: string, changes: Partial<BarcodeElement> = {}): BarcodeElement {
+  return { id, kind: 'barcode', box, locked: false, symbology: 'qr', data, options: { errorCorrection: 'M' }, ...changes };
+}
+
+/** Elements on the 28 × 89 mm address label. */
+function onPaper(...elements: DesignElement[]): Design {
+  return { elements, tapeLength: NEW_TAPE_LENGTH };
+}
+
+/** The rendered label read by jsQR, composited over white paper and cut black and white as `rasterize` does. */
+function scan(label: { readonly image: ImageData }): string | null {
+  const { width, height, data } = label.image;
+  const rgba = new Uint8ClampedArray(data.length);
+  for (let i = 0; i < data.length; i += 4) {
+    const onPaper = 255 - (data[i + 3]! / 255) * (255 - data[i]!);
+    const value = onPaper < 128 ? 0 : 255;
+    rgba.set([value, value, value, 255], i);
+  }
+  return decodeRgba(rgba, width, height);
+}
+
+// Paper is 300 dpi: 11.81 dots per mm; the imageable area starts 5.842 mm along and 1.524 mm across.
+describe('render with QR codes', () => {
+  it.each(['https://example.com', 'Größe 5 € – ÄÖÜ', 'a'.repeat(152)])('draws a code for %j that scans back', (data) => {
+    const label = render(onPaper(qr('q', { x: 20, y: 4, w: 20, h: 20 }, data)), mediaById('paper-28x89'));
+
+    expect(scan(label)).toBe(data);
+  });
+
+  it.each(['L', 'Q', 'H'] as const)('draws a code at error correction %s that scans back', (errorCorrection) => {
+    const label = render(onPaper(qr('q', { x: 20, y: 4, w: 20, h: 20 }, 'https://example.com', { options: { errorCorrection } })), mediaById('paper-28x89'));
+
+    expect(scan(label)).toBe('https://example.com');
+  });
+
+  it('paints its whole square on whole dots, the quiet zone white, knocking out what lies below', () => {
+    // A 5 mm Line across 10–80 mm, 6–11 mm across; the code's square spans 20–39.98 mm along.
+    const cut = line('cut', { x: 10, y: 6, w: 70, h: 5 });
+    const code = qr('q', { x: 20, y: 4, w: 20, h: 20 }, 'https://example.com');
+    const below = rasterize(render(onPaper(cut), mediaById('paper-28x89')).image);
+    const covered = rasterize(render(onPaper(cut, code), mediaById('paper-28x89')).image);
+    // Row 20 mm + 1 module in (7 dots of 236), inside the quiet zone: the Line is gone there.
+    const quietRow = Math.round((20 - 5.842) * (300 / 25.4)) + 7;
+
+    expect(blackDots(below, quietRow).length).toBeGreaterThan(50);
+    expect(blackDots(covered, quietRow)).toEqual([]);
+  });
+
+  it('prints nothing for a QR code without data', () => {
+    const raster = rasterize(render(onPaper(qr('q', { x: 20, y: 4, w: 20, h: 20 }, '')), mediaById('paper-28x89')).image);
+
+    expect(raster.packRows().every((byte) => byte === 0)).toBe(true);
+  });
+});
+
 /** Dummy text only. Each golden is `rasterize(render(design))` as a binary PBM, compared exactly. */
 const GOLDENS: readonly (readonly [name: string, media: string, design: V1Changes])[] = [
   ['tape-12-fit-centre', 'tape-12', { text: 'Test' }],
@@ -273,6 +330,7 @@ const ELEMENT_GOLDENS: readonly (readonly [name: string, media: string, design: 
     },
   ],
   ['tape-12-inverted-text', 'tape-12', textDesign({ text: 'Muster', invert: true })],
+  ['paper-28x89-qr', 'paper-28x89', onPaper(qr('q', { x: 34.5, y: 4, w: 20, h: 20 }, 'https://example.com'))],
 ];
 
 describe('rasterizer goldens for Elements', () => {

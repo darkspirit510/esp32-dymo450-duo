@@ -643,6 +643,22 @@ input[readonly] {
   text-align: center;
 }
 
+/* A QR code without data: a dashed square with a faint QR glyph. Never printed. */
+.qr-placeholder {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed currentColor;
+  opacity: 0.4;
+}
+
+.qr-placeholder .icon {
+  width: 60%;
+  height: 60%;
+}
+
 /* What runs past the frame, faded; the mask hides it inside the frame. Never printed. */
 .overflow {
   position: absolute;
@@ -782,6 +798,62 @@ input[readonly] {
 
 .summary {
   font-size: 13px;
+  color: var(--muted);
+}
+
+.blocked-detail {
+  font-weight: 400;
+}
+
+.qr-data {
+  width: 16em;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+}
+
+.qr-settings-wrap {
+  position: relative;
+}
+
+/* The QR settings pop-over, under its button. */
+.qr-settings {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  min-width: 200px;
+  padding: 10px 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  font-size: 13px;
+}
+
+.qr-settings fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.qr-settings legend {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.qr-facts {
+  margin: 8px 0 0;
+  padding: 8px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
   color: var(--muted);
 }
 
