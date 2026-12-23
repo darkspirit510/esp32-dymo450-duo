@@ -1,7 +1,5 @@
 import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { Box } from '../design/Box.ts';
-import type { Layout } from '../design/Layout.ts';
 import { dpiOf } from '../media/dots.ts';
 import { useI18n } from '../i18n/I18nContext.ts';
 import { canvasScale, PHONE_CANVAS, WORKBENCH_CANVAS } from './canvasGeometry.ts';
@@ -10,6 +8,7 @@ import { LineShape } from './LineShape.tsx';
 import { pxRect } from './pxRect.ts';
 import { Ruler, RULER_PX } from './Ruler.tsx';
 import { Readout } from './Readout.tsx';
+import { SelectionLayer } from './SelectionLayer.tsx';
 import { labelColours } from './tapeColours.ts';
 import { textBlockStyle } from './textBlockStyle.ts';
 import { TextShape } from './TextShape.tsx';
@@ -36,12 +35,27 @@ interface LabelCanvasProps {
  * print. The Image shows as the dots it prints, in the ink colour. A faint dashed guide marks the 2.6 mm inset.
  * Whatever lies outside the Printable area shows faded, and a dashed line marks each end of the label it runs
  * past; neither is printed. Elements with a warning get an amber outline. Long tape scrolls sideways.
+ * Elements are selected, moved, resized and typed into on the label ([SelectionLayer]); a press beside them
+ * selects nothing. The phone keeps the size readout in the canvas corner; the Workbench has it in the status bar.
  */
 export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
   const t = useI18n();
   const work = useRef<HTMLDivElement>(null);
   const text = useRef<HTMLTextAreaElement>(null);
   const [area, setArea] = useState({ width: 0, height: 0 });
+  const [typing, setTyping] = useState(false);
+  // Put the caret at the end of the edited Text when typing is asked for (tap on the selected Text, Enter).
+  const typingRequest = state.typingRequest.value;
+  const handledRequest = useRef(typingRequest);
+  useEffect(() => {
+    const textarea = text.current;
+    if (typingRequest === handledRequest.current || textarea === null) {
+      return;
+    }
+    handledRequest.current = typingRequest;
+    textarea.focus();
+    textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+  }, [typingRequest]);
   useEffect(() => {
     const element = work.current;
     if (element === null) {
@@ -167,8 +181,20 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
               wrap="off"
               value={edited.text}
               onInput={(event) => state.editText({ text: event.currentTarget.value })}
-              onFocus={phone?.onTypingStart}
-              onBlur={phone?.onTypingEnd}
+              onFocus={() => {
+                setTyping(true);
+                state.select(edited.id);
+                phone?.onTypingStart();
+              }}
+              onBlur={() => {
+                setTyping(false);
+                phone?.onTypingEnd();
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') {
+                  event.currentTarget.blur();
+                }
+              }}
               style={{ ...editedBlock.style, left: `${editedBlock.left}px` }}
             />
           </div>
@@ -193,9 +219,7 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
   );
 
   const warned = new Set(layout.warnings.flatMap((warning) => warning.elements));
-  const boxes = elementBoxes(layout);
-  const selected = state.selected.value;
-  const selectedBox = selected === null ? undefined : boxes.get(selected);
+  const boxes = state.drawnBoxes.value;
 
   const label = (
     <div class="label-wrap" style={{ width: `${alongMm * s}px`, height: `${acrossMm * s}px` }}>
@@ -230,7 +254,7 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
         const box = boxes.get(id);
         return box === undefined ? null : <span key={id} class="warn-outline" aria-hidden="true" style={pxRect(box, s)} />;
       })}
-      {selectedBox !== undefined && <span class="selected-outline" aria-hidden="true" style={pxRect(selectedBox, s)} />}
+      <SelectionLayer state={state} s={s} acrossMm={acrossMm} manipulate={phone === undefined} typing={typing ? edited.id : null} edited={edited.id} />
       {pastStart > OVERFLOW_TOLERANCE_MM && <span class="label-end" style={{ left: '0px' }} />}
       {pastEnd > OVERFLOW_TOLERANCE_MM && <span class="label-end" style={{ left: `${alongMm * s}px` }} />}
     </div>
@@ -247,6 +271,10 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
         if (phone !== undefined && event.target instanceof Element && event.target.closest('.label') === null) {
           text.current?.blur();
         }
+        // A press beside every Element (Elements take their own presses) selects nothing.
+        if (phone === undefined && event.target instanceof Element && event.target.closest('.label-text') === null) {
+          state.select(null);
+        }
       }}
     >
       <div class="stage">
@@ -261,19 +289,12 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
           <div style={overflowRoom}>{label}</div>
         )}
       </div>
-      <Readout state={state} chips={phone !== undefined} />
+      {phone !== undefined && <Readout state={state} />}
+      {state.toast.value !== null && (
+        <div class="toast" aria-live="polite">
+          {t.t(state.toast.value)}
+        </div>
+      )}
     </div>
   );
-}
-
-/** Each laid-out Element's drawn box by id: a Text's box (its frame and band), a Line as drawn. */
-function elementBoxes(layout: Layout): ReadonlyMap<string, Box> {
-  const boxes = new Map<string, Box>();
-  for (const text of layout.texts) {
-    boxes.set(text.id, { x: text.frame[0], y: text.band[0], w: text.frame[1] - text.frame[0], h: text.band[1] - text.band[0] });
-  }
-  for (const line of layout.lines) {
-    boxes.set(line.id, line);
-  }
-  return boxes;
 }

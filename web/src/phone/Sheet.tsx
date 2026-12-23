@@ -5,7 +5,7 @@ import { ImageControls } from '../workbench/ImageControls.tsx';
 import { MediaPicker } from '../workbench/MediaPicker.tsx';
 import { TapeLength } from '../workbench/TapeLength.tsx';
 import { TapeTypeSwatches } from '../workbench/TapeTypeSwatches.tsx';
-import { Toolbar } from '../workbench/Toolbar.tsx';
+import { TextControls } from '../workbench/TextControls.tsx';
 import type { WorkbenchState } from '../workbench/WorkbenchState.ts';
 import type { PhoneUi, SheetKind } from './PhoneUi.ts';
 
@@ -44,7 +44,7 @@ export function Sheet({ state, ui, kind, landscape }: SheetProps) {
       </div>
       <div class="sheet-body">
         {kind === 'media' && <MediaPicker state={state} onPicked={() => ui.close()} />}
-        {kind === 'format' && <Toolbar state={state} labelled />}
+        {kind === 'format' && <TextControls state={state} labelled />}
         {kind === 'image' && <ImageControls state={state} labelled />}
         {kind === 'tape' && (
           <>

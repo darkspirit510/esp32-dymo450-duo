@@ -3,7 +3,14 @@ import { ApiError } from '../api/ApiError.ts';
 import { renderTestPattern } from '../calibration/testPattern.ts';
 import type { DeviceApi } from '../api/DeviceApi.ts';
 import type { Job, PrinterKind } from '../api/Job.ts';
+import type { Box } from '../design/Box.ts';
 import type { Design, TapeLength } from '../design/Design.ts';
+import type { DesignElement } from '../design/DesignElement.ts';
+import { drawnBoxes } from '../design/drawnBoxes.ts';
+import { LINE_THICKNESS_MM, type LineElement } from '../design/LineElement.ts';
+import { duplicateBox, newLine, newText, type PlacementContext } from '../design/newElements.ts';
+import { moveBox } from './dragBox.ts';
+import { History } from './History.ts';
 import type { DesignImage } from '../design/DesignImage.ts';
 import type { Layout } from '../design/Layout.ts';
 import type { LayoutWarning } from '../design/LayoutWarning.ts';
@@ -32,6 +39,13 @@ import type { PrintSnapshot } from './PrintSnapshot.ts';
 
 export const MIN_COPIES = 1;
 export const MAX_COPIES = 99;
+/** An arrow key moves the selected Element this far, Shift + arrow the larger step, in mm. */
+const NUDGE_MM = 0.5;
+const NUDGE_BIG_MM = 5;
+/** How long a toast shows. */
+const TOAST_MS = 3000;
+/** Box sizes closer than this are the same, in mm. */
+const SAME_MM = 1e-6;
 
 /**
  * What the Workbench shows and edits: the Design (saved as the Draft on every edit), the docked Image (kept for
@@ -56,6 +70,18 @@ export class WorkbenchState {
 
   /** The id of the selected Element, or `null`. One Element is selected at a time. */
   readonly selected = signal<string | null>(null);
+  private readonly history = new History<Design>();
+  /** Session-only Undo and Redo of the Design. */
+  readonly canUndo = this.history.canUndo;
+  readonly canRedo = this.history.canRedo;
+  /** The selected Element, or `null`. */
+  readonly selectedElement = computed<DesignElement | null>(() => this.design.value.elements.find((element) => element.id === this.selected.value) ?? null);
+  /** Each laid-out Element's drawn box by id. */
+  readonly drawnBoxes = computed(() => drawnBoxes(this.layout.value));
+  /** A short message over the canvas, e.g. why a Locked Element didn't move; it goes by itself. */
+  readonly toast = signal<MessageKey | null>(null);
+  /** Counts the requests to start typing in the selected Text; the canvas then puts the caret in its box. */
+  readonly typingRequest = signal(0);
 
   readonly printer = computed<PrinterKind>(() => (this.media.value.kind === 'tape' ? 'tape' : 'label'));
   readonly layout: ReadonlySignal<Layout>;
@@ -146,6 +172,7 @@ export class WorkbenchState {
   /** What the last job sent, kept for Retry while its failure banner shows. */
   private snapshot: PrintSnapshot | null = null;
   private printedTimer: ReturnType<typeof setTimeout> | undefined;
+  private toastTimer: ReturnType<typeof setTimeout> | undefined;
   /** The last Image drawn as dots, kept while picture, size and Photo stay the same. */
   private dotsCache: { readonly key: readonly unknown[]; readonly mask: DotMask } | null = null;
   /** The Media the Design is made for, saved with it in the Draft. */
@@ -166,17 +193,226 @@ export class WorkbenchState {
     this.layout = computed(() => this.fitModel.layout(this.design.value, this.media.value, this.image.value));
   }
 
-  /** Changes the edited Text's content or formatting and saves the Draft. */
+  /** Changes the edited Text's content or formatting and saves the Draft. Typing in one Text is one Undo step. */
   editText(changes: Partial<TextFormat>): void {
     const text = { ...this.text.value, ...changes };
     const elements = this.design.value.elements;
     const index = elements.findIndex((element) => element.id === text.id);
-    this.edit({ elements: index < 0 ? [...elements, text] : elements.map((element, i) => (i === index ? text : element)) });
+    const typing = Object.keys(changes).every((key) => key === 'text');
+    this.edit(
+      { elements: index < 0 ? [...elements, text] : elements.map((element, i) => (i === index ? text : element)) },
+      typing ? `type:${text.id}` : null,
+    );
   }
 
-  /** Selects the Element with this id; an id the Design doesn't hold selects nothing. */
+  /** Selects the Element with this id; an id the Design doesn't hold selects nothing. A new selection ends an Undo run. */
   select(id: string | null): void {
-    this.selected.value = this.design.value.elements.some((element) => element.id === id) ? id : null;
+    const selected = this.design.value.elements.some((element) => element.id === id) ? id : null;
+    if (selected !== this.selected.value) {
+      this.history.breakRun();
+    }
+    this.selected.value = selected;
+  }
+
+  /** A tap on the selected Text, a double-click or Enter: typing starts in its box. Locked Texts take typing too. */
+  startTyping(): void {
+    if (this.selectedElement.value?.kind === 'text') {
+      this.typingRequest.value += 1;
+    }
+  }
+
+  /** Takes the last edit back. */
+  undo(): void {
+    this.restore(this.history.undo(this.design.value));
+  }
+
+  /** Does the last edit Undo took back again. */
+  redo(): void {
+    this.restore(this.history.redo(this.design.value));
+  }
+
+  private restore(design: Design | null): void {
+    if (design === null) {
+      return;
+    }
+    this.design.value = design;
+    this.saveDraft();
+    this.edited();
+    if (this.selectedElement.value === null) {
+      this.selected.value = null;
+    }
+  }
+
+  /** Adds a Text with the New Design defaults on top, where new Elements go, and selects it. */
+  addText(): void {
+    this.addElement(newText(this.freeId(), this.placement()));
+  }
+
+  /** Adds a horizontal Line on top, where new Elements go, and selects it. */
+  addLine(): void {
+    this.addElement(newLine(this.freeId(), this.placement()));
+  }
+
+  /**
+   * Gives an Element a new box, from a drag, a handle or a nudge. A Locked one stays and the toast says why. The
+   * frame-following Text gets a real box; a Text made wider or narrower by hand loses auto width.
+   */
+  placeElement(id: string, box: Box, run: string | null = null): void {
+    const element = this.design.value.elements.find((candidate) => candidate.id === id);
+    if (element === undefined) {
+      return;
+    }
+    if (element.locked) {
+      this.refuseLocked();
+      return;
+    }
+    const resizedAlong = Math.abs(box.w - this.boxOf(element).w) > SAME_MM;
+    const placed: DesignElement = element.kind === 'text' && resizedAlong ? { ...element, box, autoWidth: false } : { ...element, box };
+    this.replaceElement(placed, run);
+  }
+
+  /** Moves the selected Element by an arrow key: 0.5 mm, or 5 mm with Shift. */
+  nudge(direction: 'left' | 'right' | 'up' | 'down', big: boolean): void {
+    const element = this.selectedElement.value;
+    if (element === null) {
+      return;
+    }
+    const step = big ? NUDGE_BIG_MM : NUDGE_MM;
+    const moves: Record<typeof direction, readonly [number, number]> = { left: [-step, 0], right: [step, 0], up: [0, -step], down: [0, step] };
+    const [dx, dy] = moves[direction];
+    this.placeElement(element.id, moveBox(this.boxOf(element), dx, dy), `nudge:${element.id}`);
+  }
+
+  /** The selected Element goes to the top of the stack. */
+  toFront(): void {
+    this.restack((element, rest) => [...rest, element]);
+  }
+
+  /** The selected Element goes to the bottom of the stack. */
+  toBack(): void {
+    this.restack((element, rest) => [element, ...rest]);
+  }
+
+  /** A copy of the selected Element, unlocked, 2 mm right and down (on tape appended), on top and selected. */
+  duplicate(): void {
+    const element = this.selectedElement.value;
+    if (element === null || element.locked) {
+      return;
+    }
+    this.addElement({ ...element, id: this.freeId(), locked: false, box: duplicateBox(this.boxOf(element), this.placement()) } as DesignElement);
+  }
+
+  /** Deletes the selected Element, with no confirm, and selects nothing. A Locked one stays. */
+  deleteSelected(): void {
+    const element = this.selectedElement.value;
+    if (element === null || element.locked) {
+      return;
+    }
+    this.edit({ elements: this.design.value.elements.filter((candidate) => candidate !== element) });
+    this.select(null);
+  }
+
+  /** Solid, dashed or dotted, for the selected Line; formatting, so a Locked Line takes it too. */
+  setLineStyle(style: LineElement['style']): void {
+    const line = this.selectedLine();
+    if (line !== null) {
+      this.replaceElement({ ...line, style });
+    }
+  }
+
+  /** Turns the selected Line horizontal or vertical about its centre. It changes the box, so a Locked Line stays. */
+  setLineOrientation(orientation: LineElement['orientation']): void {
+    const line = this.selectedLine();
+    if (line === null || line.orientation === orientation) {
+      return;
+    }
+    if (line.locked) {
+      this.refuseLocked();
+      return;
+    }
+    const { x, y, w, h } = line.box;
+    this.replaceElement({ ...line, orientation, box: { x: x + (w - h) / 2, y: y + (h - w) / 2, w: h, h: w } });
+  }
+
+  /** Thinner (-1) or Thicker (+1) by 0.1 mm about the Line's centre, within 0.1–5 mm. It changes the box, so a Locked Line stays. */
+  stepLineThickness(steps: number): void {
+    const line = this.selectedLine();
+    if (line === null) {
+      return;
+    }
+    if (line.locked) {
+      this.refuseLocked();
+      return;
+    }
+    const horizontal = line.orientation === 'horizontal';
+    const { box } = line;
+    const current = horizontal ? box.h : box.w;
+    const { min, max, step } = LINE_THICKNESS_MM;
+    const thickness = Math.min(max, Math.max(min, Math.round((current + steps * step) / step) * step));
+    const shift = (current - thickness) / 2;
+    this.replaceElement({
+      ...line,
+      box: horizontal ? { ...box, y: box.y + shift, h: thickness } : { ...box, x: box.x + shift, w: thickness },
+    });
+  }
+
+  private selectedLine(): LineElement | null {
+    const element = this.selectedElement.value;
+    return element?.kind === 'line' ? element : null;
+  }
+
+  /** The padlock: Locks or unlocks the selected Element. */
+  toggleLock(): void {
+    const element = this.selectedElement.value;
+    if (element !== null) {
+      this.replaceElement({ ...element, locked: !element.locked });
+    }
+  }
+
+  /** Something tried to move a Locked Element: the toast says how to unlock it. */
+  refuseLocked(): void {
+    clearTimeout(this.toastTimer);
+    this.toast.value = 'canvas.lockedToast';
+    this.toastTimer = setTimeout(() => {
+      this.toast.value = null;
+    }, TOAST_MS);
+  }
+
+  /** An Element's box in mm: its own, or the text frame it follows. */
+  boxOf(element: DesignElement): Box {
+    return element.box ?? this.drawnBoxes.value.get(element.id) ?? { x: 0, y: 0, w: 0, h: 0 };
+  }
+
+  private addElement(element: DesignElement): void {
+    this.edit({ elements: [...this.design.value.elements, element] });
+    this.select(element.id);
+  }
+
+  private replaceElement(element: DesignElement, run: string | null = null): void {
+    this.edit({ elements: this.design.value.elements.map((candidate) => (candidate.id === element.id ? element : candidate)) }, run);
+  }
+
+  /** Puts the selected, unlocked Element elsewhere in the stack. */
+  private restack(place: (element: DesignElement, rest: readonly DesignElement[]) => DesignElement[]): void {
+    const element = this.selectedElement.value;
+    if (element === null || element.locked) {
+      return;
+    }
+    this.edit({ elements: place(element, this.design.value.elements.filter((candidate) => candidate !== element)) });
+  }
+
+  private freeId(): string {
+    return freeElementId(new Set(this.design.value.elements.map((element) => element.id)));
+  }
+
+  /** Where new Elements go on the selected Media, around the ones already drawn. */
+  private placement(): PlacementContext {
+    const { printableArea, image } = this.layout.value;
+    const boxes = [...this.drawnBoxes.value.values()];
+    if (image !== null) {
+      boxes.push({ x: image.x, y: image.y, w: image.width, h: image.height });
+    }
+    return { media: this.media.value, printableArea, boxes };
   }
 
   /** A warning chip was clicked: selects the first Element it names. */
@@ -188,9 +424,14 @@ export class WorkbenchState {
     this.edit({ tapeLength });
   }
 
-  /** Changes the Design and saves the Draft. */
-  private edit(changes: Partial<Design>): void {
-    this.design.value = { ...this.design.value, ...changes };
+  /** Changes the Design and saves the Draft, as an Undo step of its own or of the run `run` names. */
+  private edit(changes: Partial<Design>, run: string | null = null): void {
+    const design = { ...this.design.value, ...changes };
+    if (JSON.stringify(design) === JSON.stringify(this.design.value)) {
+      return;
+    }
+    this.history.record(this.design.value, run);
+    this.design.value = design;
     this.saveDraft();
     this.edited();
   }
@@ -206,13 +447,21 @@ export class WorkbenchState {
     this.settings.saveDraft(this.design.value, this.designMedia);
   }
 
-  /** A single-Text Design made for another Media becomes this one's *Text* Template, and is saved for it. */
-  private followMedia(media: Media): void {
+  /**
+   * A single-Text Design made for another Media becomes this one's *Text* Template, and is saved for it. When the
+   * user picked the Media, Undo takes that back (the Text's box included); on opening there is nothing to undo.
+   */
+  private followMedia(media: Media, undoable = false): void {
     if (media.id === this.designMedia.id) {
       return;
     }
     const followed = followMedia(this.design.value, media);
     if (followed !== this.design.value) {
+      if (undoable) {
+        this.history.record(this.design.value, null);
+      } else {
+        this.history.clear();
+      }
       this.design.value = followed;
       this.designMedia = media;
       this.saveDraft();
@@ -272,7 +521,7 @@ export class WorkbenchState {
       this.dropBanner();
     }
     this.media.value = media;
-    this.followMedia(media);
+    this.followMedia(media, true);
     this.printError.value = null;
     // The Image shrinks to a narrower band, and stays that size when switching back.
     const image = this.image.value;
@@ -346,6 +595,7 @@ export class WorkbenchState {
   /** Stops the ✓ Printed timer, for when the Workbench goes away. Polling has its own stop function. */
   dispose(): void {
     clearTimeout(this.printedTimer);
+    clearTimeout(this.toastTimer);
   }
 
   /** Stores a poll result, skipping one that only moved the clock, so a quiet poll re-renders nothing. */
