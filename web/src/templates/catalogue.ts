@@ -17,6 +17,7 @@ import type { Design } from '../design/Design.ts';
 import type { TextElement } from '../design/TextElement.ts';
 import type { LanguageCode } from '../i18n/languages.ts';
 import type { Media } from '../media/Media.ts';
+import type { LocalizedName } from '../media/LocalizedName.ts';
 import { localized } from '../media/localized.ts';
 import type { Template } from './Template.ts';
 import type { TemplateField } from './TemplateField.ts';
@@ -46,14 +47,14 @@ function shifted(field: TemplateField, prefix: string, dx: number): TemplateFiel
   return { ...field, key: `${prefix}-${field.key}`, seed: { ...seed, box } as TemplateField['seed'] };
 }
 
+/** A Locked Image slot for a logo, under the key `logo`. */
+function logo(box: Box, hint: LocalizedName): TemplateField {
+  return { key: 'logo', seed: { kind: 'image', box, locked: true, photo: false }, hint, singleLine: false };
+}
+
 /** One half of *Filament spools (2 per label)*, in half-local mm (#104). */
 const SPOOL_HALF: readonly TemplateField[] = [
-  {
-    key: 'logo',
-    seed: { kind: 'image', box: { x: 6, y: 2.5, w: 23.5, h: 10 }, locked: true, photo: false },
-    hint: { en: 'Brand logo', de: 'Markenlogo' },
-    singleLine: false,
-  },
+  logo({ x: 6, y: 2.5, w: 23.5, h: 10 }, { en: 'Brand logo', de: 'Markenlogo' }),
   {
     key: 'link',
     seed: { kind: 'barcode', box: { x: 29.5, y: 2.5, w: 20, h: 20 }, locked: true, symbology: 'qr', data: '', options: { errorCorrection: 'M' } },
@@ -69,31 +70,39 @@ const SPOOL_HALF: readonly TemplateField[] = [
     hint: { en: 'Colour', de: 'Farbe' },
     example: { en: 'Red', de: 'Rot' },
   }),
-  {
-    key: 'captions',
-    seed: textSeed({ x: 6, y: 30, w: 20, h: 22 }, { text: null, sizePt: 8, fit: 'none', horizontalAlign: 'left', verticalAlign: 'middle' }),
-    hint: { en: 'Captions', de: 'Beschriftungen' },
-    prefill: { en: 'Nozzle:\nBed Temp:\nDrying:\nRGB:', de: 'Düse:\nDruckbett:\nTrocknung:\nRGB:' },
-    singleLine: false,
-  },
+  // Four rows on a 5.5 mm pitch: a prefilled caption, then its value, each a single-line Field of its own.
   ...(
     [
-      ['nozzle', { en: 'Nozzle temperature', de: 'Düsentemperatur' }, '200–220 °C'],
-      ['bed', { en: 'Bed temperature', de: 'Druckbetttemperatur' }, '60 °C'],
-      ['drying', { en: 'Drying', de: 'Trocknung' }, '55 °C · 6 h'],
-      ['colour-code', { en: 'Colour code', de: 'Farbcode' }, '#RRGGBB'],
+      ['nozzle', { en: 'Nozzle:', de: 'Düse:' }, { en: 'Nozzle temperature', de: 'Düsentemperatur' }, '200–220 °C'],
+      ['bed', { en: 'Bed Temp:', de: 'Druckbett:' }, { en: 'Bed temperature', de: 'Druckbetttemperatur' }, '60 °C'],
+      ['drying', { en: 'Drying:', de: 'Trocknung:' }, { en: 'Drying', de: 'Trocknung' }, '55 °C · 6 h'],
+      ['colour-code', { en: 'RGB:', de: 'RGB:' }, { en: 'Colour code', de: 'Farbcode' }, '#RRGGBB'],
     ] as const
-  ).map(([key, hint, example], n) =>
-    singleLine(key, { x: 26, y: 30 + n * 5.5, w: 22.5, h: 5.5 }, { sizePt: 8, horizontalAlign: 'right' }, { hint, example: { en: example, de: example } }),
-  ),
+  ).flatMap(([key, caption, hint, example], n) => {
+    const y = 30 + n * 5.5;
+    return [
+      {
+        ...singleLine(`${key}-caption`, { x: 6, y, w: 20, h: 5.5 }, { text: null, sizePt: 8 }, { hint: { en: 'Caption', de: 'Beschriftung' } }),
+        prefill: caption,
+      },
+      singleLine(key, { x: 26, y, w: 22.5, h: 5.5 }, { sizePt: 8, horizontalAlign: 'right' }, { hint, example: { en: example, de: example } }),
+    ];
+  }),
 ];
 
-/** The right half is a copy of the left one, this far along. */
-const SPOOL_HALF_MM = 50.5;
+/** Where the three address lines go: one column at `x`, `w` × `h` each, at the three `ys` (Name, Street, Town). */
+interface AddressColumn {
+  readonly x: number;
+  readonly ys: readonly [number, number, number];
+  readonly w: number;
+  readonly h: number;
+  readonly sizePt: number;
+}
 
-/** Name, street and town: three single-line Fields, one under the other, at `x` and `w` from the `ys` down, `h` high. */
-function recipient(x: number, w: number, ys: readonly [number, number, number], h: number, sizePt: number): TemplateField[] {
-  const [nameY, streetY, townY] = ys;
+/** Name, Street and number, Town and postcode: single-line, `sizePt`, the Name bold. */
+function addressLines(column: AddressColumn): TemplateField[] {
+  const { x, w, h, sizePt } = column;
+  const [nameY, streetY, townY] = column.ys;
   return [
     singleLine('name', { x, y: nameY, w, h }, { sizePt, bold: true }, {
       hint: { en: 'Name', de: 'Name' },
@@ -110,15 +119,14 @@ function recipient(x: number, w: number, ys: readonly [number, number, number], 
   ];
 }
 
-/** *Shipping label*: a one-line 8 pt sender, a solid 0.3 mm Line under it, then the large recipient, all `w` wide at `x`. */
-function shippingLabel(
-  media: string,
-  x: number,
-  w: number,
-  recipientYs: readonly [number, number, number],
-  recipientH: number,
-  recipientPt: number,
-): Template {
+const LOGO_HINT = { en: 'Logo', de: 'Logo' };
+
+/** The right half is a copy of the left one, this far along. */
+const SPOOL_HALF_MM = 50.5;
+
+/** *Shipping label*: a one-line 8 pt sender, a solid 0.3 mm Line under it, then the large recipient, all as wide as it. */
+function shippingLabel(media: string, recipient: AddressColumn): Template {
+  const { x, w } = recipient;
   return {
     id: `${media}-shipping-label`,
     name: { en: 'Shipping label', de: 'Versandetikett' },
@@ -129,7 +137,7 @@ function shippingLabel(
         example: { en: 'Jane Doe · 1 Sample Street · Sampletown AB1 2CD', de: 'Erika Mustermann · Musterstraße 1 · 12345 Musterstadt' },
       }),
       { key: 'rule', seed: { kind: 'line', box: { x, y: 8.5, w, h: 0.3 }, locked: true, orientation: 'horizontal', style: 'solid' }, singleLine: false },
-      ...recipient(x, w, recipientYs, recipientH, recipientPt),
+      ...addressLines(recipient),
     ],
   };
 }
@@ -151,6 +159,39 @@ export const TEMPLATES: readonly Template[] = [
     ],
   },
   {
+    // Address 28×89: printable x 5.8–87.4, y 1.5–26.8. [Default] layout.
+    id: 'paper-28x89-address',
+    name: { en: 'Address', de: 'Adresse' },
+    media: 'paper-28x89',
+    fields: addressLines({ x: 8.5, ys: [2.5, 10.3, 18.1], w: 76.3, h: 7.5, sizePt: 14 }),
+  },
+  {
+    id: 'paper-28x89-logo-address',
+    name: { en: 'Logo + address', de: 'Logo + Adresse' },
+    media: 'paper-28x89',
+    fields: [logo({ x: 8.5, y: 2.5, w: 20, h: 23.1 }, LOGO_HINT), ...addressLines({ x: 31, ys: [2.5, 10.3, 18.1], w: 53.8, h: 7.5, sizePt: 12 })],
+  },
+  {
+    // Large address 36×89: printable x 6.0–87.4, y 1.5–34.7. [Default] layout.
+    id: 'paper-36x89-address',
+    name: { en: 'Address', de: 'Adresse' },
+    media: 'paper-36x89',
+    fields: addressLines({ x: 8.7, ys: [2.5, 12.9, 23.3], w: 76, h: 10, sizePt: 18 }),
+  },
+  {
+    id: 'paper-36x89-logo-address',
+    name: { en: 'Logo + address', de: 'Logo + Adresse' },
+    media: 'paper-36x89',
+    fields: [logo({ x: 8.7, y: 2.5, w: 28, h: 30.8 }, LOGO_HINT), ...addressLines({ x: 39.5, ys: [2.5, 12.9, 23.3], w: 45.3, h: 10, sizePt: 14 })],
+  },
+  {
+    // Return address 25×54: printable x 2.6–52.8, y 1.4–24.4. [Default] layout.
+    id: 'paper-25x54-return-address',
+    name: { en: 'Return address', de: 'Absender' },
+    media: 'paper-25x54',
+    fields: addressLines({ x: 5.2, ys: [2.5, 9.5, 16.5], w: 45, h: 6.9, sizePt: 10 }),
+  },
+  {
     // Shipping 54×101: printable x 5.5–99.4, y 1.5–53.0.
     id: 'paper-54x101-filament-spools',
     name: { en: 'Filament spools (2 per label)', de: 'Filamentspulen (2 pro Etikett)' },
@@ -163,9 +204,9 @@ export const TEMPLATES: readonly Template[] = [
     ],
   },
   // Shipping 54×101: printable x 5.5–99.4, y 1.5–53.0.
-  shippingLabel('paper-54x101', 8.1, 88.7, [12.5, 25.5, 38.5], 13, 24),
+  shippingLabel('paper-54x101', { x: 8.1, ys: [12.5, 25.5, 38.5], w: 88.7, h: 13, sizePt: 24 }),
   // Large shipping 59×102: printable x 5.9–100.1, y 1.4–57.7.
-  shippingLabel('paper-59x102', 8.5, 89, [12.5, 27, 41.5], 14.5, 26),
+  shippingLabel('paper-59x102', { x: 8.5, ys: [12.5, 27, 41.5], w: 89, h: 14.5, sizePt: 26 }),
 ];
 
 export function templateById(id: string): Template | undefined {
