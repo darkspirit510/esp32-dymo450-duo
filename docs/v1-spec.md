@@ -434,6 +434,8 @@ The left half's content ends 1.9 mm before the cut (the leading 5.5 mm never pri
 | Town and postcode ¹ | 8.1, 38.5, 88.7 × 13 | 8.5, 41.5, 89 × 14.5 | |
 | recipient size | 24 pt | 26 pt | |
 
+Fit checked with the real fonts (#120): every Example prints at its full size, except "Sampletown AB1 2CD" on 59×102, which shrinks to 25.4 pt. The boxes stay as drawn.
+
 **Lever arch spine** [Default], Lever arch 59×190 (printable x 5.7–188.6, y 1.4–57.7): Title 8.3, 2.5, 177.7 × 36, bold, Fit, centre / middle, multi-line; Subtitle 8.3, 40.5, 177.7 × 16, Fit, centre / middle, multi-line.
 
 **Business card** [Default], Appointment card 51×89 (printable x 9.5–87.4, y 3.1–49.8):

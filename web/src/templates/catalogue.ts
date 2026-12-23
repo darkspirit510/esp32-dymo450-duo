@@ -91,6 +91,49 @@ const SPOOL_HALF: readonly TemplateField[] = [
 /** The right half is a copy of the left one, this far along. */
 const SPOOL_HALF_MM = 50.5;
 
+/** Name, street and town: three single-line Fields, one under the other, at `x` and `w` from the `ys` down, `h` high. */
+function recipient(x: number, w: number, ys: readonly [number, number, number], h: number, sizePt: number): TemplateField[] {
+  const [nameY, streetY, townY] = ys;
+  return [
+    singleLine('name', { x, y: nameY, w, h }, { sizePt, bold: true }, {
+      hint: { en: 'Name', de: 'Name' },
+      example: { en: 'Jane Doe', de: 'Erika Mustermann' },
+    }),
+    singleLine('street', { x, y: streetY, w, h }, { sizePt }, {
+      hint: { en: 'Street and number', de: 'Straße und Hausnummer' },
+      example: { en: '1 Sample Street', de: 'Musterstraße 1' },
+    }),
+    singleLine('town', { x, y: townY, w, h }, { sizePt }, {
+      hint: { en: 'Town and postcode', de: 'PLZ und Ort' },
+      example: { en: 'Sampletown AB1 2CD', de: '12345 Musterstadt' },
+    }),
+  ];
+}
+
+/** *Shipping label*: a one-line 8 pt sender, a solid 0.3 mm Line under it, then the large recipient, all `w` wide at `x`. */
+function shippingLabel(
+  media: string,
+  x: number,
+  w: number,
+  recipientYs: readonly [number, number, number],
+  recipientH: number,
+  recipientPt: number,
+): Template {
+  return {
+    id: `${media}-shipping-label`,
+    name: { en: 'Shipping label', de: 'Versandetikett' },
+    media,
+    fields: [
+      singleLine('sender', { x, y: 2.5, w, h: 5 }, { sizePt: 8 }, {
+        hint: { en: 'Sender (one line)', de: 'Absender (eine Zeile)' },
+        example: { en: 'Jane Doe · 1 Sample Street · Sampletown AB1 2CD', de: 'Erika Mustermann · Musterstraße 1 · 12345 Musterstadt' },
+      }),
+      { key: 'rule', seed: { kind: 'line', box: { x, y: 8.5, w, h: 0.3 }, locked: true, orientation: 'horizontal', style: 'solid' }, singleLine: false },
+      ...recipient(x, w, recipientYs, recipientH, recipientPt),
+    ],
+  };
+}
+
 export const TEMPLATES: readonly Template[] = [
   {
     id: 'text',
@@ -119,6 +162,10 @@ export const TEMPLATES: readonly Template[] = [
       ...SPOOL_HALF.map((field) => shifted(field, 'right', SPOOL_HALF_MM)),
     ],
   },
+  // Shipping 54×101: printable x 5.5–99.4, y 1.5–53.0.
+  shippingLabel('paper-54x101', 8.1, 88.7, [12.5, 25.5, 38.5], 13, 24),
+  // Large shipping 59×102: printable x 5.9–100.1, y 1.4–57.7.
+  shippingLabel('paper-59x102', 8.5, 89, [12.5, 27, 41.5], 14.5, 26),
 ];
 
 export function templateById(id: string): Template | undefined {

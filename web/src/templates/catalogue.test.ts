@@ -6,12 +6,16 @@ import { fieldText, templateById, templateDesign, templateField, templatesFor, T
 
 const SHIPPING = mediaById('paper-54x101');
 const SPOOLS = 'paper-54x101-filament-spools';
+const SHIPPING_LABEL = 'paper-54x101-shipping-label';
+const LARGE_SHIPPING_LABEL = 'paper-59x102-shipping-label';
 
 describe('Template catalogue', () => {
   it('starts with Text, the only Template not bound to a Media, under stable slugs', () => {
     expect(TEMPLATES.map((template) => [template.id, template.media])).toEqual([
       ['text', null],
       [SPOOLS, 'paper-54x101'],
+      [SHIPPING_LABEL, 'paper-54x101'],
+      [LARGE_SHIPPING_LABEL, 'paper-59x102'],
     ]);
   });
 
@@ -40,7 +44,8 @@ describe('Template catalogue', () => {
 
 describe('templatesFor', () => {
   it('offers Text first, then the Media’s own Templates', () => {
-    expect(templatesFor(SHIPPING).map((template) => template.id)).toEqual(['text', SPOOLS]);
+    expect(templatesFor(SHIPPING).map((template) => template.id)).toEqual(['text', SPOOLS, SHIPPING_LABEL]);
+    expect(templatesFor(mediaById('paper-59x102')).map((template) => template.id)).toEqual(['text', LARGE_SHIPPING_LABEL]);
   });
 
   it('offers only Text where a Media has no Template of its own', () => {
@@ -172,6 +177,89 @@ describe('Filament spools (2 per label)', () => {
     expect(words('right-bed')).toEqual(['Bed temperature', '60 °C', 'Druckbetttemperatur', '60 °C']);
     expect(words('right-drying')).toEqual(['Drying', '55 °C · 6 h', 'Trocknung', '55 °C · 6 h']);
     expect(words('right-colour-code')).toEqual(['Colour code', '#RRGGBB', 'Farbcode', '#RRGGBB']);
+  });
+});
+
+describe.each([
+  [SHIPPING_LABEL, 'paper-54x101', 8.1, 88.7, [12.5, 25.5, 38.5], 13, 24],
+  [LARGE_SHIPPING_LABEL, 'paper-59x102', 8.5, 89, [12.5, 27, 41.5], 14.5, 26],
+] as const)('Shipping label on %s', (id, mediaId, x, w, recipientYs, recipientH, recipientPt) => {
+  const design = templateDesign(templateById(id)!, mediaById(mediaId), NEW_TAPE_LENGTH);
+
+  it('is named Shipping label in English and German', () => {
+    expect(templateById(id)?.name).toEqual({ en: 'Shipping label', de: 'Versandetikett' });
+  });
+
+  it('lists the sender, the Line, then name, street and town', () => {
+    expect(design.elements.map((element) => [element.field?.key, element.kind])).toEqual([
+      ['sender', 'text'],
+      ['rule', 'line'],
+      ['name', 'text'],
+      ['street', 'text'],
+      ['town', 'text'],
+    ]);
+  });
+
+  it('puts the sender on one 8 pt line at the top', () => {
+    expect(byKey(design.elements, 'sender')).toMatchObject({
+      box: { x, y: 2.5, w, h: 5 },
+      sizePt: 8,
+      bold: false,
+      fit: 'shrink-to-fit',
+      horizontalAlign: 'left',
+      verticalAlign: 'middle',
+      locked: true,
+    });
+  });
+
+  it('rules the sender off with a Locked solid 0.3 mm Line', () => {
+    expect(byKey(design.elements, 'rule')).toMatchObject({
+      kind: 'line',
+      box: { x, y: 8.5, w, h: 0.3 },
+      orientation: 'horizontal',
+      style: 'solid',
+      locked: true,
+    });
+  });
+
+  it.each([
+    ['name', 0, true],
+    ['street', 1, false],
+    ['town', 2, false],
+  ] as const)('draws the recipient %s at its box, large, left and middle', (key, n, bold) => {
+    expect(byKey(design.elements, key)).toMatchObject({
+      box: { x, y: recipientYs[n], w, h: recipientH },
+      sizePt: recipientPt,
+      bold,
+      fit: 'shrink-to-fit',
+      horizontalAlign: 'left',
+      verticalAlign: 'middle',
+      locked: true,
+    });
+  });
+
+  it('makes every Text a single-line Field that shrinks to 5.5 pt', () => {
+    for (const key of ['sender', 'name', 'street', 'town']) {
+      expect(templateField({ template: id, key })).toMatchObject({ singleLine: true, minSizePt: 5.5 });
+    }
+  });
+
+  it('words every Hint and Example as the spec does', () => {
+    const words = (key: string) => {
+      const field = templateField({ template: id, key })!;
+      return [field.hint?.en, field.example?.en, field.hint?.de, field.example?.de];
+    };
+
+    expect(words('sender')).toEqual([
+      'Sender (one line)',
+      'Jane Doe · 1 Sample Street · Sampletown AB1 2CD',
+      'Absender (eine Zeile)',
+      'Erika Mustermann · Musterstraße 1 · 12345 Musterstadt',
+    ]);
+    expect(words('name')).toEqual(['Name', 'Jane Doe', 'Name', 'Erika Mustermann']);
+    expect(words('street')).toEqual(['Street and number', '1 Sample Street', 'Straße und Hausnummer', 'Musterstraße 1']);
+    expect(words('town')).toEqual(['Town and postcode', 'Sampletown AB1 2CD', 'PLZ und Ort', '12345 Musterstadt']);
+    expect(templateField({ template: id, key: 'rule' })?.hint).toBeUndefined();
   });
 });
 

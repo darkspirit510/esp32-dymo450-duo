@@ -374,6 +374,27 @@ const ELEMENT_GOLDENS: readonly (readonly [name: string, media: string, design: 
       'right-drying': '65 °C · 8 h',
     }),
   ],
+  [
+    'paper-54x101-shipping-label',
+    'paper-54x101',
+    filledTemplate('paper-54x101-shipping-label', {
+      sender: 'Muster GmbH · Musterweg 2 · 12345 Musterstadt',
+      name: 'Erika Mustermann',
+      street: 'Musterstraße 1',
+      town: '12345 Musterstadt',
+    }),
+  ],
+  [
+    'paper-59x102-shipping-label',
+    'paper-59x102',
+    filledTemplate('paper-59x102-shipping-label', {
+      sender: 'Jane Doe · 1 Sample Street · Sampletown AB1 2CD',
+      // Long enough to shrink below its 26 pt.
+      name: 'Sample Company International Ltd',
+      street: '1 Sample Street',
+      town: 'Sampletown AB1 2CD',
+    }),
+  ],
 ];
 
 /** A Template seeded on its Media with these values by Field key; captions keep their prefill. Dummy values only. */
