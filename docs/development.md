@@ -70,9 +70,11 @@ Arimo (Arial-metric) and Archivo Narrow, 4 styles each, subset to Latin-1 + ẞ,
 
 ## Releases
 
-1. Run the [manual hardware smoke checklist](hardware-smoke-checklist.md) and tick it off in the release PR.
-2. Tag the merged commit `v<count>`, with `<count>` from `scripts/version` there, and push the tag.
-3. The `release` workflow runs the `ci` jobs, checks the tag with `scripts/release-assets`, and publishes the release with `firmware.bin`, `full-flash.bin` and `SHA256SUMS`. Devices see it at their next update check.
+Every push to main that changes more than docs (`**.md`, `LICENSE`, `docs/images/**`) is a release. Nothing is tagged by hand.
+
+1. For a change that touches the device (printing, USB, Wi-Fi, OTA), run the [manual hardware smoke checklist](hardware-smoke-checklist.md) and tick it off in its PR before merging.
+2. On the merge, the `release` workflow runs the `ci` jobs, takes `<count>` from `scripts/version` of the pushed commit, checks tag `v<count>` with `scripts/release-assets`, and publishes the release with `firmware.bin`, `full-flash.bin` and `SHA256SUMS`. `gh release create` makes the tag. Releases run one at a time, in push order.
+3. Devices see it at their next update check.
 
 ## Design notes
 

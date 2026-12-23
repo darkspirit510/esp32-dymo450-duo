@@ -215,7 +215,7 @@ describe('pinned versions', () => {
     expect(guide).toContain(`<!-- renovate: espressif/idf -->ESP-IDF ${idfVersion} `);
   });
 
-  it('skips ci on push and pull request when only docs change, but not for the development guide', () => {
+  it('skips ci on pull requests that only change docs, but not for the development guide', () => {
     const ci = readFileSync(join(repoRoot, '.github/workflows/ci.yml'), 'utf8');
     const filter = [
       '    paths:',
@@ -227,16 +227,14 @@ describe('pinned versions', () => {
       "      - 'docs/development.md'",
     ].join('\n');
 
-    expect(ci).toContain(`  push:\n    branches: ['main']\n${filter}\n`);
     expect(ci).toContain(`  pull_request:\n${filter}\n`);
     expect(ci).toMatch(/\n  workflow_call:\n\n/);
   });
 
-  it('runs ci on pushes to main only, so each PR runs every job once', () => {
+  it('leaves pushes to the release workflow, so main builds once per merge', () => {
     const ci = readFileSync(join(repoRoot, '.github/workflows/ci.yml'), 'utf8');
-    const pushBranches = [...ci.matchAll(/^ {2}push:\n {4}branches: (.+)$/gm)].map((m) => m[1]);
 
-    expect(pushBranches).toEqual(["['main']"]);
+    expect(ci).not.toMatch(/^ {2}push:/m);
   });
 
   it('lets Renovate bump the ESP-IDF version in the development guide', () => {
@@ -399,6 +397,42 @@ describe('scripts/deploy', () => {
       expect(exit).not.toBe(0);
       expect(stderr).toContain('usage: scripts/deploy [--host H] [--no-build]');
     }
+  });
+});
+
+describe('release workflow', () => {
+  const release = readFileSync(join(repoRoot, '.github/workflows/release.yml'), 'utf8');
+
+  it('releases every push to main that changes more than docs', () => {
+    const trigger = [
+      'on:',
+      '  push:',
+      "    branches: ['main']",
+      '    paths:',
+      "      - '**'",
+      "      - '!**.md'",
+      "      - '!LICENSE'",
+      "      - '!docs/images/**'",
+      '',
+    ].join('\n');
+
+    expect(release).toContain(trigger);
+    expect(release).not.toMatch(/^ {4}tags:/m);
+  });
+
+  it('runs the ci jobs before it releases', () => {
+    expect(release).toContain('  ci:\n    uses: ./.github/workflows/ci.yml\n');
+    expect(release).toContain('    needs: ci\n');
+  });
+
+  it('releases one merge at a time and never cancels a release under way', () => {
+    expect(release).toContain('concurrency:\n  group: release\n  cancel-in-progress: false\n');
+  });
+
+  it('tags the pushed commit v<count> itself', () => {
+    expect(release).toContain('tag="v$(scripts/version | cut -d- -f1)"');
+    expect(release).toContain('--target "$GITHUB_SHA"');
+    expect(release).not.toContain('--verify-tag');
   });
 });
 
