@@ -28,7 +28,9 @@ describe('Workbench', () => {
     await expect.element(screen.getByRole('heading', { name: 'DYMO Label Designer' })).toBeVisible();
     await expect.element(screen.getByRole('button', { name: 'Settings' })).toBeVisible();
     const picker = screen.getByRole('complementary', { name: 'Media' });
-    expect(picker.getByRole('button').elements()).toHaveLength(12);
+    // 12 Media, each paper one with its Template badge.
+    expect(picker.getByRole('button', { name: /^Templates for/ }).elements()).toHaveLength(7);
+    expect(picker.getByRole('button').elements()).toHaveLength(12 + 7);
     await expect.element(picker.getByRole('button', { name: /^6 mm tape/ })).toHaveAttribute('aria-pressed', 'true');
     await expect.element(picker.getByRole('button', { name: /Address · 28 × 89 mm/ })).toBeVisible();
   });
@@ -164,7 +166,7 @@ function line(id: string, box: Box, changes: Partial<LineElement> = {}): LineEle
 
 /** Opens the App on the Address label with these Elements in its Draft. Elements only come from the Draft so far. */
 async function openWith(...elements: DesignElement[]) {
-  harness.settings.saveDraft({ elements, tapeLength: NEW_TAPE_LENGTH }, ADDRESS);
+  harness.saveDraft({ elements, tapeLength: NEW_TAPE_LENGTH }, ADDRESS);
   const screen = await renderApp();
   await screen.getByRole('button', { name: /Address · 28 × 89 mm/ }).click();
   return screen;

@@ -316,7 +316,7 @@ describe('Failure', () => {
     await printLabels(screen, 1);
     await expect.element(screen.getByRole('alert')).toBeVisible();
 
-    await screen.getByRole('button', { name: /Large address/ }).click();
+    await screen.getByRole('button', { name: /^Large address/ }).click();
 
     await expect.element(screen.getByRole('alert')).not.toBeInTheDocument();
   });

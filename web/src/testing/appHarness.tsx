@@ -1,6 +1,8 @@
 import { render } from 'vitest-browser-preact';
 import { FakeEsp32 } from '../../fake-api/FakeEsp32.ts';
 import { App } from '../App.tsx';
+import type { Design } from '../design/Design.ts';
+import type { Media } from '../media/Media.ts';
 import { BrowserSettings } from '../persistence/BrowserSettings.ts';
 import { fetchUploader } from './fetchUploader.ts';
 
@@ -36,6 +38,15 @@ export const harness = {
     );
     window.localStorage.clear();
     this.settings = new BrowserSettings(() => window.localStorage);
+  },
+
+  /**
+   * Stores a Draft made for `media` as if that Media had been printed last, so the page opens on it without the
+   * reload dialog.
+   */
+  saveDraft(design: Design, media: Media): void {
+    this.settings.saveDraft(design, media);
+    this.fake.setLastMedia(media.kind === 'tape' ? { tape: { media: media.id, tapeType: 0 }, latest: 'tape' } : { label: media.id, latest: 'label' });
   },
 
   /** Moves the manual clock on by `ms`. */

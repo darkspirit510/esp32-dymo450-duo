@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ERROR_CORRECTIONS, type BarcodeElement } from '../design/BarcodeElement.ts';
 import { useI18n } from '../i18n/I18nContext.ts';
+import { fieldWords } from './fieldWords.ts';
 import type { WorkbenchState } from './WorkbenchState.ts';
 
 interface QrControlsProps {
@@ -35,7 +36,7 @@ export function QrControls({ state, code }: QrControlsProps) {
         type="text"
         class="qr-data"
         aria-label={t.t('qr.data')}
-        placeholder={t.t('qr.dataPlaceholder')}
+        placeholder={fieldWords(code.field, t).example ?? t.t('qr.dataPlaceholder')}
         spellcheck={false}
         autocomplete="off"
         value={code.data}

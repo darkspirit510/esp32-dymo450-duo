@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import { DeviceApi } from './api/DeviceApi.ts';
 import type { FirmwareUploader } from './api/FirmwareUploader.ts';
 import { xhrUpload } from './api/xhrUpload.ts';
@@ -64,6 +64,8 @@ export function App({
     () => new WorkbenchState(api, settings, new CanvasTextMeasure(), printedMs),
     [api, settings, printedMs],
   );
+  // Untouched prefills are drawn and printed in the UI language; set before the label is first painted.
+  useLayoutEffect(() => state.setLanguage(language), [state, language]);
   const translator = useMemo(() => new Translator(language, messagesOf(language)), [language]);
 
   const updates = useMemo(() => new UpdateState(api, state.poll, restartWaitMs, onNewFirmware), [api, state, restartWaitMs, onNewFirmware]);

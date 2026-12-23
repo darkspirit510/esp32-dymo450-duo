@@ -1,5 +1,6 @@
 import { useI18n } from '../i18n/I18nContext.ts';
 import { ArrangeControls } from './ArrangeControls.tsx';
+import { fieldWords } from './fieldWords.ts';
 import { Icon } from './Icon.tsx';
 import { ImageControls } from './ImageControls.tsx';
 import { ImageUnreadable } from './ImageUnreadable.tsx';
@@ -33,6 +34,18 @@ export function Toolbar({ state }: ToolbarProps) {
   } else {
     context = <span class="nothing-selected">{t.t('toolbar.nothingSelected')}</span>;
   }
+  // A Field starts the context group with its blue hint chip: "{hint} · e.g. {example}" while empty, "{hint}" once filled.
+  const words = fieldWords(selected?.field, t);
+  let chip = null;
+  if (selected !== null && words.hint !== null) {
+    const filled =
+      (selected.kind === 'text' && state.shownText.value !== '') ||
+      (selected.kind === 'image' && selected.picture !== undefined) ||
+      (selected.kind === 'barcode' && selected.data !== '');
+    chip = (
+      <span class="hint-chip">{filled || words.example === null ? words.hint : t.t('field.hintEmpty', { hint: words.hint, example: words.example })}</span>
+    );
+  }
   return (
     <div class="toolbar" role="toolbar" aria-label={t.t('toolbar.label')}>
       <span class="add segmented" role="group" aria-label={t.t('add.label')}>
@@ -61,7 +74,10 @@ export function Toolbar({ state }: ToolbarProps) {
         </button>
       </span>
       <ImageUnreadable state={state} />
-      <span class="context">{context}</span>
+      <span class="context">
+        {chip}
+        {context}
+      </span>
       <ArrangeControls state={state} />
     </div>
   );

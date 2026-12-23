@@ -23,7 +23,7 @@ function qr(id: string, box: BarcodeElement['box'], data: string): BarcodeElemen
 }
 
 async function openWith(...elements: BarcodeElement[]) {
-  harness.settings.saveDraft({ elements, tapeLength: NEW_TAPE_LENGTH }, ADDRESS);
+  harness.saveDraft({ elements, tapeLength: NEW_TAPE_LENGTH }, ADDRESS);
   const screen = await renderApp();
   await screen.getByRole('button', { name: /Address · 28 × 89 mm/ }).click();
   return screen;

@@ -1,4 +1,4 @@
-import { BarcodeFit } from './BarcodeFit.ts';
+import { BarcodeFit, QUIET_ZONE_MODULES } from './BarcodeFit.ts';
 import type { BarcodeLayout } from './BarcodeLayout.ts';
 import { containedDotSize } from '../image/containedDotSize.ts';
 import { alongImageablePoints, dpiOf, mediaDots } from '../media/dots.ts';
@@ -18,6 +18,9 @@ import type { TextElement } from './TextElement.ts';
 import { CLIP_TOLERANCE_MM, TextFit } from './TextFit.ts';
 import type { TextLayout } from './TextLayout.ts';
 import type { TextMeasure } from './TextMeasure.ts';
+import { hasContent } from './hasContent.ts';
+import type { LanguageCode } from '../i18n/languages.ts';
+import { fieldText } from '../templates/catalogue.ts';
 
 const MM_PER_INCH = 25.4;
 const MM_PER_PT = MM_PER_INCH / 72;
@@ -59,9 +62,10 @@ export class FitModel {
     this.textFit = new TextFit(measurer);
   }
 
-  layout(design: Design, media: Media): Layout {
+  /** `language` is the UI language, in which untouched prefills (`text: null`) are drawn and printed. */
+  layout(design: Design, media: Media, language: LanguageCode = 'en'): Layout {
     const isTape = media.kind === 'tape';
-    const textElements = design.elements.filter((element) => element.kind === 'text');
+    const textElements = design.elements.filter((element) => element.kind === 'text').map((text) => ({ ...text, text: fieldText(text, language) }));
     const following = textElements.filter((text) => text.box === null);
 
     const [x0, , x1] = media.ppd.imageableArea;
@@ -143,7 +147,8 @@ export class FitModel {
       ...texts.map((text) => ({ id: text.id, box: span(text.frame, text.band), inks: !text.empty })),
       ...lines.map((line): { id: string; box: Box; inks: boolean } => ({ id: line.id, box: line, inks: true })),
       ...images.map((image) => ({ id: image.id, box: image, inks: image.picture !== null })),
-      ...barcodes.map((barcode): { id: string; box: Box; inks: boolean } => ({ id: barcode.id, box: barcode, inks: barcode.inks })),
+      // A QR code by its modules: its white quiet zone may run past the printable edge (e.g. the spool Template's).
+      ...barcodes.map((barcode): { id: string; box: Box; inks: boolean } => ({ id: barcode.id, box: codeArea(barcode, mmPerDot), inks: barcode.inks })),
     ].sort((a, b) => order.get(a.id)! - order.get(b.id)!);
     // What each Element paints, in list order: covering a QR code means painting over its square later in the list.
     const painted = [
@@ -169,7 +174,8 @@ export class FitModel {
       printableArea,
       guide: span([end, length - end], band),
       // Nothing to print: no Element would put a single dot on the label.
-      empty: !boxes.some(({ box, inks }) => inks && overlaps(box, printableArea)),
+      // An untouched Template, too: its Lines and prefilled captions don't count until a Field is filled in.
+      empty: untouchedTemplate(design) || !boxes.some(({ box, inks }) => inks && overlaps(box, printableArea)),
       texts,
       lines,
       images,
@@ -285,6 +291,22 @@ function textPaint(text: TextLayout, design: Design): Box {
   const top = Math.max(box.y, text.blockTop);
   const bottom = Math.min(box.y + box.h, text.blockTop + text.blockHeight);
   return { x: left, y: top, w: Math.max(0, right - left), h: Math.max(0, bottom - top) };
+}
+
+/** A QR code's modules inside its quiet zone; without a code, its whole square. */
+function codeArea(barcode: BarcodeLayout, mmPerDot: number): Box {
+  const edges = barcode.code?.edges;
+  if (edges === undefined) {
+    return barcode;
+  }
+  const start = edges[QUIET_ZONE_MODULES]! * mmPerDot;
+  const end = edges[edges.length - 1 - QUIET_ZONE_MODULES]! * mmPerDot;
+  return { x: barcode.x + start, y: barcode.y + start, w: end - start, h: end - start };
+}
+
+/** Every Element is a Field, and none is filled in: nothing the user typed, picked or added. */
+function untouchedTemplate(design: Design): boolean {
+  return design.elements.every((element) => element.field !== undefined) && !hasContent(design);
 }
 
 /** Where an Image's picture is drawn, white included. */

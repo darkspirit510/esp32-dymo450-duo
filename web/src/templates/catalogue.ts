@@ -1,0 +1,156 @@
+/*
+ * The Template catalogue: the built-in Templates, beside the Media catalogue and changed by a developer only.
+ *
+ * - Template ids and Field keys are stable slugs, never renamed once released: Drafts refer to them.
+ * - Every Media starts with *Text*, the only Template not bound to a Media. Every other Template is bound to exactly
+ *   one Media, and its mm boxes are drawn for that Media and never scaled.
+ * - Authoring rules: Elements may cross the inset guide, but printed content stays about 1 mm inside the printable
+ *   edge; no Text below 5.5 pt. Fit is checked with the real subset fonts in `catalogue.browser.test.ts`.
+ * - Hints, Examples and prefills are dummy values only.
+ */
+import type { Box } from '../design/Box.ts';
+import type { TapeLength } from '../design/Design.ts';
+import type { DesignElement } from '../design/DesignElement.ts';
+import type { FieldRef } from '../design/FieldRef.ts';
+import { freshDesign, NEW_TEXT_FORMAT, TEXT_TEMPLATE_FIELD, type TextFormat } from '../design/newDesign.ts';
+import type { Design } from '../design/Design.ts';
+import type { TextElement } from '../design/TextElement.ts';
+import type { LanguageCode } from '../i18n/languages.ts';
+import type { Media } from '../media/Media.ts';
+import { localized } from '../media/localized.ts';
+import type { Template } from './Template.ts';
+import type { TemplateField } from './TemplateField.ts';
+
+/** The Shrink to fit floor of single-line Text Fields, in pt. */
+const SINGLE_LINE_FLOOR_PT = 5.5;
+
+/** A single-line Text Field: Shrink to fit with the 5.5 pt floor, aligned left / middle unless `format` says otherwise. */
+function singleLine(key: string, box: Box, format: Partial<TextFormat>, words: Pick<TemplateField, 'hint' | 'example'>): TemplateField {
+  return {
+    key,
+    seed: textSeed(box, { fit: 'shrink-to-fit', horizontalAlign: 'left', verticalAlign: 'middle', ...format }),
+    ...words,
+    singleLine: true,
+    minSizePt: SINGLE_LINE_FLOOR_PT,
+  };
+}
+
+function textSeed(box: Box | null, format: Partial<TextFormat>): Omit<TextElement, 'id' | 'field'> {
+  return { kind: 'text', box, locked: true, ...NEW_TEXT_FORMAT, ...format, autoWidth: false };
+}
+
+/** The same Field moved `dx` mm along, under `prefix-` its key. */
+function shifted(field: TemplateField, prefix: string, dx: number): TemplateField {
+  const seed = field.seed;
+  const box = seed.box === null ? null : { ...seed.box, x: seed.box.x + dx };
+  return { ...field, key: `${prefix}-${field.key}`, seed: { ...seed, box } as TemplateField['seed'] };
+}
+
+/** One half of *Filament spools (2 per label)*, in half-local mm (#104). */
+const SPOOL_HALF: readonly TemplateField[] = [
+  {
+    key: 'logo',
+    seed: { kind: 'image', box: { x: 6, y: 2.5, w: 23.5, h: 10 }, locked: true, photo: false },
+    hint: { en: 'Brand logo', de: 'Markenlogo' },
+    singleLine: false,
+  },
+  {
+    key: 'link',
+    seed: { kind: 'barcode', box: { x: 29.5, y: 2.5, w: 20, h: 20 }, locked: true, symbology: 'qr', data: '', options: { errorCorrection: 'M' } },
+    hint: { en: 'Link', de: 'Link' },
+    example: { en: 'https://example.com', de: 'https://example.com' },
+    singleLine: true,
+  },
+  singleLine('material', { x: 6, y: 13.5, w: 23.5, h: 7 }, { sizePt: 14, bold: true, invert: true, horizontalAlign: 'center' }, {
+    hint: { en: 'Material', de: 'Material' },
+    example: { en: 'PLA', de: 'PLA' },
+  }),
+  singleLine('colour', { x: 6, y: 23, w: 42.5, h: 6 }, { sizePt: 12, bold: true }, {
+    hint: { en: 'Colour', de: 'Farbe' },
+    example: { en: 'Red', de: 'Rot' },
+  }),
+  {
+    key: 'captions',
+    seed: textSeed({ x: 6, y: 30, w: 20, h: 22 }, { text: null, sizePt: 8, fit: 'none', horizontalAlign: 'left', verticalAlign: 'middle' }),
+    hint: { en: 'Captions', de: 'Beschriftungen' },
+    prefill: { en: 'Nozzle:\nBed Temp:\nDrying:\nRGB:', de: 'Düse:\nDruckbett:\nTrocknung:\nRGB:' },
+    singleLine: false,
+  },
+  ...(
+    [
+      ['nozzle', { en: 'Nozzle temperature', de: 'Düsentemperatur' }, '200–220 °C'],
+      ['bed', { en: 'Bed temperature', de: 'Druckbetttemperatur' }, '60 °C'],
+      ['drying', { en: 'Drying', de: 'Trocknung' }, '55 °C · 6 h'],
+      ['colour-code', { en: 'Colour code', de: 'Farbcode' }, '#RRGGBB'],
+    ] as const
+  ).map(([key, hint, example], n) =>
+    singleLine(key, { x: 26, y: 30 + n * 5.5, w: 22.5, h: 5.5 }, { sizePt: 8, horizontalAlign: 'right' }, { hint, example: { en: example, de: example } }),
+  ),
+];
+
+/** The right half is a copy of the left one, this far along. */
+const SPOOL_HALF_MM = 50.5;
+
+export const TEMPLATES: readonly Template[] = [
+  {
+    id: 'text',
+    name: { en: 'Text', de: 'Text' },
+    media: null,
+    fields: [
+      {
+        key: TEXT_TEMPLATE_FIELD.key,
+        // Frame-following; its lock and auto width are the Media's (`textTemplateText`).
+        seed: textSeed(null, {}),
+        hint: { en: 'Text', de: 'Text' },
+        example: { en: 'Type here', de: 'Hier tippen' },
+        singleLine: false,
+      },
+    ],
+  },
+  {
+    // Shipping 54×101: printable x 5.5–99.4, y 1.5–53.0.
+    id: 'paper-54x101-filament-spools',
+    name: { en: 'Filament spools (2 per label)', de: 'Filamentspulen (2 pro Etikett)' },
+    media: 'paper-54x101',
+    fields: [
+      // A vertical dotted cut Line centred on 50.5 mm, across the printable height.
+      { key: 'cut', seed: { kind: 'line', box: { x: SPOOL_HALF_MM - 0.25, y: 1.5, w: 0.5, h: 51.5 }, locked: true, orientation: 'vertical', style: 'dotted' }, singleLine: false },
+      ...SPOOL_HALF.map((field) => shifted(field, 'left', 0)),
+      ...SPOOL_HALF.map((field) => shifted(field, 'right', SPOOL_HALF_MM)),
+    ],
+  },
+];
+
+export function templateById(id: string): Template | undefined {
+  return TEMPLATES.find((template) => template.id === id);
+}
+
+/** The Templates offered for a Media: *Text* first, then the ones bound to it, in catalogue order. */
+export function templatesFor(media: Media): readonly Template[] {
+  return TEMPLATES.filter((template) => template.media === null || template.media === media.id);
+}
+
+/** The catalogue entry of a Field, or `undefined` when its Template or key no longer exists. */
+export function templateField(ref: FieldRef): TemplateField | undefined {
+  return templateById(ref.template)?.fields.find((field) => field.key === ref.key);
+}
+
+/** The Elements applying a Template gives, ids `e1`… in Field order; *Text* gives the Media's fresh Design. */
+export function templateDesign(template: Template, media: Media, tapeLength: TapeLength): Design {
+  if (template.media === null) {
+    return { ...freshDesign(media), tapeLength };
+  }
+  const elements = template.fields.map(
+    (field, i) => ({ ...field.seed, id: `e${i + 1}`, field: { template: template.id, key: field.key } }) as DesignElement,
+  );
+  return { elements, tapeLength };
+}
+
+/** What a Text draws and prints: its own text, or while untouched (`null`) its Field's prefill in `language`. */
+export function fieldText(text: TextElement, language: LanguageCode): string {
+  if (text.text !== null) {
+    return text.text;
+  }
+  const prefill = text.field === undefined ? undefined : templateField(text.field)?.prefill;
+  return prefill === undefined ? '' : localized(prefill, language);
+}

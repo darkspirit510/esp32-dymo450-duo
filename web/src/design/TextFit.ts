@@ -6,6 +6,7 @@ import type { TextElement } from './TextElement.ts';
 import type { TextLayout } from './TextLayout.ts';
 import type { TextMeasure } from './TextMeasure.ts';
 import type { TextRoom } from './TextRoom.ts';
+import { templateField } from '../templates/catalogue.ts';
 
 const MM_PER_PT = 25.4 / 72;
 
@@ -43,9 +44,11 @@ export class TextFit {
   }
 
   private measure(element: TextElement): MeasuredText {
-    const empty = element.text.trim() === '';
+    // The label-level layout puts in untouched prefills; `null` left over draws nothing.
+    const content = element.text ?? '';
+    const empty = content.trim() === '';
     const font = { family: element.font, bold: element.bold, italic: element.italic };
-    const texts = element.text.split('\n');
+    const texts = content.split('\n');
     const metrics = texts.map((line) => this.measurer.measure(line, font));
     return {
       element,
@@ -71,7 +74,10 @@ export class TextFit {
     if (text.element.fit === 'fit') {
       return Math.min(fillsHeightMm, fillsWidthMm);
     }
-    return Math.min(chosenMm, fillsHeightMm, fillsWidthMm);
+    // A Template Field may set a floor; below it the text is clipped. Other Texts have none, so legacy prints stay.
+    const floorPt = text.element.field === undefined ? undefined : templateField(text.element.field)?.minSizePt;
+    const floorMm = floorPt === undefined ? 0 : floorPt * MM_PER_PT;
+    return Math.min(chosenMm, Math.max(floorMm, Math.min(fillsHeightMm, fillsWidthMm)));
   }
 
   /** A Text at `sizeMm` in its box: `frame` along the Media, `band` across it. */

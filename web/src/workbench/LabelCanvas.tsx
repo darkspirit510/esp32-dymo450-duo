@@ -4,6 +4,7 @@ import { dpiOf } from '../media/dots.ts';
 import { useI18n } from '../i18n/I18nContext.ts';
 import { BarcodeShape } from './BarcodeShape.tsx';
 import { canvasScale, PHONE_CANVAS, WORKBENCH_CANVAS } from './canvasGeometry.ts';
+import { fieldWords } from './fieldWords.ts';
 import { ImageShape } from './ImageShape.tsx';
 import { LineShape } from './LineShape.tsx';
 import { pxRect } from './pxRect.ts';
@@ -91,6 +92,7 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
   const media = state.media.value;
   const design = state.design.value;
   const edited = state.text.value;
+  const shown = state.shownText.value;
   const layout = state.layout.value;
   const textLayout = state.textLayout.value;
   const colours = labelColours(media.kind, state.tapeType.value);
@@ -143,9 +145,12 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
           marginTop: `${textLayout.band[0] * s}px`,
         }}
       >
-        {edited.text}
+        {shown}
       </div>,
     );
+  const words = fieldWords(edited.field, t);
+  // An empty Field: its Example as the placeholder, a dashed blue frame and its Hint on the top edge. Never printed.
+  const emptyField = edited.field !== undefined && shown === '';
   const texts = new Map(layout.texts.map((laidOut) => [laidOut.id, laidOut]));
   const lines = new Map(layout.lines.map((laidOut) => [laidOut.id, laidOut]));
   const images = new Map(layout.images.map((laidOut) => [laidOut.id, laidOut]));
@@ -165,13 +170,13 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
       }
       if (element.kind === 'barcode') {
         const barcode = barcodes.get(element.id);
-        return barcode === undefined ? null : <BarcodeShape key={element.id} laidOut={barcode} s={s} colours={colours} ghost={!editable} />;
+        return barcode === undefined ? null : <BarcodeShape key={element.id} code={element} laidOut={barcode} s={s} colours={colours} ghost={!editable} />;
       }
       if (editable && element.id === edited.id) {
         return (
           <div
             key={element.id}
-            class="element text-frame"
+            class={`element text-frame${emptyField ? ' field-empty' : ''}`}
             data-element={element.id}
             style={{
               left: `${textLayout.frame[0] * s}px`,
@@ -185,11 +190,20 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
               ref={text}
               class="label-text"
               aria-label={t.t('canvas.text')}
-              placeholder={t.t('canvas.placeholder')}
+              placeholder={words.example ?? t.t('canvas.placeholder')}
               spellcheck={false}
               wrap="off"
-              value={edited.text}
-              onInput={(event) => state.editText({ text: event.currentTarget.value })}
+              value={shown}
+              onInput={(event) => {
+                const textarea = event.currentTarget;
+                state.editText({ text: textarea.value });
+                // A single-line Field turned pasted line breaks into spaces: show what it keeps.
+                if (textarea.value !== state.shownText.value) {
+                  const caret = textarea.selectionStart;
+                  textarea.value = state.shownText.value;
+                  textarea.setSelectionRange(caret, caret);
+                }
+              }}
               onFocus={() => {
                 setTyping(true);
                 state.select(edited.id);
@@ -202,10 +216,15 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
               onKeyDown={(event) => {
                 if (event.key === 'Escape') {
                   event.currentTarget.blur();
+                } else if (state.singleLine.value && (event.key === 'Enter' || event.key === 'Tab')) {
+                  // Single-line Fields: Enter and Tab go to the next Field, Shift+Tab to the previous one.
+                  event.preventDefault();
+                  state.nextField(event.key === 'Tab' && event.shiftKey ? -1 : 1);
                 }
               }}
               style={{ ...editedBlock.style, left: `${editedBlock.left}px` }}
             />
+            {emptyField && words.hint !== null && <span class="field-hint">{words.hint}</span>}
           </div>
         );
       }

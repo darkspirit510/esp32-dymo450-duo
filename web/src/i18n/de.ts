@@ -170,6 +170,19 @@ export const de: Messages = {
   'mediaSwitch.text': 'Das Etikett wird geleert, weil sein Aufbau nur auf {current} passt.',
   'mediaSwitch.confirm': 'Wechseln und leeren',
 
+  'templates.badge': { one: '{count} Vorlage ›', other: '{count} Vorlagen ›' },
+  'templates.heading': 'Vorlagen für {media}',
+  'templates.inUse': 'Aktiv',
+  'templateApply.title': '„{template}“ anwenden?',
+  'templateApply.text': 'Das ersetzt alles auf dem Etikett. Lässt sich rückgängig machen.',
+  'templateApply.textSwitch': 'Das wechselt zu {media} und ersetzt alles auf dem Etikett. Lässt sich rückgängig machen.',
+  'templateApply.confirm': 'Anwenden',
+  'reload.title': 'Letztes Etikett fortsetzen?',
+  'reload.text': 'Es wurde für {draft} gestaltet. Zu {draft} wechseln oder auf {current} neu beginnen.',
+  'reload.switch': 'Zu {draft} wechseln',
+  'reload.startNew': 'Neu beginnen',
+  'field.hintEmpty': '{hint} · z. B. {example}',
+
   'image.label': 'Bild',
   'image.choose': 'Bild auswählen…',
   'image.replace': 'Bild ersetzen…',
@@ -177,6 +190,7 @@ export const de: Messages = {
   'image.sharp': 'Scharf',
   'image.photo': 'Foto',
   'image.emptySlot': 'Klicken oder Bild hierher ziehen',
+  'image.emptySlotHint': '{hint} · Klicken oder Bild hierher ziehen',
   'image.unreadable': 'Dieses Bild lässt sich nicht lesen',
 
   'canvas.text': 'Etikettentext',

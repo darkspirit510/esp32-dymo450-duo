@@ -349,6 +349,128 @@ input[readonly] {
   background: var(--accent-soft);
 }
 
+/* A paper Media with its Template badge, which also opens the flyout. */
+.media-entry-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.media-entry-wrap .media-entry {
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.template-badge {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 1px 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+/* "Templates for {media}": fixed, so the scrolling picker can't clip it. */
+.template-flyout {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 300px;
+  max-height: calc(100vh - 24px);
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+}
+
+.template-flyout h3 {
+  margin: 0 0 4px;
+}
+
+.template-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1.5px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.template-item:hover,
+.template-item:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.template-preview {
+  flex: none;
+}
+
+.template-preview-label {
+  fill: #fff;
+  stroke: var(--line);
+  stroke-width: 0.4;
+}
+
+.template-preview-box {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 0.5;
+}
+
+.template-preview-line {
+  fill: var(--muted);
+}
+
+.template-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.template-name {
+  font-weight: 600;
+}
+
+.template-fields {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.template-in-use {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 10px;
+}
+
+/* A Field's Hint in the toolbar: "{hint} · e.g. {example}" while empty. */
+.hint-chip {
+  align-self: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 .media-thumb-box {
   width: 88px;
   display: flex;
@@ -700,6 +822,32 @@ input[readonly] {
 .label-text::placeholder {
   color: currentColor;
   opacity: 0.35;
+}
+
+/* An empty Field: a dashed blue frame, its Example in grey italic and its Hint on the top edge. Never printed. */
+.field-empty {
+  outline: 1px dashed var(--accent);
+  outline-offset: -1px;
+}
+
+.field-empty .label-text::placeholder,
+.field-example {
+  font-style: italic;
+  opacity: 0.4;
+}
+
+.field-hint,
+.qr-hint {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 4px;
+  border-bottom-right-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: 9px/1.4 system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .readout {
@@ -1227,6 +1375,12 @@ input[readonly] {
 .btn.danger {
   color: var(--err);
   align-self: flex-start;
+}
+
+.btn.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
 }
 
 .signal .bars .off {

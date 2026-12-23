@@ -110,6 +110,11 @@ export class FakeEsp32 {
     this.log('info', 'main', 'fake ESP32 booted');
   }
 
+  /** Scripts Last printed Media, as if a job had printed on that Media before. */
+  setLastMedia(lastMedia: DeviceInfo['lastMedia']): void {
+    this.lastMedia = { ...lastMedia };
+  }
+
   setScenario(scenario: FakeScenario): void {
     this.scenario = scenario;
     this.log('info', 'fake', `scenario ${scenario}`);

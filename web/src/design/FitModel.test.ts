@@ -10,7 +10,8 @@ import { FitModel } from './FitModel.ts';
 import type { ImageElement } from './ImageElement.ts';
 import type { Layout } from './Layout.ts';
 import type { LineElement } from './LineElement.ts';
-import { NEW_TEXT_FORMAT, type TextFormat } from './newDesign.ts';
+import { NEW_TAPE_LENGTH, NEW_TEXT_FORMAT, type TextFormat } from './newDesign.ts';
+import { templateById, templateDesign } from '../templates/catalogue.ts';
 import { Picture } from './Picture.ts';
 import type { TextElement } from './TextElement.ts';
 import type { TextLayout } from './TextLayout.ts';
@@ -894,5 +895,88 @@ describe('FitModel with QR codes', () => {
     const layout = fitModel.layout(elements(qr('q', { x: 80, y: 4, w: 10, h: 10 }), line('cut', { x: 85, y: 8, w: 10, h: 0.5 })), media('paper-28x89'));
 
     expect(kinds(layout)).toEqual(['outside', 'qr-may-not-scan', 'qr-covered']);
+  });
+});
+
+// The address label prints up to 87.38 mm along; a 20 mm code's quiet zone is 4 of 33 modules, about 2.4 mm.
+describe('FitModel QR code at the printable edge', () => {
+  it('lets only its quiet zone run past the printable edge without a warning', () => {
+    const layout = fitModel.layout(elements(qr('q', { x: 69, y: 4, w: 20, h: 20 })), media('paper-28x89'));
+
+    expect(kinds(layout)).toEqual([]);
+  });
+
+  it('warns once its modules run past the printable edge', () => {
+    const layout = fitModel.layout(elements(qr('q', { x: 70, y: 4, w: 20, h: 20 })), media('paper-28x89'));
+
+    expect(kinds(layout)).toEqual(['outside']);
+  });
+
+  it('judges an empty QR code by its box', () => {
+    const layout = fitModel.layout(elements(qr('q', { x: 69, y: 4, w: 20, h: 20 }, '')), media('paper-28x89'));
+
+    expect(kinds(layout)).toEqual(['outside']);
+  });
+});
+
+describe('FitModel with Template Fields', () => {
+  const shipping = media('paper-54x101');
+  const spools = templateDesign(templateById('paper-54x101-filament-spools')!, shipping, NEW_TAPE_LENGTH);
+  const fill = (key: string, changes: Partial<TextElement>): Design => ({
+    ...spools,
+    elements: spools.elements.map((element) => (element.field?.key === key ? ({ ...element, ...changes } as DesignElement) : element)),
+  });
+  const laidOut = (layout: Layout, key: string) => {
+    const id = spools.elements.find((element) => element.field?.key === key)!.id;
+    return layout.texts.find((text) => text.id === id)!;
+  };
+
+  it('draws an untouched prefill from the catalogue, in English by default', () => {
+    const captions = laidOut(fitModel.layout(spools, shipping), 'left-captions');
+
+    expect(captions.lines.map((line) => line.text)).toEqual(['Nozzle:', 'Bed Temp:', 'Drying:', 'RGB:']);
+  });
+
+  it('draws an untouched prefill in the language asked for', () => {
+    const captions = laidOut(fitModel.layout(spools, shipping, 'de'), 'left-captions');
+
+    expect(captions.lines.map((line) => line.text)).toEqual(['Düse:', 'Druckbett:', 'Trocknung:', 'RGB:']);
+  });
+
+  it('draws an emptied prefill as nothing', () => {
+    expect(laidOut(fitModel.layout(fill('left-captions', { text: '' }), shipping), 'left-captions').empty).toBe(true);
+  });
+
+  it('counts an untouched Template as nothing to print, though its Line and captions would print', () => {
+    expect(fitModel.layout(spools, shipping).empty).toBe(true);
+  });
+
+  it('prints once one Field is filled in', () => {
+    expect(fitModel.layout(fill('right-colour', { text: 'Red' }), shipping).empty).toBe(false);
+  });
+
+  it('prints an Element the user added to an untouched Template', () => {
+    const added: DesignElement = { id: 'mine', kind: 'line', box: { x: 10, y: 10, w: 10, h: 0.5 }, locked: false, orientation: 'horizontal', style: 'solid' };
+
+    expect(fitModel.layout({ ...spools, elements: [...spools.elements, added] }, shipping).empty).toBe(false);
+  });
+
+  // Material: 23.5 mm wide; 40 characters are 20 em, so filling the width takes 1.175 mm = 3.3 pt.
+  it('stops Shrink to fit at the Field’s 5.5 pt floor and clips below it', () => {
+    const layout = fitModel.layout(fill('left-material', { text: 'x'.repeat(40) }), shipping);
+    const material = laidOut(layout, 'left-material');
+
+    expect(material.drawnSizePt).toBe(5.5);
+    expect(material.clipped.horizontal).toBe(true);
+    expect(layout.warnings.find((warning) => warning.kind === 'text-clipped')?.elements).toEqual([material.id]);
+  });
+
+  it('lets a Text without a floor shrink below 5.5 pt, as before', () => {
+    const material = spools.elements.find((element) => element.field?.key === 'left-material')!;
+    const { field: _field, ...plain } = { ...material, text: 'x'.repeat(40) } as TextElement;
+    const layout = fitModel.layout({ ...spools, elements: [plain] }, shipping);
+
+    expect(layout.texts[0]!.drawnSizePt).toBe(3.3);
+    expect(layout.texts[0]!.clipped.horizontal).toBe(false);
   });
 });

@@ -3,7 +3,9 @@ import { Footer } from './Footer.tsx';
 import { LabelCanvas } from './LabelCanvas.tsx';
 import { MediaPicker } from './MediaPicker.tsx';
 import { MediaSwitchDialog } from './MediaSwitchDialog.tsx';
+import { ReloadDialog } from './ReloadDialog.tsx';
 import { StatusBar } from './StatusBar.tsx';
+import { TemplateApplyDialog } from './TemplateApplyDialog.tsx';
 import { Toolbar } from './Toolbar.tsx';
 import { TopBar } from './TopBar.tsx';
 import { WaitingDialog } from './WaitingDialog.tsx';
@@ -31,7 +33,7 @@ export function Workbench({ state, showRulers, onOpenSettings }: WorkbenchProps)
   return (
     <div class="workbench">
       <TopBar state={state} onOpenSettings={onOpenSettings} />
-      <MediaPicker state={state} />
+      <MediaPicker state={state} templates />
       <main class="main">
         <Toolbar state={state} />
         <LabelCanvas state={state} showRulers={showRulers} />
@@ -39,6 +41,8 @@ export function Workbench({ state, showRulers, onOpenSettings }: WorkbenchProps)
       </main>
       <Footer state={state} />
       <MediaSwitchDialog state={state} />
+      <TemplateApplyDialog state={state} />
+      <ReloadDialog state={state} />
       {state.waitingForMedia.value && <WaitingDialog state={state} />}
     </div>
   );

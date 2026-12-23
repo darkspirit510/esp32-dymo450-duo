@@ -11,8 +11,11 @@ export interface TextElement {
   readonly box: Box | null;
   readonly locked: boolean;
   readonly field?: FieldRef;
-  /** Lines are split on `\n` only; nothing wraps. */
-  readonly text: string;
+  /**
+   * Lines are split on `\n` only; nothing wraps. `null` is a Field's untouched prefill, drawn from the Template
+   * catalogue in the UI language until the first edit copies it in.
+   */
+  readonly text: string | null;
   readonly font: FontFamily;
   readonly bold: boolean;
   readonly italic: boolean;
