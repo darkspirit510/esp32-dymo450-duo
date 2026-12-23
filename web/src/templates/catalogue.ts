@@ -52,16 +52,21 @@ function logo(box: Box, hint: LocalizedName): TemplateField {
   return { key: 'logo', seed: { kind: 'image', box, locked: true, photo: false }, hint, singleLine: false };
 }
 
-/** One half of *Filament spools (2 per label)*, in half-local mm (#104). */
-const SPOOL_HALF: readonly TemplateField[] = [
-  logo({ x: 6, y: 2.5, w: 23.5, h: 10 }, { en: 'Brand logo', de: 'Markenlogo' }),
-  {
+/** A Locked QR code for a link, error correction M, under the key `link`. */
+function qrLink(box: Box): TemplateField {
+  return {
     key: 'link',
-    seed: { kind: 'barcode', box: { x: 29.5, y: 2.5, w: 20, h: 20 }, locked: true, symbology: 'qr', data: '', options: { errorCorrection: 'M' } },
+    seed: { kind: 'barcode', box, locked: true, symbology: 'qr', data: '', options: { errorCorrection: 'M' } },
     hint: { en: 'Link', de: 'Link' },
     example: { en: 'https://example.com', de: 'https://example.com' },
     singleLine: true,
-  },
+  };
+}
+
+/** One half of *Filament spools (2 per label)*, in half-local mm (#104). */
+const SPOOL_HALF: readonly TemplateField[] = [
+  logo({ x: 6, y: 2.5, w: 23.5, h: 10 }, { en: 'Brand logo', de: 'Markenlogo' }),
+  qrLink({ x: 29.5, y: 2.5, w: 20, h: 20 }),
   singleLine('material', { x: 6, y: 13.5, w: 23.5, h: 7 }, { sizePt: 14, bold: true, invert: true, horizontalAlign: 'center' }, {
     hint: { en: 'Material', de: 'Material' },
     example: { en: 'PLA', de: 'PLA' },
@@ -90,6 +95,9 @@ const SPOOL_HALF: readonly TemplateField[] = [
   }),
 ];
 
+/** A person's name, on address lines and the Business card. */
+const NAME_WORDS = { hint: { en: 'Name', de: 'Name' }, example: { en: 'Jane Doe', de: 'Erika Mustermann' } };
+
 /** Where the three address lines go: one column at `x`, `w` × `h` each, at the three `ys` (Name, Street, Town). */
 interface AddressColumn {
   readonly x: number;
@@ -104,10 +112,7 @@ function addressLines(column: AddressColumn): TemplateField[] {
   const { x, w, h, sizePt } = column;
   const [nameY, streetY, townY] = column.ys;
   return [
-    singleLine('name', { x, y: nameY, w, h }, { sizePt, bold: true }, {
-      hint: { en: 'Name', de: 'Name' },
-      example: { en: 'Jane Doe', de: 'Erika Mustermann' },
-    }),
+    singleLine('name', { x, y: nameY, w, h }, { sizePt, bold: true }, NAME_WORDS),
     singleLine('street', { x, y: streetY, w, h }, { sizePt }, {
       hint: { en: 'Street and number', de: 'Straße und Hausnummer' },
       example: { en: '1 Sample Street', de: 'Musterstraße 1' },
@@ -207,6 +212,51 @@ export const TEMPLATES: readonly Template[] = [
   shippingLabel('paper-54x101', { x: 8.1, ys: [12.5, 25.5, 38.5], w: 88.7, h: 13, sizePt: 24 }),
   // Large shipping 59×102: printable x 5.9–100.1, y 1.4–57.7.
   shippingLabel('paper-59x102', { x: 8.5, ys: [12.5, 27, 41.5], w: 89, h: 14.5, sizePt: 26 }),
+  {
+    // Lever arch 59×190: printable x 5.7–188.6, y 1.4–57.7. [Default] layout.
+    id: 'paper-59x190-lever-arch-spine',
+    name: { en: 'Lever arch spine', de: 'Rückenschild' },
+    media: 'paper-59x190',
+    fields: [
+      {
+        key: 'title',
+        seed: textSeed({ x: 8.3, y: 2.5, w: 177.7, h: 36 }, { bold: true, fit: 'fit', horizontalAlign: 'center', verticalAlign: 'middle' }),
+        hint: { en: 'Title', de: 'Titel' },
+        example: { en: 'Invoices', de: 'Rechnungen' },
+        singleLine: false,
+      },
+      {
+        key: 'subtitle',
+        seed: textSeed({ x: 8.3, y: 40.5, w: 177.7, h: 16 }, { fit: 'fit', horizontalAlign: 'center', verticalAlign: 'middle' }),
+        hint: { en: 'Subtitle', de: 'Untertitel' },
+        example: { en: '2026', de: '2026' },
+        singleLine: false,
+      },
+    ],
+  },
+  {
+    // Appointment card 51×89: printable x 9.5–87.4, y 3.1–49.8. [Default] layout.
+    id: 'paper-51x89-business-card',
+    name: { en: 'Business card', de: 'Visitenkarte' },
+    media: 'paper-51x89',
+    fields: [
+      logo({ x: 12.1, y: 4.1, w: 20, h: 20 }, LOGO_HINT),
+      singleLine('name', { x: 35, y: 6, w: 49.8, h: 7 }, { sizePt: 14, bold: true }, NAME_WORDS),
+      singleLine('role', { x: 35, y: 13, w: 49.8, h: 5 }, { sizePt: 10 }, {
+        hint: { en: 'Role', de: 'Funktion' },
+        example: { en: 'Project lead', de: 'Projektleitung' },
+      }),
+      singleLine('phone', { x: 12.1, y: 35, w: 50.7, h: 5.5 }, { sizePt: 10 }, {
+        hint: { en: 'Phone', de: 'Telefon' },
+        example: { en: '+49 30 1234567', de: '+49 30 1234567' },
+      }),
+      singleLine('email', { x: 12.1, y: 41, w: 50.7, h: 5.5 }, { sizePt: 10 }, {
+        hint: { en: 'Email', de: 'E-Mail' },
+        example: { en: 'name@example.com', de: 'name@example.com' },
+      }),
+      qrLink({ x: 64.8, y: 28.8, w: 20, h: 20 }),
+    ],
+  },
 ];
 
 export function templateById(id: string): Template | undefined {
