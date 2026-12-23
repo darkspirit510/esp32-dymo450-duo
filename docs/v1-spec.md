@@ -1110,7 +1110,7 @@ storage,   data, littlefs, 0x830000, 0x7D0000
 
 ### First install
 
-README (release file) and docs/development.md (clone): `scripts/flash` from a clone, or `esptool.py --chip esp32s3 write_flash 0x0 full-flash.bin`.
+README (release file) and docs/development.md (clone): `scripts/flash` from a clone, or `esptool.py --chip esp32s3 write_flash 0x0 dymo450duo-v<count>-full-flash.bin`.
 
 ## 17. Repo, stack and build
 
@@ -1190,8 +1190,8 @@ Source: #17, #18.
 
 | Asset | Use |
 |---|---|
-| `firmware.bin` | App image for OTA (upload or GitHub pull) |
-| `full-flash.bin` | Merged image at 0x0 (bootloader, partition table, otadata, app), first install or recovery |
+| `firmware.bin` | App image for OTA (upload or GitHub pull); fixed name, since devices pull `releases/download/<tag>/firmware.bin` |
+| `dymo450duo-v<count>-full-flash.bin` | Merged image at 0x0 (bootloader, partition table, otadata, app), first install or recovery |
 | `SHA256SUMS` | Checksums of both images |
 
 Images are **unsigned**.
