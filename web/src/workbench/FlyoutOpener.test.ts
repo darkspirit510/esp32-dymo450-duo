@@ -79,6 +79,18 @@ describe('FlyoutOpener', () => {
       expect(opener.takeClick()).toBe(true);
     });
 
+    it('lets the next tap through when the browser sent no click after the hold', () => {
+      opener.down('touch', 10, 10);
+      vi.advanceTimersByTime(450);
+      opener.up();
+      opener.close();
+
+      opener.down('touch', 10, 10);
+      opener.up();
+
+      expect(opener.takeClick()).toBe(true);
+    });
+
     it('lets a short tap through as a plain tap', () => {
       opener.down('touch', 10, 10);
       vi.advanceTimersByTime(200);

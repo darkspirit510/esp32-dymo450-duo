@@ -65,11 +65,9 @@ async function pickSpools(screen: Screen): Promise<void> {
 
 /** Opens on the untouched spool Template from the Draft, on Shipping. */
 async function openOnSpools(languages?: string[]): Promise<Screen> {
-  harness.settings.saveDraft(templateDesign(SPOOLS, SHIPPING, NEW_TAPE_LENGTH), SHIPPING);
+  harness.saveDraft(templateDesign(SPOOLS, SHIPPING, NEW_TAPE_LENGTH), SHIPPING);
   const screen = await renderApp(languages === undefined ? {} : { languages });
-  // The fake has printed nothing yet, so the reload dialog asks; the Draft's Media stays.
-  const stay = screen.getByRole('button', { name: /Switch to|wechseln/ });
-  await stay.click();
+  await expect.element(screen.getByRole('button', { name: /^(Shipping|Versand) · 54 × 101 mm$/ })).toHaveAttribute('aria-pressed', 'true');
   return screen;
 }
 
@@ -207,7 +205,10 @@ describe('Fields', () => {
 
 describe('Reload dialog', () => {
   it('asks whether to continue a Draft made for another Media, without Cancel', async () => {
-    harness.settings.saveDraft(templateDesign(SPOOLS, SHIPPING, NEW_TAPE_LENGTH), SHIPPING);
+    // The fake has printed nothing, so Last printed Media is the first entry, 6 mm tape.
+    const seeded = templateDesign(SPOOLS, SHIPPING, NEW_TAPE_LENGTH);
+    const elements = seeded.elements.map((element) => (element.field?.key === 'left-material' ? { ...element, text: 'PLA' } : element));
+    harness.settings.saveDraft({ ...seeded, elements } as typeof seeded, SHIPPING);
     const screen = await renderApp();
 
     const dialog = screen.getByRole('alertdialog', { name: 'Continue your last label?' });

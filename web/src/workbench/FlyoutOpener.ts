@@ -47,6 +47,8 @@ export class FlyoutOpener {
       return;
     }
     clearTimeout(this.timer);
+    // A long press may end without a click: a new press starts afresh.
+    this.swallowClick = false;
     this.holdStart = { x, y };
     this.timer = setTimeout(() => {
       this.holdStart = null;

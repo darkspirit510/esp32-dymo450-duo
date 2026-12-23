@@ -217,13 +217,22 @@ describe('WorkbenchState moving between Fields', () => {
 
   it('puts the caret in a QR code’s Data field', () => {
     const state = onSpools();
-    state.select(idOf(state, 'left-logo'));
+    state.select(idOf(state, 'left-material'));
     const request = state.qrDataRequest.value;
 
-    state.nextField(1);
+    state.nextField(-1);
 
     expect(state.selected.value).toBe(idOf(state, 'left-link'));
     expect(state.qrDataRequest.value).toBe(request + 1);
+  });
+
+  it('skips Image slots, which take no typing, so the keyboard stays in the chain', () => {
+    const state = onSpools();
+    state.select(idOf(state, 'left-colour-code'));
+
+    state.nextField(1);
+
+    expect(state.selected.value).toBe(idOf(state, 'right-link'));
   });
 
   it('goes from the last Field around to the first', () => {
@@ -232,22 +241,23 @@ describe('WorkbenchState moving between Fields', () => {
 
     state.nextField(1);
 
-    expect(state.selected.value).toBe(idOf(state, 'left-logo'));
+    expect(state.selected.value).toBe(idOf(state, 'left-link'));
   });
 });
 
 describe('WorkbenchState opening a Draft made for another Media', () => {
   const spools = templateDesign(SPOOLS, SHIPPING, NEW_TAPE_LENGTH).elements;
+  const filled = spools.map((element): DesignElement => (element.field?.key === 'left-material' ? { ...element, text: 'PLA' } as DesignElement : element));
 
   it('opens on the Draft’s Media until Last printed Media is known', () => {
-    const state = workbench({ media: SHIPPING, elements: spools });
+    const state = workbench({ media: SHIPPING, elements: filled });
 
     expect(state.media.value).toBe(SHIPPING);
     expect(state.reloadChoice.value).toBeNull();
   });
 
   it('asks whether to continue when Last printed Media differs', async () => {
-    const state = workbench({ media: SHIPPING, elements: spools }, { label: ADDRESS.id, latest: 'label' });
+    const state = workbench({ media: SHIPPING, elements: filled }, { label: ADDRESS.id, latest: 'label' });
 
     await state.openOnLastPrintedMedia();
 
@@ -256,18 +266,18 @@ describe('WorkbenchState opening a Draft made for another Media', () => {
   });
 
   it('stays on the Draft’s Media with its Design on Switch', async () => {
-    const state = workbench({ media: SHIPPING, elements: spools }, { label: ADDRESS.id, latest: 'label' });
+    const state = workbench({ media: SHIPPING, elements: filled }, { label: ADDRESS.id, latest: 'label' });
     await state.openOnLastPrintedMedia();
 
     state.continueDraft();
 
     expect(state.reloadChoice.value).toBeNull();
     expect(state.media.value).toBe(SHIPPING);
-    expect(state.design.value.elements).toEqual(spools);
+    expect(state.design.value.elements).toEqual(filled);
   });
 
   it('starts the *Text* Template on Last printed Media on Start new', async () => {
-    const state = workbench({ media: SHIPPING, elements: spools }, { label: ADDRESS.id, latest: 'label' });
+    const state = workbench({ media: SHIPPING, elements: filled }, { label: ADDRESS.id, latest: 'label' });
     await state.openOnLastPrintedMedia();
 
     state.startNew();
@@ -284,6 +294,36 @@ describe('WorkbenchState opening a Draft made for another Media', () => {
     await state.openOnLastPrintedMedia();
 
     expect(state.reloadChoice.value).toBeNull();
+  });
+
+  it('does not ask about a Draft without content: it starts new on Last printed Media', async () => {
+    const state = workbench({ media: SHIPPING, elements: spools }, { label: ADDRESS.id, latest: 'label' });
+
+    await state.openOnLastPrintedMedia();
+
+    expect(state.reloadChoice.value).toBeNull();
+    expect(state.media.value).toBe(ADDRESS);
+    expect(state.design.value).toEqual(freshDesign(ADDRESS));
+  });
+
+  it('does not ask once the user picked a Template while the device was answering', async () => {
+    const state = workbench({ media: SHIPPING, elements: filled }, { label: ADDRESS.id, latest: 'label' });
+    state.applyTemplate(templateById('text')!, SHIPPING);
+
+    await state.openOnLastPrintedMedia();
+
+    expect(state.reloadChoice.value).toBeNull();
+    expect(state.templateApply.value).not.toBeNull();
+  });
+
+  it('drops the messages about the old label on Start new', async () => {
+    const state = workbench({ media: SHIPPING, elements: filled }, { label: ADDRESS.id, latest: 'label' });
+    await state.openOnLastPrintedMedia();
+    state.rejectImage();
+
+    state.startNew();
+
+    expect(state.imageUnreadable.value).toBe(false);
   });
 
   it('lets a single Text follow Last printed Media without asking', async () => {

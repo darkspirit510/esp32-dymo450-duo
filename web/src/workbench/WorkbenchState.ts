@@ -27,6 +27,7 @@ import type { MessageKey } from '../i18n/Messages.ts';
 import type { LanguageCode } from '../i18n/languages.ts';
 import { fieldText, templateDesign, templateField } from '../templates/catalogue.ts';
 import type { Template } from '../templates/Template.ts';
+import { singleLineText } from '../templates/singleLineText.ts';
 import { MEDIA, TAPE_TYPES } from '../media/catalogue.ts';
 import type { Media } from '../media/Media.ts';
 import type { TapeType } from '../media/TapeType.ts';
@@ -253,6 +254,8 @@ export class WorkbenchState {
    * behind the Apply confirm when the Design has content: the Template then waits in `templateApply`.
    */
   applyTemplate(template: Template, media: Media): void {
+    // The user chose: a late Last printed Media must not switch under the confirm or open the reload dialog.
+    this.picked = true;
     const target = template.media === null ? media : (MEDIA.find((candidate) => candidate.id === template.media) ?? media);
     if (hasContent(this.design.value)) {
       this.templateApply.value = { template, media: target, current: this.designMedia };
@@ -295,10 +298,11 @@ export class WorkbenchState {
 
   /**
    * Enter or Tab in a single-line Field: selects the next Field in list order (`-1`: the previous one), around
-   * from the last to the first, skipping Lines; typing starts in a Text, and a QR code's Data field takes the caret.
+   * from the last to the first, skipping Lines and Image slots, which take no typing; typing starts in a Text, and a
+   * QR code's Data field takes the caret.
    */
   nextField(direction: 1 | -1): void {
-    const fields = this.design.value.elements.filter((element) => element.field !== undefined && element.kind !== 'line');
+    const fields = this.design.value.elements.filter((element) => element.field !== undefined && (element.kind === 'text' || element.kind === 'barcode'));
     if (fields.length === 0) {
       return;
     }
@@ -324,16 +328,21 @@ export class WorkbenchState {
   /** Start new, in the reload dialog: the *Text* Template on the other Media, with nothing to undo. */
   startNew(): void {
     const choice = this.reloadChoice.value;
-    if (choice === null) {
-      return;
+    if (choice !== null) {
+      this.reloadChoice.value = null;
+      this.startFresh(choice.current);
     }
-    this.reloadChoice.value = null;
+  }
+
+  /** The *Text* Template on `media`, with nothing to undo. */
+  private startFresh(media: Media): void {
     this.history.clear();
     this.selected.value = null;
-    this.media.value = choice.current;
-    this.designMedia = choice.current;
-    this.design.value = freshDesign(choice.current);
+    this.media.value = media;
+    this.designMedia = media;
+    this.design.value = freshDesign(media);
     this.saveDraft();
+    this.edited();
   }
 
   /** The Design with the Media it is made for, as an Undo step keeps them. */
@@ -355,7 +364,7 @@ export class WorkbenchState {
   editText(changes: Partial<TextFormat>): void {
     const typing = Object.keys(changes).every((key) => key === 'text');
     // A single-line Field takes no line breaks: pasted ones become spaces.
-    const text = typeof changes.text === 'string' && this.singleLine.value ? { text: changes.text.replace(/\r\n|\r|\n/g, ' ') } : {};
+    const text = typeof changes.text === 'string' && this.singleLine.value ? { text: singleLineText(changes.text) } : {};
     this.putText({ ...this.text.value, ...changes, ...text }, typing ? `type:${this.text.value.id}` : null);
   }
 
@@ -793,9 +802,15 @@ export class WorkbenchState {
     const selection = lastPrintedSelection(lastMedia ?? {});
     this.tapeType.value = selection.tapeType;
     // Any Draft but a single Text stays on its own Media; the reload dialog asks when that isn't Last printed Media.
+    // One without content has nothing to lose: it starts new there without asking.
     if (!isSingleText(this.design.value)) {
-      if (selection.media.id !== this.designMedia.id) {
+      if (selection.media.id === this.designMedia.id) {
+        return;
+      }
+      if (hasContent(this.design.value)) {
         this.reloadChoice.value = { draft: this.designMedia, current: selection.media };
+      } else {
+        this.startFresh(selection.media);
       }
       return;
     }

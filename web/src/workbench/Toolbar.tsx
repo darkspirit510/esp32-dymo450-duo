@@ -39,7 +39,7 @@ export function Toolbar({ state }: ToolbarProps) {
   let chip = null;
   if (selected !== null && words.hint !== null) {
     const filled =
-      (selected.kind === 'text' && state.shownText.value !== '') ||
+      (selected.kind === 'text' && state.shownText.value.trim() !== '') ||
       (selected.kind === 'image' && selected.picture !== undefined) ||
       (selected.kind === 'barcode' && selected.data !== '');
     chip = (

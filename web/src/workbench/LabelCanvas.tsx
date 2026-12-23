@@ -5,6 +5,7 @@ import { useI18n } from '../i18n/I18nContext.ts';
 import { BarcodeShape } from './BarcodeShape.tsx';
 import { canvasScale, PHONE_CANVAS, WORKBENCH_CANVAS } from './canvasGeometry.ts';
 import { fieldWords } from './fieldWords.ts';
+import { singleLineText } from '../templates/singleLineText.ts';
 import { ImageShape } from './ImageShape.tsx';
 import { LineShape } from './LineShape.tsx';
 import { pxRect } from './pxRect.ts';
@@ -150,7 +151,7 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
     );
   const words = fieldWords(edited.field, t);
   // An empty Field: its Example as the placeholder, a dashed blue frame and its Hint on the top edge. Never printed.
-  const emptyField = edited.field !== undefined && shown === '';
+  const emptyField = edited.field !== undefined && shown.trim() === '';
   const texts = new Map(layout.texts.map((laidOut) => [laidOut.id, laidOut]));
   const lines = new Map(layout.lines.map((laidOut) => [laidOut.id, laidOut]));
   const images = new Map(layout.images.map((laidOut) => [laidOut.id, laidOut]));
@@ -199,7 +200,8 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
                 state.editText({ text: textarea.value });
                 // A single-line Field turned pasted line breaks into spaces: show what it keeps.
                 if (textarea.value !== state.shownText.value) {
-                  const caret = textarea.selectionStart;
+                  // After the paste, where it ended once its line breaks are spaces (`\r\n` becomes one).
+                  const caret = singleLineText(textarea.value.slice(0, textarea.selectionStart)).length;
                   textarea.value = state.shownText.value;
                   textarea.setSelectionRange(caret, caret);
                 }
@@ -216,7 +218,7 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
               onKeyDown={(event) => {
                 if (event.key === 'Escape') {
                   event.currentTarget.blur();
-                } else if (state.singleLine.value && (event.key === 'Enter' || event.key === 'Tab')) {
+                } else if (state.singleLine.value && !event.isComposing && (event.key === 'Enter' || event.key === 'Tab')) {
                   // Single-line Fields: Enter and Tab go to the next Field, Shift+Tab to the previous one.
                   event.preventDefault();
                   state.nextField(event.key === 'Tab' && event.shiftKey ? -1 : 1);

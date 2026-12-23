@@ -2,6 +2,7 @@ import { useI18n } from '../i18n/I18nContext.ts';
 import type { Media } from '../media/Media.ts';
 import { localized } from '../media/localized.ts';
 import { templatesFor } from '../templates/catalogue.ts';
+import type { FlyoutPosition } from './FlyoutPosition.ts';
 import { localName } from './mediaText.ts';
 import { TemplatePreview } from './TemplatePreview.tsx';
 import type { WorkbenchState } from './WorkbenchState.ts';
@@ -10,7 +11,7 @@ interface TemplateFlyoutProps {
   state: WorkbenchState;
   media: Media;
   /** Where it sits on screen, beside or under its entry. */
-  position: { readonly left: number; readonly top: number };
+  position: FlyoutPosition;
   onPicked: () => void;
 }
 
@@ -26,7 +27,7 @@ export function TemplateFlyout({ state, media, position, onPicked }: TemplateFly
       class="template-flyout"
       role="menu"
       aria-label={t.t('templates.heading', { media: localName(media.name, t) })}
-      style={{ left: `${position.left}px`, top: `${position.top}px` }}
+      style={{ left: `${position.left}px`, top: `${position.top}px`, maxHeight: `${position.maxHeight}px` }}
     >
       <h3 class="caption">{t.t('templates.heading', { media: localName(media.name, t) })}</h3>
       {templatesFor(media).map((template) => {

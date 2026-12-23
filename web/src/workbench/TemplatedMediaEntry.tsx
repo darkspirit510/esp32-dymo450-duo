@@ -4,6 +4,7 @@ import { useI18n } from '../i18n/I18nContext.ts';
 import type { Media } from '../media/Media.ts';
 import { templatesFor } from '../templates/catalogue.ts';
 import { FlyoutOpener } from './FlyoutOpener.ts';
+import type { FlyoutPosition } from './FlyoutPosition.ts';
 import { localName } from './mediaText.ts';
 import { TemplateFlyout } from './TemplateFlyout.tsx';
 import type { WorkbenchState } from './WorkbenchState.ts';
@@ -31,7 +32,7 @@ interface TemplatedMediaEntryProps {
 export function TemplatedMediaEntry({ state, media, children, pressed, label }: TemplatedMediaEntryProps) {
   const t = useI18n();
   const wrap = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
+  const [position, setPosition] = useState<FlyoutPosition | null>(null);
   const opener = useMemo(
     () =>
       new FlyoutOpener((open) => {
@@ -56,11 +57,19 @@ export function TemplatedMediaEntry({ state, media, children, pressed, label }: 
         opener.close();
       }
     };
+    // It sits fixed where its entry was: scrolling the picker or the page would leave it behind, so it closes.
+    const onScroll = (event: Event) => {
+      if (!(event.target instanceof Node) || wrap.current?.contains(event.target) !== true) {
+        opener.close();
+      }
+    };
     document.addEventListener('keydown', onKey);
     document.addEventListener('pointerdown', onPress);
+    document.addEventListener('scroll', onScroll, true);
     return () => {
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('pointerdown', onPress);
+      document.removeEventListener('scroll', onScroll, true);
     };
   }, [open, opener]);
 
@@ -106,14 +115,20 @@ export function TemplatedMediaEntry({ state, media, children, pressed, label }: 
   );
 }
 
-/** Beside the entry in the sidebar, under it in the strip, in viewport px. */
-function flyoutPosition(entry: HTMLElement | null): { left: number; top: number } {
+/** Room kept free below the flyout, in CSS px. */
+const VIEWPORT_MARGIN_PX = 12;
+/** The flyout is never shorter than this; a low entry's flyout moves up instead. */
+const MIN_FLYOUT_PX = 240;
+
+/** Beside the entry in the sidebar, under it in the strip, in viewport px, and as tall as fits below that. */
+function flyoutPosition(entry: HTMLElement | null): FlyoutPosition {
   const rect = entry?.getBoundingClientRect();
   if (rect === undefined) {
-    return { left: 0, top: 0 };
+    return { left: 0, top: 0, maxHeight: window.innerHeight - VIEWPORT_MARGIN_PX };
   }
-  if (window.matchMedia(STRIP_QUERY).matches) {
-    return { left: rect.left, top: rect.bottom + FLYOUT_GAP_PX };
-  }
-  return { left: rect.right + FLYOUT_GAP_PX, top: rect.top };
+  const strip = window.matchMedia(STRIP_QUERY).matches;
+  const left = strip ? rect.left : rect.right + FLYOUT_GAP_PX;
+  const wanted = strip ? rect.bottom + FLYOUT_GAP_PX : rect.top;
+  const top = Math.max(VIEWPORT_MARGIN_PX, Math.min(wanted, window.innerHeight - VIEWPORT_MARGIN_PX - MIN_FLYOUT_PX));
+  return { left, top, maxHeight: window.innerHeight - VIEWPORT_MARGIN_PX - top };
 }
