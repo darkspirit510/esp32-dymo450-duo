@@ -769,4 +769,14 @@ describe('FitModel Auto length from the Elements', () => {
     expect(layout.length).toBeCloseTo(140.5, 9);
     expect(layout.warnings).toEqual([]);
   });
+
+  it('stops at 325.12 cm and names any Element that would take the tape further', () => {
+    const layout = fitModel.layout(
+      { elements: [line('near', { x: 20, y: 5, w: 10, h: 0.5 }), line('far', { x: 3220, y: 5, w: 30, h: 0.5 })], tapeLength: { mode: 'auto', fixedCm: 4 } },
+      media('tape-12'),
+    );
+
+    expect(layout.length).toBe(3251.2);
+    expect(layout.warnings).toEqual([{ kind: 'tape-maximum', elements: ['far'] }]);
+  });
 });

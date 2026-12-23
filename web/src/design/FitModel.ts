@@ -38,7 +38,8 @@ export const TAPE_MAX_MM = 3251.2;
  * The label-level layout of a Design on a Media: the Printable area, the inset guide, the tape length, the
  * extent, warnings and what blocks Print. It gives each Element room and asks its per-Element fit (`TextFit`,
  * `LineFit`) for the result, never looking inside it. A frame-following Text (`box: null`) gets the text frame,
- * which on Auto length tape hugs its widest line; a Text with a box gets that box, and so does an Image, whose
+ * which on Auto length tape hugs its widest line; a Text with a box gets that box (an auto-width one's width hugging
+ * its widest line on Auto length tape, see `reflow` for the push), and so does an Image, whose
  * picture is drawn contained and centred in it. Pure: the only outside input is the injected text measurement.
  */
 export class FitModel {
@@ -72,7 +73,7 @@ export class FitModel {
     let textLength: number;
     // How wide Fit may make the frame-following Texts.
     let fitWidth: number;
-    // The Texts that would make the tape longer than its maximum: the frame-following ones, or an auto-width one.
+    // The Elements that would make Auto length tape longer than its maximum.
     const atMaximum: string[] = [];
     if (autoLength) {
       fitWidth = Infinity;
@@ -118,10 +119,12 @@ export class FitModel {
     if (autoLength) {
       // Auto length: the right edge of the right-most Element as drawn, plus the 2.6 mm margin and the end padding.
       const rightEdges = [
-        ...texts.filter((_, i) => textElements[i]!.box !== null).map((text) => text.frame[1]),
-        ...design.elements.filter((element) => element.kind !== 'text').map((element) => element.box.x + element.box.w),
+        ...texts.filter((_, i) => textElements[i]!.box !== null).map((text) => ({ id: text.id, edge: text.frame[1] })),
+        ...design.elements.filter((element) => element.kind !== 'text').map((element) => ({ id: element.id, edge: element.box.x + element.box.w })),
       ];
-      length = clamp(Math.max(length, ...rightEdges.map((edge) => edge + endSpace)), TAPE_MIN_MM, TAPE_MAX_MM);
+      // At 325.12 cm the tape stops growing: the Elements that would take it further say so.
+      atMaximum.push(...rightEdges.filter(({ edge }) => edge + endSpace > TAPE_MAX_MM + CLIP_TOLERANCE_MM).map(({ id }) => id));
+      length = clamp(Math.max(length, ...rightEdges.map(({ edge }) => edge + endSpace)), TAPE_MIN_MM, TAPE_MAX_MM);
     }
 
     const printableAlong = isTape ? ([0, length] as const) : ([alongStart * MM_PER_PT, alongEnd * MM_PER_PT] as const);
@@ -138,7 +141,7 @@ export class FitModel {
       'text-clipped': texts.filter((text) => text.clipped.vertical || text.clipped.horizontal).map((text) => text.id),
       'small-text': texts.filter((text) => text.small).map((text) => text.id),
       'outside': boxes.filter(({ box }) => !within(box, printableArea)).map(({ id }) => id),
-      'tape-maximum': textElements.filter((text) => atMaximum.includes(text.id)).map((text) => text.id),
+      'tape-maximum': design.elements.filter((element) => atMaximum.includes(element.id)).map((element) => element.id),
     };
     const warnings: LayoutWarning[] = WARNING_KINDS.filter((kind) => named[kind].length > 0).map((kind) => ({ kind, elements: named[kind] }));
 

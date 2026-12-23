@@ -18,7 +18,7 @@ import type { LayoutWarning } from '../design/LayoutWarning.ts';
 import { FitModel } from '../design/FitModel.ts';
 import { freeElementId } from '../design/freeElementId.ts';
 import { hasContent } from '../design/hasContent.ts';
-import { followMedia, freshDesign, NEW_TEXT_FORMAT, textTemplateText, type TextFormat } from '../design/newDesign.ts';
+import { followMedia, freshDesign, isSingleText, NEW_TEXT_FORMAT, textTemplateText, type TextFormat } from '../design/newDesign.ts';
 import type { TextElement } from '../design/TextElement.ts';
 import type { TextLayout } from '../design/TextLayout.ts';
 import type { TextMeasure } from '../design/TextMeasure.ts';
@@ -450,8 +450,8 @@ export class WorkbenchState {
 
   /** An Element's box in mm: its own, or for a Text as drawn (the text frame it follows, or hugging its text). */
   boxOf(element: DesignElement): Box {
-    const drawn = element.kind === 'text' ? this.drawnBoxes.value.get(element.id) : undefined;
-    return drawn ?? element.box ?? this.drawnBoxes.value.get(element.id) ?? { x: 0, y: 0, w: 0, h: 0 };
+    const drawn = this.drawnBoxes.value.get(element.id);
+    return (element.kind === 'text' ? (drawn ?? element.box) : (element.box ?? drawn)) ?? { x: 0, y: 0, w: 0, h: 0 };
   }
 
   private addElement(element: DesignElement): void {
@@ -515,31 +515,31 @@ export class WorkbenchState {
   }
 
   /**
-   * A single-Text Design made for another Media becomes this one's *Text* Template, and is saved for it. When the
-   * user picked the Media, any other Design resets to a fresh one, and Undo takes either back (the Text's box
-   * included); on opening there is nothing to undo, and any other Design stays as it is.
+   * A single-Text Design made for another Media becomes this one's *Text* Template, and is saved for it; when the
+   * user picked the Media, Undo takes that back (the Text's box included). Any other Design resets to a fresh one
+   * when the user picked the Media, with nothing to undo, since its layout fits only its own Media; on opening it
+   * stays as it is.
    */
   private followMedia(media: Media, undoable = false): void {
     if (media.id === this.designMedia.id) {
       return;
     }
-    let followed = followMedia(this.design.value, media);
-    if (followed === this.design.value && undoable) {
-      followed = freshDesign(media);
+    const single = isSingleText(this.design.value);
+    if (!single && !undoable) {
+      return;
+    }
+    if (single && undoable) {
+      this.history.record(this.design.value, null);
+    } else {
+      this.history.clear();
+    }
+    if (!single) {
       this.selected.value = null;
     }
-    if (followed !== this.design.value) {
-      if (undoable) {
-        this.history.record(this.design.value, null);
-      } else {
-        this.history.clear();
-      }
-      this.design.value = followed;
-      this.designMedia = media;
-      this.saveDraft();
-    }
+    this.design.value = single ? followMedia(this.design.value, media) : freshDesign(media);
+    this.designMedia = media;
+    this.saveDraft();
   }
-
 
   /** A picked or dropped file was no image the browser could read: nothing changes. */
   rejectImage(): void {
@@ -552,12 +552,12 @@ export class WorkbenchState {
    * content: the switch then waits in `mediaSwitch`.
    */
   selectMedia(media: Media): void {
-    this.picked = true;
     this.printError.value = null;
     if (media.id === this.media.value.id) {
+      this.picked = true;
       return;
     }
-    const resets = media.id !== this.designMedia.id && followMedia(this.design.value, media) === this.design.value;
+    const resets = media.id !== this.designMedia.id && !isSingleText(this.design.value);
     if (resets && hasContent(this.design.value)) {
       this.mediaSwitch.value = { media, current: this.designMedia };
       return;
@@ -580,6 +580,7 @@ export class WorkbenchState {
   }
 
   private switchMedia(media: Media): void {
+    this.picked = true;
     this.dropBanner();
     this.media.value = media;
     this.followMedia(media, true);

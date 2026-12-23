@@ -629,6 +629,16 @@ describe('WorkbenchState switching Media with more than one Element', () => {
     expect(state.design.value.elements).toEqual([textTemplateText('e1', NEW_TEXT_FORMAT, PAPER)]);
   });
 
+  it('cannot undo the clearing, which would bring a layout back onto a Media it does not fit', () => {
+    const state = onTape(textTemplateText('t', { ...NEW_TEXT_FORMAT, text: 'Keller' }, TAPE), cut);
+    state.addLine();
+    state.selectMedia(PAPER);
+
+    state.confirmMediaSwitch();
+
+    expect(state.canUndo.value).toBe(false);
+  });
+
   it('keeps everything when cancelled', () => {
     const state = onTape(textTemplateText('t', { ...NEW_TEXT_FORMAT, text: 'Keller' }, TAPE), cut);
     const before = state.design.value;
@@ -718,6 +728,25 @@ describe('WorkbenchState auto width on tape', () => {
     state.undo();
 
     expect(boxOf(state, 'after').x).toBe(50);
+  });
+
+  it('adds up the pushes of several auto-width Texts', () => {
+    const state = onTape([autoText('a', 'Kel', 20), { ...autoText('b', 'Kel', 20 + KEL + 2) }, line('after', 20 + 2 * KEL + 4)]);
+    state.select('a');
+    state.editText({ text: 'Keller' });
+    state.select('b');
+    state.editText({ text: 'Keller' });
+
+    expect(boxOf(state, 'b').x).toBeCloseTo(20 + KELLER + 2, 2);
+    expect(boxOf(state, 'after').x).toBeCloseTo(20 + 2 * KELLER + 4, 2);
+  });
+
+  it('pushes when the tape turns from Fixed to Auto length', () => {
+    const state = onTape([autoText('t', 'Kel', 20), line('after', 60)], { mode: 'fixed', fixedCm: 10 });
+
+    state.setTapeLength({ mode: 'auto', fixedCm: 10 });
+
+    expect(boxOf(state, 'after').x).toBeCloseTo(60 - 40 + KEL, 2);
   });
 
   it('pushes from the frame-following Text too', () => {
