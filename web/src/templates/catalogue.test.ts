@@ -92,7 +92,7 @@ describe('templateDesign', () => {
   it('stores an untouched prefill as `text: null` and leaves other Text Fields empty', () => {
     const design = templateDesign(templateById(SPOOLS)!, SHIPPING, NEW_TAPE_LENGTH);
 
-    expect(byKey(design.elements, 'left-captions')).toMatchObject({ kind: 'text', text: null });
+    expect(byKey(design.elements, 'left-nozzle-caption')).toMatchObject({ kind: 'text', text: null });
     expect(byKey(design.elements, 'left-material')).toMatchObject({ kind: 'text', text: '' });
   });
 });
@@ -114,10 +114,13 @@ describe('Filament spools (2 per label)', () => {
     ['link', 'barcode', { x: 29.5, y: 2.5, w: 20, h: 20 }],
     ['material', 'text', { x: 6, y: 13.5, w: 23.5, h: 7 }],
     ['colour', 'text', { x: 6, y: 23, w: 42.5, h: 6 }],
-    ['captions', 'text', { x: 6, y: 30, w: 20, h: 22 }],
+    ['nozzle-caption', 'text', { x: 6, y: 30, w: 20, h: 5.5 }],
     ['nozzle', 'text', { x: 26, y: 30, w: 22.5, h: 5.5 }],
+    ['bed-caption', 'text', { x: 6, y: 35.5, w: 20, h: 5.5 }],
     ['bed', 'text', { x: 26, y: 35.5, w: 22.5, h: 5.5 }],
+    ['drying-caption', 'text', { x: 6, y: 41, w: 20, h: 5.5 }],
     ['drying', 'text', { x: 26, y: 41, w: 22.5, h: 5.5 }],
+    ['colour-code-caption', 'text', { x: 6, y: 46.5, w: 20, h: 5.5 }],
     ['colour-code', 'text', { x: 26, y: 46.5, w: 22.5, h: 5.5 }],
   ] as const)('puts %s at its box in the left half and 50.5 mm further in the right', (key, kind, box) => {
     const left = byKey(design.elements, `left-${key}`);
@@ -144,12 +147,35 @@ describe('Filament spools (2 per label)', () => {
     expect(byKey(design.elements, 'right-colour')).toMatchObject({ sizePt: 12, bold: true, invert: false, fit: 'shrink-to-fit', horizontalAlign: 'left', verticalAlign: 'middle' });
   });
 
-  it('prefills the 8 pt captions in English and German', () => {
-    expect(byKey(design.elements, 'left-captions')).toMatchObject({ sizePt: 8, fit: 'none', horizontalAlign: 'left' });
-    expect(templateField({ template: SPOOLS, key: 'left-captions' })?.prefill).toEqual({
-      en: 'Nozzle:\nBed Temp:\nDrying:\nRGB:',
-      de: 'Düse:\nDruckbett:\nTrocknung:\nRGB:',
-    });
+  it('prefills one 8 pt single-line caption per value, level with it, in English and German', () => {
+    const captions = ['nozzle', 'bed', 'drying', 'colour-code'].map((key) => templateField({ template: SPOOLS, key: `left-${key}-caption` })!);
+
+    for (const key of ['nozzle', 'bed', 'drying', 'colour-code']) {
+      expect(byKey(design.elements, `left-${key}-caption`)).toMatchObject({ sizePt: 8, fit: 'shrink-to-fit', horizontalAlign: 'left', verticalAlign: 'middle' });
+    }
+    expect(captions.map((field) => [field.prefill?.en, field.prefill?.de])).toEqual([
+      ['Nozzle:', 'Düse:'],
+      ['Bed Temp:', 'Druckbett:'],
+      ['Drying:', 'Trocknung:'],
+      ['RGB:', 'RGB:'],
+    ]);
+    expect(captions.every((field) => field.singleLine && field.minSizePt === 5.5)).toBe(true);
+    expect(captions[0]?.hint).toEqual({ en: 'Caption', de: 'Beschriftung' });
+  });
+
+  it('lists each caption before its value, so Tab goes along the row', () => {
+    const keys = templateById(SPOOLS)!.fields.map((field) => field.key).filter((key) => key.startsWith('left-'));
+
+    expect(keys.slice(-8)).toEqual([
+      'left-nozzle-caption',
+      'left-nozzle',
+      'left-bed-caption',
+      'left-bed',
+      'left-drying-caption',
+      'left-drying',
+      'left-colour-code-caption',
+      'left-colour-code',
+    ]);
   });
 
   it('right-aligns the four 8 pt single-line values', () => {
@@ -177,10 +203,10 @@ describe('Filament spools (2 per label)', () => {
 
 describe('fieldText', () => {
   const design = templateDesign(templateById(SPOOLS)!, SHIPPING, NEW_TAPE_LENGTH);
-  const captions = byKey(design.elements, 'left-captions');
+  const captions = byKey(design.elements, 'left-nozzle-caption');
 
   it('draws an untouched prefill from the catalogue in the language asked for', () => {
-    expect(captions.kind === 'text' && fieldText(captions, 'de')).toBe('Düse:\nDruckbett:\nTrocknung:\nRGB:');
+    expect(captions.kind === 'text' && fieldText(captions, 'de')).toBe('Düse:');
   });
 
   it('draws the Text’s own text once it was edited, even when emptied', () => {

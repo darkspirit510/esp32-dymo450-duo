@@ -183,10 +183,10 @@ describe('Fields', () => {
     await expect.element(screen.getByRole('textbox', { name: 'Label text' })).toHaveFocus();
   });
 
-  it('draws the untouched captions in the UI language', async () => {
+  it('draws the untouched captions in the UI language, each beside its value', async () => {
     const screen = await openOnSpools(['de-DE']);
 
-    expect(field(screen, 'left-captions').textContent).toContain('Düse:');
+    expect(field(screen, 'left-nozzle-caption').textContent).toContain('Düse:');
   });
 
   it('names an empty Image slot by its Hint', async () => {

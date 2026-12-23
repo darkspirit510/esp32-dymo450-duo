@@ -149,7 +149,7 @@ describe('Draft', () => {
   });
 
   it('keeps an untouched prefill as `text: null`, so it is drawn from the catalogue in the UI language', () => {
-    const untouched = { ...TEXT, text: null, field: { template: 'paper-54x101-filament-spools', key: 'left-captions' } };
+    const untouched = { ...TEXT, text: null, field: { template: 'paper-54x101-filament-spools', key: 'left-nozzle-caption' } };
 
     expect(v2([untouched]).draft(TAPE).design.elements).toEqual([untouched]);
   });

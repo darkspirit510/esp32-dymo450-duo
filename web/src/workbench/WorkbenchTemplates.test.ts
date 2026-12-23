@@ -144,26 +144,21 @@ describe('WorkbenchState with Fields', () => {
 
   it('draws and prints untouched prefills in the UI language', () => {
     const state = onSpools();
-    const captions = idOf(state, 'left-captions');
+    const caption = idOf(state, 'left-drying-caption');
 
     state.setLanguage('de');
 
-    expect(state.layout.value.texts.find((text) => text.id === captions)?.lines.map((line) => line.text)).toEqual([
-      'Düse:',
-      'Druckbett:',
-      'Trocknung:',
-      'RGB:',
-    ]);
+    expect(state.layout.value.texts.find((text) => text.id === caption)?.lines.map((line) => line.text)).toEqual(['Trocknung:']);
   });
 
   it('shows the prefill as the edited Text’s value until the first edit copies it in', () => {
     const state = onSpools();
-    state.select(idOf(state, 'left-captions'));
-    expect(state.shownText.value).toBe('Nozzle:\nBed Temp:\nDrying:\nRGB:');
+    state.select(idOf(state, 'left-bed-caption'));
+    expect(state.shownText.value).toBe('Bed Temp:');
 
-    state.editText({ text: 'Nozzle:\nBed:\nDrying:\nRGB:' });
+    state.editText({ text: 'Bed:' });
 
-    expect(state.text.value.text).toBe('Nozzle:\nBed:\nDrying:\nRGB:');
+    expect(state.text.value.text).toBe('Bed:');
   });
 
   it('turns line breaks typed or pasted into a single-line Field into spaces', () => {
@@ -175,9 +170,9 @@ describe('WorkbenchState with Fields', () => {
     expect(state.text.value.text).toBe('Translucent Ocean Blue');
   });
 
-  it('keeps line breaks in a multi-line Text', () => {
+  it('keeps line breaks in a Text the user added', () => {
     const state = onSpools();
-    state.select(idOf(state, 'left-captions'));
+    state.addText();
 
     state.editText({ text: 'A\nB' });
 
@@ -189,8 +184,16 @@ describe('WorkbenchState with Fields', () => {
     state.select(idOf(state, 'left-material'));
     expect(state.singleLine.value).toBe(true);
 
-    state.select(idOf(state, 'left-captions'));
+    state.addText();
     expect(state.singleLine.value).toBe(false);
+  });
+
+  it('keeps line breaks in the multi-line *Text* Template Field', () => {
+    const state = workbench();
+
+    state.editText({ text: 'A\nB' });
+
+    expect(state.text.value.text).toBe('A\nB');
   });
 });
 

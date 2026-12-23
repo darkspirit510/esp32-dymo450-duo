@@ -397,10 +397,10 @@ Boxes are `x, y, w × h` in mm from the Media's top-left in print orientation. A
 | Link (QR) | 29.5, 2.5, 20 × 20 | quiet zone inside the box |
 | Material ¹ | 6, 13.5, 23.5 × 7 | 14 pt bold, inverted, centre |
 | Colour ¹ | 6, 23, 42.5 × 6 | 12 pt bold |
-| Captions (prefilled, 4 lines) | 6, 30, 20 × 22 | 8 pt, `Nozzle:` / `Bed Temp:` / `Drying:` / `RGB:` |
+| Captions ¹ (prefilled, one per row) | 6, 30 + n × 5.5, 20 × 5.5 (n = 0…3) | 8 pt, `Nozzle:` / `Bed Temp:` / `Drying:` / `RGB:` |
 | Nozzle temperature, Bed temperature, Drying, Colour code ¹ | 26, 30 + n × 5.5, 22.5 × 5.5 (n = 0…3) | 8 pt, **right-aligned** |
 
-The left half's content ends 1.9 mm before the cut (the leading 5.5 mm never prints); the right half's QR code area ends at 98.4 mm. The empty spool weight was dropped.
+Each caption is a Field of its own, level with its value, and comes right before it in list order, so Tab goes along the row. (One 4-line caption Text, as #104 drew it, can't meet the 5.5 mm rows: its 1.15 em line box is 3.2 mm at 8 pt.) The left half's content ends 1.9 mm before the cut (the leading 5.5 mm never prints); the right half's QR code area ends at 98.4 mm. The empty spool weight was dropped.
 
 **Address** [Default]: Address 28×89 (printable x 5.8–87.4, y 1.5–26.8) and Large address 36×89 (x 6.0–87.4, y 1.5–34.7).
 
@@ -722,7 +722,7 @@ Retired keys: "Delete image" / "Bild löschen", the Image end and height (`image
 | Lever arch spine | Title · Invoices; Subtitle · 2026 | Titel · Rechnungen; Untertitel · 2026 |
 | Business card | Name ¹ · Jane Doe; Role ¹ · Project lead; Phone ¹ · +49 30 1234567; Email ¹ · name@example.com; QR: Link · https://example.com | Name · Erika Mustermann; Funktion · Projektleitung; Telefon · +49 30 1234567; E-Mail · name@example.com; QR: Link · https://example.com |
 | Spool half (both halves alike) | Brand logo; QR: Link · https://example.com; Material ¹ · PLA; Colour ¹ · Red; Nozzle temperature ¹ · 200–220 °C; Bed temperature ¹ · 60 °C; Drying ¹ · 55 °C · 6 h; Colour code ¹ · #RRGGBB | Markenlogo; QR: Link · https://example.com; Material · PLA; Farbe · Rot; Düsentemperatur · 200–220 °C; Druckbetttemperatur · 60 °C; Trocknung · 55 °C · 6 h; Farbcode · #RRGGBB |
-| Spool captions (prefilled, printed) | `Nozzle:` `Bed Temp:` `Drying:` `RGB:`; Hint Captions, no Example | `Düse:` `Druckbett:` `Trocknung:` `RGB:`; Hint Beschriftungen |
+| Spool captions (prefilled, printed, one per row) | `Nozzle:` `Bed Temp:` `Drying:` `RGB:`; Hint Caption ¹, no Example | `Düse:` `Druckbett:` `Trocknung:` `RGB:`; Hint Beschriftung |
 
 **Template picker and confirms**
 

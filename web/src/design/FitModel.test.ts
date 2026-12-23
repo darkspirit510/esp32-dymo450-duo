@@ -932,19 +932,19 @@ describe('FitModel with Template Fields', () => {
   };
 
   it('draws an untouched prefill from the catalogue, in English by default', () => {
-    const captions = laidOut(fitModel.layout(spools, shipping), 'left-captions');
+    const caption = laidOut(fitModel.layout(spools, shipping), 'left-bed-caption');
 
-    expect(captions.lines.map((line) => line.text)).toEqual(['Nozzle:', 'Bed Temp:', 'Drying:', 'RGB:']);
+    expect(caption.lines.map((line) => line.text)).toEqual(['Bed Temp:']);
   });
 
   it('draws an untouched prefill in the language asked for', () => {
-    const captions = laidOut(fitModel.layout(spools, shipping, 'de'), 'left-captions');
+    const caption = laidOut(fitModel.layout(spools, shipping, 'de'), 'left-bed-caption');
 
-    expect(captions.lines.map((line) => line.text)).toEqual(['Düse:', 'Druckbett:', 'Trocknung:', 'RGB:']);
+    expect(caption.lines.map((line) => line.text)).toEqual(['Druckbett:']);
   });
 
   it('draws an emptied prefill as nothing', () => {
-    expect(laidOut(fitModel.layout(fill('left-captions', { text: '' }), shipping), 'left-captions').empty).toBe(true);
+    expect(laidOut(fitModel.layout(fill('left-bed-caption', { text: '' }), shipping), 'left-bed-caption').empty).toBe(true);
   });
 
   it('counts an untouched Template as nothing to print, though its Line and captions would print', () => {
