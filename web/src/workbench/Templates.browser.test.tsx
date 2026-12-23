@@ -75,7 +75,7 @@ describe('Template badge and flyout', () => {
   it('marks each paper Media with its number of Templates, and tape with none', async () => {
     const screen = await renderApp();
 
-    await expect.element(screen.getByRole('button', { name: 'Templates for Shipping' })).toHaveTextContent('2 templates ›');
+    await expect.element(screen.getByRole('button', { name: 'Templates for Shipping' })).toHaveTextContent('3 templates ›');
     await expect.element(screen.getByRole('button', { name: 'Templates for Address' })).toHaveTextContent('3 templates ›');
     await expect.element(screen.getByRole('button', { name: 'Templates for Lever arch' })).toHaveTextContent('1 template ›');
     await expect.element(screen.getByRole('button', { name: /Templates for .*tape/ })).not.toBeInTheDocument();
@@ -90,7 +90,7 @@ describe('Template badge and flyout', () => {
     const flyout = screen.getByRole('menu', { name: 'Templates for Shipping' });
     await expect.element(flyout).toBeVisible();
     const items = flyout.getByRole('menuitem').elements();
-    expect(items.map((item) => item.querySelector('.template-name')?.textContent)).toEqual(['Text', 'Filament spools (2 per label)']);
+    expect(items.map((item) => item.querySelector('.template-name')?.textContent)).toEqual(['Text', 'Filament spools (2 per label)', 'Shipping label']);
     expect(items[1]?.textContent).toContain('Material');
   });
 

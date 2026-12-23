@@ -124,6 +124,24 @@ const LOGO_HINT = { en: 'Logo', de: 'Logo' };
 /** The right half is a copy of the left one, this far along. */
 const SPOOL_HALF_MM = 50.5;
 
+/** *Shipping label*: a one-line 8 pt sender, a solid 0.3 mm Line under it, then the large recipient, all as wide as it. */
+function shippingLabel(media: string, recipient: AddressColumn): Template {
+  const { x, w } = recipient;
+  return {
+    id: `${media}-shipping-label`,
+    name: { en: 'Shipping label', de: 'Versandetikett' },
+    media,
+    fields: [
+      singleLine('sender', { x, y: 2.5, w, h: 5 }, { sizePt: 8 }, {
+        hint: { en: 'Sender (one line)', de: 'Absender (eine Zeile)' },
+        example: { en: 'Jane Doe · 1 Sample Street · Sampletown AB1 2CD', de: 'Erika Mustermann · Musterstraße 1 · 12345 Musterstadt' },
+      }),
+      { key: 'rule', seed: { kind: 'line', box: { x, y: 8.5, w, h: 0.3 }, locked: true, orientation: 'horizontal', style: 'solid' }, singleLine: false },
+      ...addressLines(recipient),
+    ],
+  };
+}
+
 export const TEMPLATES: readonly Template[] = [
   {
     id: 'text',
@@ -185,6 +203,10 @@ export const TEMPLATES: readonly Template[] = [
       ...SPOOL_HALF.map((field) => shifted(field, 'right', SPOOL_HALF_MM)),
     ],
   },
+  // Shipping 54×101: printable x 5.5–99.4, y 1.5–53.0.
+  shippingLabel('paper-54x101', { x: 8.1, ys: [12.5, 25.5, 38.5], w: 88.7, h: 13, sizePt: 24 }),
+  // Large shipping 59×102: printable x 5.9–100.1, y 1.4–57.7.
+  shippingLabel('paper-59x102', { x: 8.5, ys: [12.5, 27, 41.5], w: 89, h: 14.5, sizePt: 26 }),
 ];
 
 export function templateById(id: string): Template | undefined {
