@@ -37,7 +37,7 @@ Scripts are plain bash and need nothing else on macOS or Linux (Windows via WSL)
 | `scripts/build-firmware` | `idf.py build` for `esp32s3`, consuming the asset table (never runs npm), plus the merged `firmware/build/full-flash.bin` |
 | `scripts/flash [--erase] [--port P] [--monitor] [--no-build]` | build, then `idf.py flash` over the UART bridge (keeps NVS; `--erase` wipes the chip) |
 | `scripts/deploy [--host H] [--no-build]` | build, then upload the firmware over the LAN (`POST /api/ota/upload`, host default `dymo.local`); refuses while the device is busy, waits for the restart and fails unless the device reports the built Version |
-| `scripts/release-assets v<count>` | for the `release` workflow: checks the tag against the Version (no `-dirty` build) and collects `firmware.bin`, `full-flash.bin` and `SHA256SUMS` in `firmware/build/release/` |
+| `scripts/release-assets v<count>` | for the `release` workflow: checks the tag against the Version (no `-dirty` build) and collects `firmware.bin`, `dymo450duo-v<count>-full-flash.bin` and `SHA256SUMS` in `firmware/build/release/` |
 | `scripts/monitor [--port P]` | `idf.py monitor` with backtrace decoding |
 | `scripts/test [web\|browser\|e2e\|firmware\|all]` | test suites, default `all` |
 | `scripts/dev [--device H]` | Vite dev server with the fake ESP32 API (script it with `POST /__fake/scenario`; `POST /__fake/ntp-sync` stands in for an NTP sync; `POST /__fake/release` with `{ "latest": "150" }` publishes a release), or proxying `/api/*` to a real device at `H` |
@@ -73,7 +73,7 @@ Arimo (Arial-metric) and Archivo Narrow, 4 styles each, subset to Latin-1 + ẞ,
 Every push to main that changes more than docs (`**.md`, `LICENSE`, `docs/images/**`) is a release. Nothing is tagged by hand.
 
 1. For a change that touches the device (printing, USB, Wi-Fi, OTA), run the [manual hardware smoke checklist](hardware-smoke-checklist.md) and tick it off in its PR before merging.
-2. On the merge, the `release` workflow runs the `ci` jobs, takes `<count>` from `scripts/version` of the pushed commit, checks tag `v<count>` with `scripts/release-assets`, and publishes the release with `firmware.bin`, `full-flash.bin` and `SHA256SUMS`. `gh release create` makes the tag. Releases run one at a time, in push order.
+2. On the merge, the `release` workflow runs the `ci` jobs, takes `<count>` from `scripts/version` of the pushed commit, checks tag `v<count>` with `scripts/release-assets`, and publishes the release with `firmware.bin`, `dymo450duo-v<count>-full-flash.bin` and `SHA256SUMS`. `firmware.bin` never carries the version: devices pull it by that name. `gh release create` makes the tag. Releases run one at a time, in push order.
 3. Devices see it at their next update check.
 
 ## Design notes

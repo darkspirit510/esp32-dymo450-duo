@@ -56,11 +56,11 @@ This project moves the whole thing onto the ESP32. You design the label in the b
 
 ## 🚀 Getting started
 
-1. **Flash the firmware once.** Download `full-flash.bin` from the [latest release](https://github.com/darkspirit510/esp32-dymo450-duo/releases/latest), plug the board's UART port into your computer, and run:
+1. **Flash the firmware once.** Download `dymo450duo-v<version>-full-flash.bin` from the [latest release](https://github.com/darkspirit510/esp32-dymo450-duo/releases/latest), plug the board's UART port into your computer, and run:
 
    ```sh
    pip install esptool
-   esptool.py --chip esp32s3 write_flash 0x0 full-flash.bin
+   esptool.py --chip esp32s3 write_flash 0x0 dymo450duo-v<version>-full-flash.bin
    ```
 
 2. **Connect the printer** to the board's native USB port and switch it on.

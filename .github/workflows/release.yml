@@ -2,7 +2,8 @@ name: release
 
 # Every push to main that changes more than docs is released as tag v<count> of the pushed commit.
 # The ci jobs run first; then scripts/release-assets checks the tag against the Version (no -dirty build) and the
-# release is published directly with firmware.bin, full-flash.bin and SHA256SUMS. gh release create makes the tag.
+# release is published directly with firmware.bin, dymo450duo-v<count>-full-flash.bin and SHA256SUMS. firmware.bin keeps
+# its name: devices pull releases/download/<tag>/firmware.bin. gh release create makes the tag.
 # A docs-only push skips the release (later patterns win). docs/development.md is docs here too, unlike in ci:
 # a guide edit never ships firmware. No build logic here either.
 on:
@@ -54,4 +55,4 @@ jobs:
             exit 0
           fi
           gh release create "$TAG" --target "$GITHUB_SHA" --generate-notes \
-            "$DIR/firmware.bin" "$DIR/full-flash.bin" "$DIR/SHA256SUMS"
+            "$DIR/firmware.bin" "$DIR/dymo450duo-${TAG}-full-flash.bin" "$DIR/SHA256SUMS"

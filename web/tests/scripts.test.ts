@@ -434,10 +434,14 @@ describe('release workflow', () => {
     expect(release).toContain('--target "$GITHUB_SHA"');
     expect(release).not.toContain('--verify-tag');
   });
+
+  it('names the merged image after the tag but keeps firmware.bin, the name devices pull for an update', () => {
+    expect(release).toContain('"$DIR/firmware.bin" "$DIR/dymo450duo-${TAG}-full-flash.bin" "$DIR/SHA256SUMS"');
+  });
 });
 
 describe('scripts/release-assets', () => {
-  it('collects firmware.bin, full-flash.bin and their SHA256SUMS for a tag matching the Version', () => {
+  it('collects firmware.bin, dymo450duo-v<count>-full-flash.bin and their SHA256SUMS for a tag matching the Version', () => {
     const repo = builtRepo(3, (dir) => run(join(dir, 'scripts/version'), []).stdout);
 
     const { status: exit, stdout, stderr } = run(join(repo, 'scripts/release-assets'), ['v3']);
@@ -447,10 +451,11 @@ describe('scripts/release-assets', () => {
     const out = join(repo, 'firmware/build/release');
     expect(stdout).toBe(out);
     expect(readFileSync(join(out, 'firmware.bin'))).toEqual(Buffer.from(appImage(run(join(repo, 'scripts/version'), []).stdout)));
-    expect(readFileSync(join(out, 'full-flash.bin'), 'utf8')).toBe('merged image');
+    expect(readFileSync(join(out, 'dymo450duo-v3-full-flash.bin'), 'utf8')).toBe('merged image');
+    expect(existsSync(join(out, 'full-flash.bin'))).toBe(false);
     const sums = readFileSync(join(out, 'SHA256SUMS'), 'utf8');
-    expect(sums).toMatch(/^[0-9a-f]{64} {2}firmware\.bin\n[0-9a-f]{64} {2}full-flash\.bin\n$/);
-    expect(sums).toContain(`${createHash('sha256').update('merged image').digest('hex')}  full-flash.bin`);
+    expect(sums).toMatch(/^[0-9a-f]{64} {2}firmware\.bin\n[0-9a-f]{64} {2}dymo450duo-v3-full-flash\.bin\n$/);
+    expect(sums).toContain(`${createHash('sha256').update('merged image').digest('hex')}  dymo450duo-v3-full-flash.bin`);
   });
 
   it('fails when the tag is not the Version count', () => {
