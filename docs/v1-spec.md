@@ -449,6 +449,8 @@ Fit checked with the real fonts (#120): every Example prints at its full size, e
 | Email ¹ | 12.1, 41, 50.7 × 5.5 | 10 pt |
 | Link (QR) | 64.8, 28.8, 20 × 20 | |
 
+Fit checked with the real fonts (#121): the spine's Title fills its box at 88.7 pt with "Invoices" (83.2 pt with "Rechnungen") and the Subtitle at 39.4 pt; every Business card Example prints at its full size. The card's QR code gets 7 dots per module for "https://example.com" and 5 for a typical 46-character link. The boxes stay as drawn.
+
 Hints, Examples and prefills for every Field are in [Wording of the Element designer](#wording-of-the-element-designer).
 
 ## 6. Fonts

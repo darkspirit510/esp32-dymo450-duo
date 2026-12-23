@@ -395,6 +395,26 @@ const ELEMENT_GOLDENS: readonly (readonly [name: string, media: string, design: 
       town: 'Sampletown AB1 2CD',
     }),
   ],
+  [
+    'paper-59x190-lever-arch-spine',
+    'paper-59x190',
+    filledTemplate('paper-59x190-lever-arch-spine', {
+      title: 'Invoices\nSample Ltd',
+      subtitle: '2025–2026',
+    }),
+  ],
+  [
+    'paper-51x89-business-card',
+    'paper-51x89',
+    filledTemplate('paper-51x89-business-card', {
+      name: 'Erika Mustermann',
+      role: 'Projektleitung',
+      phone: '+49 30 1234567',
+      // Long enough to shrink below its 10 pt.
+      email: 'erika.mustermann@example-company.com',
+      link: 'https://www.example.com/team/erika-mustermann',
+    }),
+  ],
 ];
 
 /** A Template seeded on its Media with these values by Field key; captions keep their prefill. Dummy values only. */

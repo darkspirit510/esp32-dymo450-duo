@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import type { BarcodeElement } from '../design/BarcodeElement.ts';
+import { BarcodeFit } from '../design/BarcodeFit.ts';
 import type { DesignElement } from '../design/DesignElement.ts';
 import { NEW_TAPE_LENGTH, freshDesign } from '../design/newDesign.ts';
 import { MEDIA, mediaById } from '../media/catalogue.ts';
+import { dpiOf } from '../media/dots.ts';
 import { fieldText, templateById, templateDesign, templateField, templatesFor, TEMPLATES } from './catalogue.ts';
 
 const SHIPPING = mediaById('paper-54x101');
 const SPOOLS = 'paper-54x101-filament-spools';
 const SHIPPING_LABEL = 'paper-54x101-shipping-label';
 const LARGE_SHIPPING_LABEL = 'paper-59x102-shipping-label';
+const SPINE = 'paper-59x190-lever-arch-spine';
+const CARD = 'paper-51x89-business-card';
 
 describe('Template catalogue', () => {
   it('starts with Text, the only Template not bound to a Media, under stable slugs', () => {
@@ -21,6 +26,8 @@ describe('Template catalogue', () => {
       [SPOOLS, 'paper-54x101'],
       [SHIPPING_LABEL, 'paper-54x101'],
       [LARGE_SHIPPING_LABEL, 'paper-59x102'],
+      [SPINE, 'paper-59x190'],
+      [CARD, 'paper-51x89'],
     ]);
   });
 
@@ -59,8 +66,12 @@ describe('templatesFor', () => {
     expect(ids(templatesFor(mediaById('paper-25x54')))).toEqual(['text', 'paper-25x54-return-address']);
   });
 
-  it('offers only Text where a Media has no Template of its own', () => {
-    expect(ids(templatesFor(mediaById('paper-59x190')))).toEqual(['text']);
+  it('offers Lever arch spine on Lever arch', () => {
+    expect(ids(templatesFor(mediaById('paper-59x190')))).toEqual(['text', SPINE]);
+  });
+
+  it('offers Business card on Appointment card', () => {
+    expect(ids(templatesFor(mediaById('paper-51x89')))).toEqual(['text', CARD]);
   });
 
   it('offers only Text on tape', () => {
@@ -300,6 +311,105 @@ describe.each([
   });
 });
 
+describe('Lever arch spine', () => {
+  const design = templateDesign(templateById(SPINE)!, mediaById('paper-59x190'), NEW_TAPE_LENGTH);
+
+  it('is named Lever arch spine in English and German', () => {
+    expect(templateById(SPINE)?.name).toEqual({ en: 'Lever arch spine', de: 'Rückenschild' });
+  });
+
+  it.each([
+    ['title', { x: 8.3, y: 2.5, w: 177.7, h: 36 }, true],
+    ['subtitle', { x: 8.3, y: 40.5, w: 177.7, h: 16 }, false],
+  ] as const)('draws the %s at its box, Fit, centred, as a multi-line Locked Text', (key, box, bold) => {
+    expect(byKey(design.elements, key)).toMatchObject({
+      kind: 'text',
+      box,
+      locked: true,
+      text: '',
+      bold,
+      fit: 'fit',
+      horizontalAlign: 'center',
+      verticalAlign: 'middle',
+    });
+    expect(templateField({ template: SPINE, key })).toMatchObject({ singleLine: false });
+  });
+
+  it('lists Title before Subtitle', () => {
+    expect(design.elements.map((element) => element.field?.key)).toEqual(['title', 'subtitle']);
+  });
+
+  it('words Title and Subtitle as the spec does', () => {
+    expect(words(SPINE, 'title')).toEqual(['Title', 'Invoices', 'Titel', 'Rechnungen']);
+    expect(words(SPINE, 'subtitle')).toEqual(['Subtitle', '2026', 'Untertitel', '2026']);
+  });
+});
+
+describe('Business card', () => {
+  const design = templateDesign(templateById(CARD)!, mediaById('paper-51x89'), NEW_TAPE_LENGTH);
+
+  it('is named Business card in English and German', () => {
+    expect(templateById(CARD)?.name).toEqual({ en: 'Business card', de: 'Visitenkarte' });
+  });
+
+  it('lists the Logo, Name, Role, Phone, Email, then the QR code', () => {
+    expect(design.elements.map((element) => [element.field?.key, element.kind])).toEqual([
+      ['logo', 'image'],
+      ['name', 'text'],
+      ['role', 'text'],
+      ['phone', 'text'],
+      ['email', 'text'],
+      ['link', 'barcode'],
+    ]);
+  });
+
+  it('puts a Locked Logo slot top left and a Locked QR code bottom right', () => {
+    expect(byKey(design.elements, 'logo')).toMatchObject({ box: { x: 12.1, y: 4.1, w: 20, h: 20 }, locked: true });
+    expect(byKey(design.elements, 'link')).toMatchObject({
+      box: { x: 64.8, y: 28.8, w: 20, h: 20 },
+      locked: true,
+      symbology: 'qr',
+      data: '',
+      options: { errorCorrection: 'M' },
+    });
+  });
+
+  it.each([
+    ['name', { x: 35, y: 6, w: 49.8, h: 7 }, 14, true],
+    ['role', { x: 35, y: 13, w: 49.8, h: 5 }, 10, false],
+    ['phone', { x: 12.1, y: 35, w: 50.7, h: 5.5 }, 10, false],
+    ['email', { x: 12.1, y: 41, w: 50.7, h: 5.5 }, 10, false],
+  ] as const)('draws %s at its box as a single-line Field, left and middle', (key, box, sizePt, bold) => {
+    expect(byKey(design.elements, key)).toMatchObject({
+      kind: 'text',
+      box,
+      locked: true,
+      text: '',
+      sizePt,
+      bold,
+      fit: 'shrink-to-fit',
+      horizontalAlign: 'left',
+      verticalAlign: 'middle',
+    });
+    expect(templateField({ template: CARD, key })).toMatchObject({ singleLine: true, minSizePt: 5.5 });
+  });
+
+  it('keeps at least 4 dots per module for a typical link', () => {
+    const link = byKey(design.elements, 'link');
+    const typical = { ...link, data: 'https://www.example.com/team/jane-doe?ref=card' } as BarcodeElement;
+
+    expect(new BarcodeFit().fit(typical, 25.4 / dpiOf(mediaById('paper-51x89'))).code?.dotsPerModule).toBeGreaterThanOrEqual(4);
+  });
+
+  it('words every Hint and Example as the spec does', () => {
+    expect(words(CARD, 'logo')).toEqual(['Logo', undefined, 'Logo', undefined]);
+    expect(words(CARD, 'name')).toEqual(['Name', 'Jane Doe', 'Name', 'Erika Mustermann']);
+    expect(words(CARD, 'role')).toEqual(['Role', 'Project lead', 'Funktion', 'Projektleitung']);
+    expect(words(CARD, 'phone')).toEqual(['Phone', '+49 30 1234567', 'Telefon', '+49 30 1234567']);
+    expect(words(CARD, 'email')).toEqual(['Email', 'name@example.com', 'E-Mail', 'name@example.com']);
+    expect(words(CARD, 'link')).toEqual(['Link', 'https://example.com', 'Link', 'https://example.com']);
+  });
+});
 
 describe('Address', () => {
   it.each([
@@ -416,6 +526,12 @@ function byKey(elements: readonly DesignElement[], key: string): DesignElement {
     throw new Error(`no Field ${key}`);
   }
   return found;
+}
+
+/** A Field's Hint and Example, en then de. */
+function words(template: string, key: string): (string | undefined)[] {
+  const field = templateField({ template, key })!;
+  return [field.hint?.en, field.example?.en, field.hint?.de, field.example?.de];
 }
 
 function ids(templates: readonly { id: string }[]): string[] {
