@@ -207,6 +207,12 @@ describe('Draft', () => {
     ]);
   });
 
+  it('squares a QR code box to its shorter side, from its top-left corner', () => {
+    const barcode = SAVED.elements[3]!;
+
+    expect(v2([{ ...barcode, box: { x: 60, y: 3, w: 30, h: 20 } }]).draft(TAPE).design.elements).toEqual([{ ...barcode, box: { x: 60, y: 3, w: 20, h: 20 } }]);
+  });
+
   it('drops a field reference that is not a Template id and key, and keeps one to a Template that no longer exists', () => {
     const gone = { ...TEXT, field: { template: 'dropped-template', key: 'name' } };
     const bad = { ...TEXT, id: 'other', field: { template: 'x' } };

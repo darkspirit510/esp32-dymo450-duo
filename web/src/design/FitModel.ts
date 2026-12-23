@@ -151,7 +151,8 @@ export class FitModel {
       images,
       barcodes,
       tooSmallQr: barcodes
-        .filter((barcode) => barcode.inks && (barcode.code === null || barcode.code.dotsPerModule < QR_PRINT_DOTS))
+        .filter((barcode) => barcode.inks && overlaps(barcode, printableArea))
+        .filter((barcode) => barcode.code === null || barcode.code.dotsPerModule < QR_PRINT_DOTS)
         .map((barcode) => barcode.id),
       band,
       contentFrame,

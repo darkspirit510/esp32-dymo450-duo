@@ -760,6 +760,19 @@ describe('FitModel with QR codes', () => {
     expect(layout.tooSmallQr).toEqual(['long']);
   });
 
+  it('does not block Print for a QR code too small for its data that lies wholly outside the Printable area', () => {
+    const layout = fitModel.layout(elements(qr('tiny', { x: 100, y: 4, w: 8, h: 8 }), line('cut', { x: 10, y: 10, w: 30, h: 0.5 })), media('paper-28x89'));
+
+    expect(layout.tooSmallQr).toEqual([]);
+  });
+
+  it('gives the same placed code for the same data, square and error correction', () => {
+    const first = fitModel.layout(elements(qr('q', { x: 20, y: 4, w: 20, h: 20 })), media('paper-28x89')).barcodes[0]!.code;
+    const moved = fitModel.layout(elements(qr('q', { x: 30, y: 5, w: 20, h: 20 })), media('paper-28x89')).barcodes[0]!.code;
+
+    expect(moved).toBe(first);
+  });
+
   it('prints nothing for a QR code without data, and neither warns nor blocks', () => {
     const layout = fitModel.layout(elements(qr('q', { x: 20, y: 4, w: 5, h: 5 }, '')), media('paper-28x89'));
 
