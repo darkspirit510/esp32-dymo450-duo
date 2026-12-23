@@ -11,7 +11,8 @@ export function hasContent(design: Design): boolean {
     }
     switch (element.kind) {
       case 'text':
-        return element.text.trim() !== '';
+        // An untouched prefill (`null`) is the Template's, not the user's.
+        return element.text !== null && element.text.trim() !== '';
       case 'image':
         return element.picture !== undefined;
       case 'barcode':

@@ -9,6 +9,7 @@ import type { TextElement } from '../design/TextElement.ts';
 import type { TextLayout } from '../design/TextLayout.ts';
 import type { TextMeasure } from '../design/TextMeasure.ts';
 import { paintDots } from '../image/paintDots.ts';
+import type { LanguageCode } from '../i18n/languages.ts';
 import type { Media } from '../media/Media.ts';
 import { rasterGeometry } from '../raster/geometry.ts';
 import { CanvasTextMeasure } from './CanvasTextMeasure.ts';
@@ -28,8 +29,13 @@ let sharedMeasure: TextMeasure | undefined;
  * Its Elements are laid out by the FitModel and painted in list order, last on top. The bundled fonts must be
  * loaded first.
  */
-export function render(design: Design, media: Media, options: { readonly measure?: TextMeasure } = {}): RenderedLabel {
-  const layout = new FitModel(options.measure ?? (sharedMeasure ??= new CanvasTextMeasure())).layout(design, media);
+export function render(
+  design: Design,
+  media: Media,
+  options: { readonly measure?: TextMeasure; readonly language?: LanguageCode } = {},
+): RenderedLabel {
+  // Untouched prefills print in the UI language.
+  const layout = new FitModel(options.measure ?? (sharedMeasure ??= new CanvasTextMeasure())).layout(design, media, options.language);
   const geometry = rasterGeometry(media, layout);
   const context = new OffscreenCanvas(geometry.rows, geometry.width).getContext('2d', { willReadFrequently: true });
   if (context === null) {

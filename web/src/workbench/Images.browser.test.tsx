@@ -28,7 +28,7 @@ afterEach(() => {
 const slot: ImageElement = { id: 'logo', kind: 'image', box: { x: 10, y: 3, w: 20, h: 10 }, locked: false, photo: false };
 
 async function openWith(...elements: DesignElement[]) {
-  harness.settings.saveDraft({ elements, tapeLength: NEW_TAPE_LENGTH }, ADDRESS);
+  harness.saveDraft({ elements, tapeLength: NEW_TAPE_LENGTH }, ADDRESS);
   const screen = await renderApp();
   await screen.getByRole('button', { name: /Address · 28 × 89 mm/ }).click();
   return screen;

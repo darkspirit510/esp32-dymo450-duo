@@ -88,7 +88,9 @@ function element(stored: unknown): DesignElement | null {
     ...(field === null ? {} : { field }),
   };
   if (kind === 'text') {
-    return { ...base, kind, box, ...textFormat(stored), autoWidth: booleanOr(stored['autoWidth'], false) } satisfies TextElement;
+    // `null` is an untouched prefill, drawn from the Template catalogue.
+    const text = stored['text'] === null ? { text: null } : {};
+    return { ...base, kind, box, ...textFormat(stored), ...text, autoWidth: booleanOr(stored['autoWidth'], false) } satisfies TextElement;
   }
   if (box === null) {
     return null;

@@ -2,6 +2,7 @@ import type { ImageElement } from '../design/ImageElement.ts';
 import type { ImageLayout } from '../design/ImageLayout.ts';
 import { useI18n } from '../i18n/I18nContext.ts';
 import { DotsCanvas } from './DotsCanvas.tsx';
+import { fieldWords } from './fieldWords.ts';
 import { Icon } from './Icon.tsx';
 import { pxRect } from './pxRect.ts';
 
@@ -24,10 +25,11 @@ export function ImageShape({ image, laidOut, s, colours, ghost = false }: ImageS
   const t = useI18n();
   const placed = laidOut.picture;
   if (image.picture === undefined || placed === null) {
+    const { hint } = fieldWords(image.field, t);
     return (
       <div class="element image-slot" data-element={image.id} style={{ ...pxRect(laidOut, s), color: colours.ink }}>
         <Icon name="image" />
-        {!ghost && <span>{t.t('image.emptySlot')}</span>}
+        {!ghost && <span>{hint === null ? t.t('image.emptySlot') : t.t('image.emptySlotHint', { hint })}</span>}
       </div>
     );
   }

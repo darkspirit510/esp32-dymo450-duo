@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ERROR_CORRECTIONS, type BarcodeElement } from '../design/BarcodeElement.ts';
 import { useI18n } from '../i18n/I18nContext.ts';
+import { fieldWords } from './fieldWords.ts';
 import type { WorkbenchState } from './WorkbenchState.ts';
 
 interface QrControlsProps {
@@ -35,13 +36,17 @@ export function QrControls({ state, code }: QrControlsProps) {
         type="text"
         class="qr-data"
         aria-label={t.t('qr.data')}
-        placeholder={t.t('qr.dataPlaceholder')}
+        placeholder={fieldWords(code.field, t).example ?? t.t('qr.dataPlaceholder')}
         spellcheck={false}
         autocomplete="off"
         value={code.data}
         onInput={(event) => state.setQrData(code.id, event.currentTarget.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Escape' || event.key === 'Enter') {
+          if (code.field !== undefined && !event.isComposing && (event.key === 'Enter' || event.key === 'Tab')) {
+            // A QR Field is single-line: Enter and Tab go on to the next Field, Shift+Tab back.
+            event.preventDefault();
+            state.nextField(event.key === 'Tab' && event.shiftKey ? -1 : 1);
+          } else if (event.key === 'Escape' || event.key === 'Enter') {
             event.currentTarget.blur();
           }
         }}

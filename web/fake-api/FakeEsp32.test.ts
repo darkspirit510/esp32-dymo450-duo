@@ -76,6 +76,15 @@ describe('status', () => {
   });
 });
 
+describe('Last printed Media', () => {
+  it('can be scripted, as if that Media had been printed before', async () => {
+    fake.setLastMedia({ label: 'paper-54x101', latest: 'label' });
+
+    const device = (await (await call('GET', '/api/device')).json()) as DeviceInfo;
+    expect(device.lastMedia).toEqual({ label: 'paper-54x101', latest: 'label' });
+  });
+});
+
 describe('printing', () => {
   it('accepts a job and sends its copies over time', async () => {
     const accepted = await printTape(3);

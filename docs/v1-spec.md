@@ -258,7 +258,7 @@ There is no general overlap warning, only "QR code is covered" when anything is 
 |---|---|
 | Text is clipped | text doesn't fit its own box |
 | Text is too small | strokes under 2 dots: below 9 pt regular or 6 pt bold on 180 dpi tape, below 5.5 pt on 300 dpi paper |
-| Element is outside the printable area | partly or wholly |
+| Element is outside the printable area | partly or wholly; a QR code with data by its modules, so its white quiet zone may run past the printable edge (as in *Filament spools*) |
 | QR code may not scan | the thinnest module is under 4 dots |
 | QR code is covered | anything is painted on top of a QR code |
 | Tape is at its maximum length | 325.12 cm reached |
@@ -722,7 +722,7 @@ Retired keys: "Delete image" / "Bild löschen", the Image end and height (`image
 | Lever arch spine | Title · Invoices; Subtitle · 2026 | Titel · Rechnungen; Untertitel · 2026 |
 | Business card | Name ¹ · Jane Doe; Role ¹ · Project lead; Phone ¹ · +49 30 1234567; Email ¹ · name@example.com; QR: Link · https://example.com | Name · Erika Mustermann; Funktion · Projektleitung; Telefon · +49 30 1234567; E-Mail · name@example.com; QR: Link · https://example.com |
 | Spool half (both halves alike) | Brand logo; QR: Link · https://example.com; Material ¹ · PLA; Colour ¹ · Red; Nozzle temperature ¹ · 200–220 °C; Bed temperature ¹ · 60 °C; Drying ¹ · 55 °C · 6 h; Colour code ¹ · #RRGGBB | Markenlogo; QR: Link · https://example.com; Material · PLA; Farbe · Rot; Düsentemperatur · 200–220 °C; Druckbetttemperatur · 60 °C; Trocknung · 55 °C · 6 h; Farbcode · #RRGGBB |
-| Spool captions (prefilled, printed) | `Nozzle:` `Bed Temp:` `Drying:` `RGB:` | `Düse:` `Druckbett:` `Trocknung:` `RGB:` |
+| Spool captions (prefilled, printed) | `Nozzle:` `Bed Temp:` `Drying:` `RGB:`; Hint Captions, no Example | `Düse:` `Druckbett:` `Trocknung:` `RGB:`; Hint Beschriftungen |
 
 **Template picker and confirms**
 

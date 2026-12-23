@@ -14,6 +14,7 @@ import { mediaById } from '../media/catalogue.ts';
 import { BrowserSettings } from '../persistence/BrowserSettings.ts';
 import type { Raster } from '../raster/Raster.ts';
 import { rasterize } from '../raster/rasterize.ts';
+import { templateById, templateDesign } from '../templates/catalogue.ts';
 import { textDesign } from '../testing/textDesign.ts';
 import { render } from './render.ts';
 
@@ -287,6 +288,28 @@ describe('render with QR codes', () => {
   });
 });
 
+describe('render with Template Fields', () => {
+  const shipping = mediaById('paper-54x101');
+  const spools = templateDesign(templateById('paper-54x101-filament-spools')!, shipping, NEW_TAPE_LENGTH);
+
+  it('prints nothing for empty Fields: an untouched Template draws only its Line and prefilled captions', () => {
+    const printed = spools.elements.filter((element) => element.kind === 'line' || (element.kind === 'text' && element.text === null));
+
+    const all = rasterize(render(spools, shipping).image).packRows();
+    const only = rasterize(render({ ...spools, elements: printed }, shipping).image).packRows();
+
+    expect(all).toEqual(only);
+    expect(all.some((byte) => byte !== 0)).toBe(true);
+  });
+
+  it('prints untouched captions in the language asked for', () => {
+    const english = rasterize(render(spools, shipping).image).packRows();
+    const german = rasterize(render(spools, shipping, { language: 'de' }).image).packRows();
+
+    expect(german).not.toEqual(english);
+  });
+});
+
 /** Dummy text only. Each golden is `rasterize(render(design))` as a binary PBM, compared exactly. */
 const GOLDENS: readonly (readonly [name: string, media: string, design: V1Changes])[] = [
   ['tape-12-fit-centre', 'tape-12', { text: 'Test' }],
@@ -331,7 +354,41 @@ const ELEMENT_GOLDENS: readonly (readonly [name: string, media: string, design: 
   ],
   ['tape-12-inverted-text', 'tape-12', textDesign({ text: 'Muster', invert: true })],
   ['paper-28x89-qr', 'paper-28x89', onPaper(qr('q', { x: 34.5, y: 4, w: 20, h: 20 }, 'https://example.com'))],
+  [
+    'paper-54x101-filament-spools',
+    'paper-54x101',
+    filledTemplate('paper-54x101-filament-spools', {
+      'left-link': 'https://example.com/pla',
+      'left-material': 'PLA',
+      'left-colour': 'Red',
+      'left-nozzle': '200–220 °C',
+      'left-bed': '60 °C',
+      'left-drying': '55 °C · 6 h',
+      'left-colour-code': '#C0392B',
+      'right-link': 'https://example.com/petg',
+      'right-material': 'PETG',
+      // Long enough to shrink below its 12 pt.
+      'right-colour': 'Translucent Ocean Blue Sample',
+      'right-nozzle': '230–250 °C',
+      'right-bed': '80 °C',
+      'right-drying': '65 °C · 8 h',
+    }),
+  ],
 ];
+
+/** A Template seeded on its Media with these values by Field key; captions keep their prefill. Dummy values only. */
+function filledTemplate(id: string, values: Readonly<Record<string, string>>): Design {
+  const template = templateById(id)!;
+  const seeded = templateDesign(template, mediaById(template.media!), NEW_TAPE_LENGTH);
+  const elements = seeded.elements.map((element): DesignElement => {
+    const value = element.field === undefined ? undefined : values[element.field.key];
+    if (value === undefined) {
+      return element;
+    }
+    return element.kind === 'barcode' ? { ...element, data: value } : element.kind === 'text' ? { ...element, text: value } : element;
+  });
+  return { ...seeded, elements };
+}
 
 describe('rasterizer goldens for Elements', () => {
   it.each(ELEMENT_GOLDENS)('%s', async (name, id, elementDesign) => {

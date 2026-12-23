@@ -37,7 +37,7 @@ const fits = boxedText('fits', 'Ok', { x: 10, y: 3, w: 30, h: 8 }, { fit: 'fit' 
 const cut = line('cut', { x: 10, y: 20, w: 40, h: 0.5 });
 
 async function openWith(...elements: DesignElement[]) {
-  harness.settings.saveDraft({ elements, tapeLength: NEW_TAPE_LENGTH }, ADDRESS);
+  harness.saveDraft({ elements, tapeLength: NEW_TAPE_LENGTH }, ADDRESS);
   const screen = await renderApp();
   await screen.getByRole('button', { name: /Address · 28 × 89 mm/ }).click();
   return screen;
@@ -353,7 +353,7 @@ describe('Tape', () => {
   const TAPE = mediaById('tape-12');
 
   it('offers the Auto width toggle for a tape Text, and turning it off keeps the width', async () => {
-    harness.settings.saveDraft({ elements: [textTemplateText('t', { ...NEW_TEXT_FORMAT, text: 'Keller' }, TAPE), cut], tapeLength: NEW_TAPE_LENGTH }, TAPE);
+    harness.saveDraft({ elements: [textTemplateText('t', { ...NEW_TEXT_FORMAT, text: 'Keller' }, TAPE), cut], tapeLength: NEW_TAPE_LENGTH }, TAPE);
     const screen = await renderApp();
     await screen.getByRole('button', { name: /^12 mm tape/ }).click();
     tap(hit('t'));

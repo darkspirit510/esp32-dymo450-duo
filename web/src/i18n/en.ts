@@ -174,6 +174,19 @@ export const en = {
   'mediaSwitch.text': 'The label will be cleared, because its layout only fits {current}.',
   'mediaSwitch.confirm': 'Switch and clear',
 
+  'templates.badge': { one: '{count} template ›', other: '{count} templates ›' },
+  'templates.heading': 'Templates for {media}',
+  'templates.inUse': 'In use',
+  'templateApply.title': 'Apply “{template}”?',
+  'templateApply.text': 'This replaces everything on the label. You can undo it.',
+  'templateApply.textSwitch': 'This switches to {media} and replaces everything on the label. You can undo it.',
+  'templateApply.confirm': 'Apply',
+  'reload.title': 'Continue your last label?',
+  'reload.text': 'It was made for {draft}. Switch to {draft}, or start a new label on {current}.',
+  'reload.switch': 'Switch to {draft}',
+  'reload.startNew': 'Start new',
+  'field.hintEmpty': '{hint} · e.g. {example}',
+
   'image.label': 'Image',
   'image.choose': 'Choose picture…',
   'image.replace': 'Replace picture…',
@@ -181,6 +194,7 @@ export const en = {
   'image.sharp': 'Sharp',
   'image.photo': 'Photo',
   'image.emptySlot': 'Click or drop a picture',
+  'image.emptySlotHint': '{hint} · Click or drop a picture',
   'image.unreadable': "Can't read this image",
 
   'canvas.text': 'Label text',

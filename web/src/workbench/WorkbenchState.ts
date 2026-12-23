@@ -24,6 +24,10 @@ import type { TextElement } from '../design/TextElement.ts';
 import type { TextLayout } from '../design/TextLayout.ts';
 import type { TextMeasure } from '../design/TextMeasure.ts';
 import type { MessageKey } from '../i18n/Messages.ts';
+import type { LanguageCode } from '../i18n/languages.ts';
+import { fieldText, templateDesign, templateField } from '../templates/catalogue.ts';
+import type { Template } from '../templates/Template.ts';
+import { singleLineText } from '../templates/singleLineText.ts';
 import { MEDIA, TAPE_TYPES } from '../media/catalogue.ts';
 import type { Media } from '../media/Media.ts';
 import type { TapeType } from '../media/TapeType.ts';
@@ -70,7 +74,19 @@ export class WorkbenchState {
 
   /** The id of the selected Element, or `null`. One Element is selected at a time. */
   readonly selected = signal<string | null>(null);
-  private readonly history = new History<Design>();
+  /** Each step keeps the Media too, so applying a Template of another Media is undone in one step. */
+  private readonly history = new History<{ readonly design: Design; readonly media: Media }>();
+  /** The UI language: untouched prefills are drawn and printed in it. */
+  readonly language = signal<LanguageCode>('en');
+  /** A picked Template waiting for the Apply confirm, with the Media it goes on and the Design's Media; or `null`. */
+  readonly templateApply = signal<{ readonly template: Template; readonly media: Media; readonly current: Media } | null>(null);
+  /**
+   * On opening, a Draft made for another Media than Last printed Media: the reload dialog asks whether to continue
+   * it on its own Media or start new on the other. `null` otherwise.
+   */
+  readonly reloadChoice = signal<{ readonly draft: Media; readonly current: Media } | null>(null);
+  /** The Template the Design was seeded from: its first Field's, or `null` with no Field. */
+  readonly templateInUse = computed<string | null>(() => this.design.value.elements.find((element) => element.field !== undefined)?.field?.template ?? null);
   /** Session-only Undo and Redo of the Design. */
   readonly canUndo = this.history.canUndo;
   readonly canRedo = this.history.canRedo;
@@ -116,7 +132,17 @@ export class WorkbenchState {
   /** How the edited Text is laid out. */
   readonly textLayout = computed<TextLayout>(() => {
     const id = this.text.value.id;
-    return this.layout.value.texts.find((text) => text.id === id) ?? this.fitModel.layout({ ...this.design.value, elements: [this.text.value] }, this.media.value).texts[0]!;
+    return (
+      this.layout.value.texts.find((text) => text.id === id) ??
+      this.fitModel.layout({ ...this.design.value, elements: [this.text.value] }, this.media.value, this.language.value).texts[0]!
+    );
+  });
+  /** What the edited Text shows and prints: its text, or its untouched prefill in the UI language. */
+  readonly shownText = computed(() => fieldText(this.text.value, this.language.value));
+  /** The edited Text is a single-line Field: Enter and Tab go to the next Field, line breaks become spaces. */
+  readonly singleLine = computed(() => {
+    const field = this.text.value.field;
+    return field !== undefined && templateField(field)?.singleLine === true;
   });
   /**
    * What keeps the device from printing, in blocker order, or `null` when it is ready for a job.
@@ -211,8 +237,117 @@ export class WorkbenchState {
     const draft = settings.draft(this.media.value);
     this.design = signal<Design>(draft.design);
     this.designMedia = MEDIA.find((media) => media.id === draft.mediaId) ?? this.media.value;
+    // A single Text follows the Media; any other Draft opens on its own until Last printed Media is known.
+    if (!isSingleText(draft.design)) {
+      this.media.value = this.designMedia;
+    }
     this.followMedia(this.media.value);
-    this.layout = computed(() => this.fitModel.layout(this.design.value, this.media.value));
+    this.layout = computed(() => this.fitModel.layout(this.design.value, this.media.value, this.language.value));
+  }
+
+  setLanguage(language: LanguageCode): void {
+    this.language.value = language;
+  }
+
+  /**
+   * Picking a Template in the flyout of `media`: it applies on its own Media (*Text* on `media`), switching to it,
+   * behind the Apply confirm when the Design has content: the Template then waits in `templateApply`.
+   */
+  applyTemplate(template: Template, media: Media): void {
+    // The user chose: a late Last printed Media must not switch under the confirm or open the reload dialog.
+    this.picked = true;
+    const target = template.media === null ? media : (MEDIA.find((candidate) => candidate.id === template.media) ?? media);
+    if (hasContent(this.design.value)) {
+      this.templateApply.value = { template, media: target, current: this.designMedia };
+      return;
+    }
+    this.putTemplate(template, target);
+  }
+
+  /** Apply, in the Apply confirm. */
+  confirmTemplateApply(): void {
+    const pending = this.templateApply.value;
+    if (pending !== null) {
+      this.templateApply.value = null;
+      this.putTemplate(pending.template, pending.media);
+    }
+  }
+
+  /** Cancel, in the Apply confirm: the Media and the Design stay. */
+  cancelTemplateApply(): void {
+    this.templateApply.value = null;
+  }
+
+  /** Replaces every Element with the Template's Fields on `media`, switching to it: one Undo step. Pictures go. */
+  private putTemplate(template: Template, media: Media): void {
+    const design = templateDesign(template, media, this.design.value.tapeLength);
+    this.picked = true;
+    this.printError.value = null;
+    if (media.id === this.designMedia.id && JSON.stringify(design) === JSON.stringify(this.design.value)) {
+      this.media.value = media;
+      return;
+    }
+    this.history.record(this.here(), null);
+    this.media.value = media;
+    this.designMedia = media;
+    this.design.value = design;
+    this.selected.value = null;
+    this.saveDraft();
+    this.edited();
+  }
+
+  /**
+   * Enter or Tab in a single-line Field: selects the next Field in list order (`-1`: the previous one), around
+   * from the last to the first, skipping Lines and Image slots, which take no typing; typing starts in a Text, and a
+   * QR code's Data field takes the caret.
+   */
+  nextField(direction: 1 | -1): void {
+    const fields = this.design.value.elements.filter((element) => element.field !== undefined && (element.kind === 'text' || element.kind === 'barcode'));
+    if (fields.length === 0) {
+      return;
+    }
+    const at = fields.findIndex((element) => element.id === this.selected.value);
+    const index = at < 0 ? (direction > 0 ? 0 : fields.length - 1) : (at + direction + fields.length) % fields.length;
+    const next = fields[index]!;
+    this.select(next.id);
+    if (next.kind === 'text') {
+      this.typingRequest.value += 1;
+    } else if (next.kind === 'barcode') {
+      this.qrDataRequest.value += 1;
+    }
+  }
+
+  /** Switch to {draft}, in the reload dialog: the Draft stays on its own Media, and Last printed Media is unchanged. */
+  continueDraft(): void {
+    if (this.reloadChoice.value !== null) {
+      this.reloadChoice.value = null;
+      this.picked = true;
+    }
+  }
+
+  /** Start new, in the reload dialog: the *Text* Template on the other Media, with nothing to undo. */
+  startNew(): void {
+    const choice = this.reloadChoice.value;
+    if (choice !== null) {
+      this.reloadChoice.value = null;
+      this.startFresh(choice.current);
+    }
+  }
+
+  /** The *Text* Template on `media`, with nothing to undo. */
+  private startFresh(media: Media): void {
+    this.history.clear();
+    this.selected.value = null;
+    this.media.value = media;
+    this.designMedia = media;
+    this.design.value = freshDesign(media);
+    this.saveDraft();
+    this.edited();
+  }
+
+  /** The Design with the Media it is made for, as an Undo step keeps them. */
+  private here(): { readonly design: Design; readonly media: Media } {
+    return { design: this.design.value, media: this.designMedia };
   }
 
   /**
@@ -228,7 +363,9 @@ export class WorkbenchState {
   /** Changes the edited Text's content or formatting and saves the Draft. Typing in one Text is one Undo step. */
   editText(changes: Partial<TextFormat>): void {
     const typing = Object.keys(changes).every((key) => key === 'text');
-    this.putText({ ...this.text.value, ...changes }, typing ? `type:${this.text.value.id}` : null);
+    // A single-line Field takes no line breaks: pasted ones become spaces.
+    const text = typeof changes.text === 'string' && this.singleLine.value ? { text: singleLineText(changes.text) } : {};
+    this.putText({ ...this.text.value, ...changes, ...text }, typing ? `type:${this.text.value.id}` : null);
   }
 
   /** Puts the edited Text back changed; a Design without one gets it added. */
@@ -272,19 +409,21 @@ export class WorkbenchState {
 
   /** Takes the last edit back. */
   undo(): void {
-    this.restore(this.history.undo(this.design.value));
+    this.restore(this.history.undo(this.here()));
   }
 
   /** Does the last edit Undo took back again. */
   redo(): void {
-    this.restore(this.history.redo(this.design.value));
+    this.restore(this.history.redo(this.here()));
   }
 
-  private restore(design: Design | null): void {
-    if (design === null) {
+  private restore(step: { readonly design: Design; readonly media: Media } | null): void {
+    if (step === null) {
       return;
     }
-    this.design.value = design;
+    this.media.value = step.media;
+    this.designMedia = step.media;
+    this.design.value = step.design;
     this.saveDraft();
     this.edited();
     if (this.selectedElement.value === null) {
@@ -542,7 +681,7 @@ export class WorkbenchState {
     if (JSON.stringify(design) === JSON.stringify(this.design.value)) {
       return;
     }
-    this.history.record(this.design.value, run);
+    this.history.record(this.here(), run);
     this.design.value = design;
     this.saveDraft();
     this.edited();
@@ -574,7 +713,7 @@ export class WorkbenchState {
       return;
     }
     if (single && undoable) {
-      this.history.record(this.design.value, null);
+      this.history.record(this.here(), null);
     } else {
       this.history.clear();
     }
@@ -661,9 +800,22 @@ export class WorkbenchState {
       return;
     }
     const selection = lastPrintedSelection(lastMedia ?? {});
+    this.tapeType.value = selection.tapeType;
+    // Any Draft but a single Text stays on its own Media; the reload dialog asks when that isn't Last printed Media.
+    // One without content has nothing to lose: it starts new there without asking.
+    if (!isSingleText(this.design.value)) {
+      if (selection.media.id === this.designMedia.id) {
+        return;
+      }
+      if (hasContent(this.design.value)) {
+        this.reloadChoice.value = { draft: this.designMedia, current: selection.media };
+      } else {
+        this.startFresh(selection.media);
+      }
+      return;
+    }
     this.media.value = selection.media;
     this.followMedia(selection.media);
-    this.tapeType.value = selection.tapeType;
   }
 
   /** Polls the status of the printer the selected Media needs, about every `intervalMs`. Returns a stop function. */
@@ -730,7 +882,7 @@ export class WorkbenchState {
     const tapeType = this.tapeType.value;
     let snapshot: PrintSnapshot;
     try {
-      const raster = rasterize(render(this.design.value, media, { measure: this.measure }).image);
+      const raster = rasterize(render(this.design.value, media, { measure: this.measure, language: this.language.value }).image);
       snapshot = {
         media,
         tapeType,
