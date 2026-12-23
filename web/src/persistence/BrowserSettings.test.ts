@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Design } from '../design/Design.ts';
 import type { TextElement } from '../design/TextElement.ts';
-import { freshDesign } from '../design/newDesign.ts';
+import type { DesignElement } from '../design/DesignElement.ts';
+import { freshDesign, NEW_TAPE_LENGTH } from '../design/newDesign.ts';
 import { Picture } from '../design/Picture.ts';
 import { mediaById } from '../media/catalogue.ts';
+import { templateById, templateDesign } from '../templates/catalogue.ts';
 import { BrowserSettings } from './BrowserSettings.ts';
 
 /** A localStorage stand-in; `blocked` makes every access throw, as in a locked-down private window. */
@@ -74,6 +76,22 @@ function v2(elements: unknown, extra: Record<string, unknown> = {}): BrowserSett
   return withDraft({ version: 2, media: 'paper-28x89', tapeLength: SAVED.tapeLength, elements, ...extra });
 }
 
+/** The catalogue values of Address › Name, without its content: what a Draft stores beside the Field as its base. */
+const ADDRESS_NAME_BASE = {
+  box: { x: 8.5, y: 2.5, w: 76.3, h: 7.5 },
+  locked: true,
+  font: 'Arimo',
+  bold: true,
+  italic: false,
+  underline: false,
+  sizePt: 14,
+  fit: 'shrink-to-fit',
+  horizontalAlign: 'left',
+  verticalAlign: 'middle',
+  invert: false,
+  autoWidth: false,
+};
+
 /** What a v1 app stored for one Design. */
 const V1 = {
   version: 1,
@@ -123,12 +141,13 @@ describe('Draft', () => {
     expect(new BrowserSettings(storage).draft(TAPE)).toEqual({ mediaId: 'paper-28x89', design: SAVED });
   });
 
-  it('is stored as version 2 with the Media id, the tape length and the Elements, and nothing else', () => {
+  it("is stored as version 2 with the Media id, the tape length and the Elements, each Field with its catalogue base, and nothing else", () => {
     const storage = memoryStorage();
     new BrowserSettings(storage).saveDraft(SAVED, PAPER);
 
     const stored = JSON.parse(storage().getItem(DRAFT_KEY) ?? 'null') as Record<string, unknown>;
-    expect(stored).toEqual({ version: 2, media: 'paper-28x89', tapeLength: SAVED.tapeLength, elements: SAVED.elements });
+    const [text, ...others] = SAVED.elements;
+    expect(stored).toEqual({ version: 2, media: 'paper-28x89', tapeLength: SAVED.tapeLength, elements: [{ ...text, base: ADDRESS_NAME_BASE }, ...others] });
   });
 
   it('never stores a picture: an Image is kept as an empty slot with its box and Photo', () => {
@@ -256,6 +275,89 @@ describe('Draft', () => {
       mediaId: 'tape-12',
       design: { tapeLength: SAVED.tapeLength, elements: [{ ...TEXT, box: null, locked: false, autoWidth: true, field: { template: 'text', key: 'text' } }] },
     });
+  });
+});
+
+describe('a Draft made from a Template', () => {
+  const SHIPPING = mediaById('paper-54x101');
+  const SPOOLS = templateDesign(templateById('paper-54x101-filament-spools')!, SHIPPING, NEW_TAPE_LENGTH);
+
+  /** The spool Template's Element for `key`, as the catalogue seeds it today. */
+  function seeded(key: string): DesignElement {
+    return SPOOLS.elements.find((element) => element.field?.key === key)!;
+  }
+
+  /** The catalogue values of `element` as an older app saw them: everything but its id, kind, Field and content. */
+  function baseOf(element: DesignElement): Record<string, unknown> {
+    const { id: _id, kind: _kind, field: _field, ...rest } = element as DesignElement & { text?: unknown; data?: unknown };
+    const { text: _text, data: _data, ...base } = rest;
+    return base;
+  }
+
+  /** A stored v2 Draft on Shipping 54 × 101 whose Elements each carry `base`. */
+  function spoolDraft(elements: readonly (DesignElement & { base?: unknown })[]): BrowserSettings {
+    return withDraft({ version: 2, media: 'paper-54x101', tapeLength: NEW_TAPE_LENGTH, elements });
+  }
+
+  /** Right › Material as the catalogue drew it before: 50.5 mm along and centred. */
+  const OLD_MATERIAL = { ...seeded('right-material'), box: { x: 56.5, y: 13.5, w: 23.5, h: 7 }, horizontalAlign: 'center', text: 'PETG' } as DesignElement;
+
+  it('takes the catalogue box and formatting wherever the Field still has its old catalogue values, keeping its text', () => {
+    const restored = spoolDraft([{ ...OLD_MATERIAL, base: baseOf(OLD_MATERIAL) }]).draft(SHIPPING).design.elements;
+
+    expect(restored).toEqual([{ ...seeded('right-material'), text: 'PETG' }]);
+  });
+
+  it('keeps what the user changed and moves the rest', () => {
+    const changed = { ...OLD_MATERIAL, sizePt: 10, bold: false } as DesignElement;
+
+    const restored = spoolDraft([{ ...changed, base: baseOf(OLD_MATERIAL) }]).draft(SHIPPING).design.elements;
+
+    expect(restored).toEqual([{ ...seeded('right-material'), text: 'PETG', sizePt: 10, bold: false }]);
+  });
+
+  it('keeps the box and lock of an unlocked, moved Field', () => {
+    const moved = { ...OLD_MATERIAL, locked: false, box: { x: 70, y: 40, w: 23.5, h: 7 } } as DesignElement;
+
+    const restored = spoolDraft([{ ...moved, base: baseOf(OLD_MATERIAL) }]).draft(SHIPPING).design.elements;
+
+    expect(restored).toEqual([{ ...seeded('right-material'), text: 'PETG', locked: false, box: { x: 70, y: 40, w: 23.5, h: 7 } }]);
+  });
+
+  it("keeps a QR code's data and an untouched prefill while they move", () => {
+    const link = { ...seeded('right-link'), box: { x: 80, y: 2.5, w: 20, h: 20 }, data: 'https://example.com/petg' } as DesignElement;
+    const caption = { ...seeded('right-nozzle-caption'), box: { x: 56.5, y: 30, w: 20, h: 5.5 } } as DesignElement;
+
+    const restored = spoolDraft([
+      { ...link, base: baseOf(link) },
+      { ...caption, base: baseOf(caption) },
+    ]).draft(SHIPPING).design.elements;
+
+    expect(restored).toEqual([{ ...seeded('right-link'), data: 'https://example.com/petg' }, seeded('right-nozzle-caption')]);
+  });
+
+  it('keeps a Field stored without a base, as older apps saved it', () => {
+    expect(spoolDraft([OLD_MATERIAL]).draft(SHIPPING).design.elements).toEqual([OLD_MATERIAL]);
+  });
+
+  it("keeps a Field stored on a Media other than its Template's", () => {
+    const elsewhere = withDraft({ version: 2, media: 'paper-28x89', tapeLength: NEW_TAPE_LENGTH, elements: [{ ...OLD_MATERIAL, base: baseOf(OLD_MATERIAL) }] });
+
+    expect(elsewhere.draft(SHIPPING).design.elements).toEqual([OLD_MATERIAL]);
+  });
+
+  it.each([
+    ['no object', 'centre'],
+    ['other values', { box: { x: 0, y: 0, w: 1, h: 1 }, horizontalAlign: 'right', sizePt: '14' }],
+  ])('keeps a Field as stored when its base is %s', (_, base) => {
+    expect(spoolDraft([{ ...OLD_MATERIAL, base }]).draft(SHIPPING).design.elements).toEqual([OLD_MATERIAL]);
+  });
+
+  it('stores no base for the Text Template, so its formatting never follows the catalogue', () => {
+    const storage = memoryStorage();
+    new BrowserSettings(storage).saveDraft(freshDesign(PAPER), PAPER);
+
+    expect(storage().getItem(DRAFT_KEY)).not.toContain('base');
   });
 });
 

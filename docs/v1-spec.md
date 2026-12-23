@@ -764,6 +764,14 @@ Source: *Remembering last-used Media and Tape type* (#32), *Draft v2 and legacy 
 - **Stored:** the **Media id** it was made for, the tape length setting (Auto/Fixed and the fixed value), and the Elements in list order. Each Element keeps its `id`, `kind`, box (`{x, y, w, h}` in mm, or `null`), `locked`, an optional `field: {template, key}`, and its kind's properties (Text formatting, invert and auto width; QR `symbology`, `data` and `options`; Line orientation, thickness and style; Image Sharp/Photo).
 - **Not stored:** pictures (an Image comes back as an empty slot), Hints, Examples and untouched prefills (`text: null`, looked up in the catalogue), the Tape type (it comes from Last printed Media), the selection, Undo/Redo history and warnings.
 
+**Following the Template catalogue.** A Template's layout can change in a later release, and a Draft made from it takes the change on restore without losing what the user filled in or changed.
+
+- A Field's Element owns its **content**: Text `text` (including an untouched `null` prefill) and QR `data`. Everything else its seed sets (box, `locked`, Text formatting and auto width, QR options, Line orientation and style, Image Sharp/Photo) is the **catalogue's**.
+- On save, each Element with a `field` of a Template bound to the Draft's Media also stores `base`: the catalogue's values for it at that time, without its content.
+- On restore, each catalogue value whose stored value still equals its `base` was never changed, so it takes the catalogue's value today. A value that differs (the user formatted, unlocked or moved it) is kept. Content is never touched.
+- Nothing follows for the *Text* Template (bound to no Media, so legacy prints stay byte-identical), a Field whose Template or key is gone or whose kind changed, a Draft whose Media is not the Template's, or an Element stored without a valid `base` (Drafts saved before this rule).
+- `base` is only ever compared, never copied into the Design. Older apps ignore it, so the format stays `version: 2`.
+
 **Validation: damage drops one Element, never the whole Draft.**
 
 - Bad JSON, an unknown version, or `elements` that isn't a list → a fresh Design.
