@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { dpiOf } from '../media/dots.ts';
 import { useI18n } from '../i18n/I18nContext.ts';
 import { canvasScale, PHONE_CANVAS, WORKBENCH_CANVAS } from './canvasGeometry.ts';
-import { DotsCanvas } from './DotsCanvas.tsx';
+import { ImageShape } from './ImageShape.tsx';
 import { LineShape } from './LineShape.tsx';
 import { pxRect } from './pxRect.ts';
+import { PICTURE_TYPES, readPicture } from './readPicture.ts';
 import { Ruler, RULER_PX } from './Ruler.tsx';
 import { Readout } from './Readout.tsx';
 import { SelectionLayer } from './SelectionLayer.tsx';
@@ -32,7 +33,8 @@ interface LabelCanvasProps {
  * The label in landscape at true proportions, centred in a dotted work area, with cm rulers along the
  * top and left edges. The Elements are drawn in list order, last on top; you type directly on the edited Text:
  * a textarea sits over its box in the FitModel's size, line box and position, clipped at the box like the
- * print. The Image shows as the dots it prints, in the ink colour. A faint dashed guide marks the 2.6 mm inset.
+ * print. Images show as the dots they print, in the ink colour, or as empty slots, which a click on the selected slot
+ * fills from the file picker. A faint dashed guide marks the 2.6 mm inset.
  * Whatever lies outside the Printable area shows faded, and a dashed line marks each end of the label it runs
  * past; neither is printed. Elements with a warning get an amber outline. Long tape scrolls sideways.
  * Elements are selected, moved, resized and typed into on the label ([SelectionLayer]); a press beside them
@@ -56,6 +58,16 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
     textarea.focus();
     textarea.setSelectionRange(textarea.value.length, textarea.value.length);
   }, [typingRequest]);
+  // Open the file picker when a selected empty slot asks for a picture; what is picked goes into that slot.
+  const picker = useRef<HTMLInputElement>(null);
+  const pictureFor = useRef<string | null>(null);
+  const pictureRequest = state.pictureRequest.value;
+  useEffect(() => {
+    if (pictureRequest !== null) {
+      pictureFor.current = pictureRequest.id;
+      picker.current?.click();
+    }
+  }, [pictureRequest]);
   useEffect(() => {
     const element = work.current;
     if (element === null) {
@@ -87,9 +99,6 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
   const editedBlock = textBlockStyle(edited, textLayout, s, editedInverted ? colours.tape : colours.ink);
   const frameWidth = (textLayout.frame[1] - textLayout.frame[0]) * s;
 
-  const dots = state.imageDots();
-  const placed = layout.image;
-  const [contentStart, contentEnd] = layout.contentFrame;
   const [extentStart, extentEnd] = layout.extent;
   const pastStart = Math.max(0, -extentStart);
   const pastEnd = Math.max(0, extentEnd - alongMm);
@@ -131,21 +140,9 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
         {edited.text}
       </div>,
     );
-  const imageOverflow =
-    dots !== null &&
-    placed?.clipped === true &&
-    faded(
-      layout.contentFrame,
-      <DotsCanvas
-        mask={dots}
-        colour={colours.ink}
-        class="label-image"
-        style={{ left: `${(placed.x - ghostStart) * s}px`, top: `${placed.y * s}px`, width: `${placed.width * s}px`, height: `${placed.height * s}px` }}
-      />,
-    );
-
   const texts = new Map(layout.texts.map((laidOut) => [laidOut.id, laidOut]));
   const lines = new Map(layout.lines.map((laidOut) => [laidOut.id, laidOut]));
+  const images = new Map(layout.images.map((laidOut) => [laidOut.id, laidOut]));
   // A Design without a Text still offers the *Text* Template's Text to type into, on top.
   const drawn = design.elements.some((element) => element.id === edited.id) ? design.elements : [...design.elements, edited];
   /** Every Element in list order, the edited Text as `editable` (the textarea) or as a static copy. */
@@ -154,6 +151,10 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
       if (element.kind === 'line') {
         const line = lines.get(element.id);
         return line === undefined ? null : <LineShape key={element.id} line={line} s={s} ink={colours.ink} dotMm={25.4 / dpiOf(media)} />;
+      }
+      if (element.kind === 'image') {
+        const image = images.get(element.id);
+        return image === undefined ? null : <ImageShape key={element.id} image={element} laidOut={image} s={s} colours={colours} ghost={!editable} />;
       }
       if (element.kind !== 'text') {
         return null;
@@ -224,22 +225,6 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
   const label = (
     <div class="label-wrap" style={{ width: `${alongMm * s}px`, height: `${acrossMm * s}px` }}>
       <div class={`label ${media.kind}`} style={{ width: `${alongMm * s}px`, height: `${acrossMm * s}px`, background: colours.tape }}>
-        {dots !== null && placed !== null && (
-          <div class="image-frame" style={{ left: `${contentStart * s}px`, width: `${(contentEnd - contentStart) * s}px` }}>
-            <DotsCanvas
-              mask={dots}
-              colour={colours.ink}
-              class="label-image"
-              label={t.t('image.label')}
-              style={{
-                left: `${(placed.x - contentStart) * s}px`,
-                top: `${placed.y * s}px`,
-                width: `${placed.width * s}px`,
-                height: `${placed.height * s}px`,
-              }}
-            />
-          </div>
-        )}
         <span class="inset-guide" aria-hidden="true" style={pxRect(layout.guide, s)} />
         <div class="printable" style={pxRect(printable, s)}>
           <div class="elements" style={{ left: `${-printable.x * s}px`, top: `${-printable.y * s}px` }}>
@@ -249,7 +234,6 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
       </div>
       {outsideGhost}
       {textOverflow}
-      {imageOverflow}
       {[...warned].map((id) => {
         const box = boxes.get(id);
         return box === undefined ? null : <span key={id} class="warn-outline" aria-hidden="true" style={pxRect(box, s)} />;
@@ -266,6 +250,9 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
     <div
       class="work"
       ref={work}
+      // A file dropped beside an Image slot is ignored rather than opened by the browser in place of the app.
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => event.preventDefault()}
       onPointerDown={(event) => {
         // A tap beside the label ends typing; touch browsers keep the keyboard up otherwise.
         if (phone !== undefined && event.target instanceof Element && event.target.closest('.label') === null) {
@@ -289,6 +276,23 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
           <div style={overflowRoom}>{label}</div>
         )}
       </div>
+      <input
+        ref={picker}
+        type="file"
+        class="visually-hidden"
+        accept={PICTURE_TYPES}
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(event) => {
+          const input = event.currentTarget;
+          const file = input.files?.[0];
+          input.value = '';
+          const id = pictureFor.current;
+          if (id !== null) {
+            void readPicture(file, state, (source) => state.setPicture(id, source));
+          }
+        }}
+      />
       {phone !== undefined && <Readout state={state} />}
       {state.toast.value !== null && (
         <div class="toast" aria-live="polite">

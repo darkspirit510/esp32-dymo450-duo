@@ -45,7 +45,7 @@ export function Sheet({ state, ui, kind, landscape }: SheetProps) {
       <div class="sheet-body">
         {kind === 'media' && <MediaPicker state={state} onPicked={() => ui.close()} />}
         {kind === 'format' && <TextControls state={state} labelled />}
-        {kind === 'image' && <ImageControls state={state} labelled />}
+        {kind === 'image' && <ImageControls state={state} image={state.sheetImage.value} labelled />}
         {kind === 'tape' && (
           <>
             <TapeLength state={state} />

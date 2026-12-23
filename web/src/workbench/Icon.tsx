@@ -11,8 +11,6 @@ const PATHS = {
   'align-middle': 'M4 4h16M9 10h6M9 14h6M4 20h16',
   'align-bottom': 'M9 12h6M9 16h6M4 20h16',
   'image': 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5h.01',
-  'image-left': 'M3 7h7v10H3zM13 9h8M13 15h8',
-  'image-right': 'M14 7h7v10h-7zM3 9h8M3 15h8',
   'text': 'M5 6V4h14v2M12 4v16M9 20h6',
   'line': 'M4 12h16',
   'to-front': 'M8 8h12v12H8zM4 4h12v2M4 4v12h2',

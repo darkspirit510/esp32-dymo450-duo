@@ -8,10 +8,11 @@ import type { Design, TapeLength } from '../design/Design.ts';
 import type { DesignElement } from '../design/DesignElement.ts';
 import { drawnBoxes } from '../design/drawnBoxes.ts';
 import { LINE_THICKNESS_MM, type LineElement } from '../design/LineElement.ts';
-import { duplicateBox, newLine, newText, type PlacementContext } from '../design/newElements.ts';
+import type { ImageElement } from '../design/ImageElement.ts';
+import { duplicateBox, newImage, newLine, newText, type PlacementContext } from '../design/newElements.ts';
+import { Picture } from '../design/Picture.ts';
 import { moveBox } from './dragBox.ts';
 import { History } from './History.ts';
-import type { DesignImage } from '../design/DesignImage.ts';
 import type { Layout } from '../design/Layout.ts';
 import type { LayoutWarning } from '../design/LayoutWarning.ts';
 import { FitModel } from '../design/FitModel.ts';
@@ -20,11 +21,8 @@ import { followMedia, NEW_TEXT_FORMAT, textTemplateText, type TextFormat } from 
 import type { TextElement } from '../design/TextElement.ts';
 import type { TextLayout } from '../design/TextLayout.ts';
 import type { TextMeasure } from '../design/TextMeasure.ts';
-import type { DotMask } from '../image/DotMask.ts';
-import { toDots } from '../image/toDots.ts';
 import type { MessageKey } from '../i18n/Messages.ts';
 import { MEDIA, TAPE_TYPES } from '../media/catalogue.ts';
-import { bandMm } from '../media/dots.ts';
 import type { Media } from '../media/Media.ts';
 import type { TapeType } from '../media/TapeType.ts';
 import type { BrowserSettings } from '../persistence/BrowserSettings.ts';
@@ -48,22 +46,19 @@ const TOAST_MS = 3000;
 const SAME_MM = 1e-6;
 
 /**
- * What the Workbench shows and edits: the Design (saved as the Draft on every edit), the docked Image (kept for
- * the session only), the selected
- * Media and Tape type, copies, the latest status poll and Print. Components read the signals and call
+ * What the Workbench shows and edits: the Design (saved as the Draft on every edit, without the Images' pictures,
+ * which are kept for the session only), the selected Media and Tape type, copies, the latest status poll and Print. Components read the signals and call
  * the methods; nothing here touches the DOM, apart from the renderer's offscreen canvas on Print.
  */
 export class WorkbenchState {
   readonly design: Signal<Design>;
-  /** The one docked Image, until Images become Elements. Never part of the Draft. */
-  readonly image = signal<DesignImage | null>(null);
   readonly media = signal<Media>(MEDIA[0]);
   readonly tapeType = signal<TapeType>(TAPE_TYPES[0]);
   readonly copies = signal(MIN_COPIES);
   readonly poll = signal<PollResult>({ kind: 'pending' });
   /** True while the print upload is on its way. */
   readonly sending = signal(false);
-  /** The last file picked for the Image could not be read, until the next Image or edit. */
+  /** The last picture picked or dropped could not be read, until the next edit. */
   readonly imageUnreadable = signal(false);
   /** The API code of the last Print that was refused, until the next edit. */
   readonly printError = signal<string | null>(null);
@@ -76,12 +71,23 @@ export class WorkbenchState {
   readonly canRedo = this.history.canRedo;
   /** The selected Element, or `null`. */
   readonly selectedElement = computed<DesignElement | null>(() => this.design.value.elements.find((element) => element.id === this.selected.value) ?? null);
+  /** The Image the phone's Image sheet acts on: the selected Image, else the Design's only one, else `null`. */
+  readonly sheetImage = computed<ImageElement | null>(() => {
+    const selected = this.selectedElement.value;
+    if (selected?.kind === 'image') {
+      return selected;
+    }
+    const images = this.design.value.elements.filter((element) => element.kind === 'image');
+    return images.length === 1 ? images[0]! : null;
+  });
   /** Each laid-out Element's drawn box by id. */
   readonly drawnBoxes = computed(() => drawnBoxes(this.layout.value));
   /** A short message over the canvas, e.g. why a Locked Element didn't move; it goes by itself. */
   readonly toast = signal<MessageKey | null>(null);
   /** Counts the requests to start typing in the selected Text; the canvas then puts the caret in its box. */
   readonly typingRequest = signal(0);
+  /** The latest request to choose a picture for an Image, a new value each time; the canvas then opens the file picker. */
+  readonly pictureRequest = signal<{ readonly id: string } | null>(null);
 
   readonly printer = computed<PrinterKind>(() => (this.media.value.kind === 'tape' ? 'tape' : 'label'));
   readonly layout: ReadonlySignal<Layout>;
@@ -173,8 +179,6 @@ export class WorkbenchState {
   private snapshot: PrintSnapshot | null = null;
   private printedTimer: ReturnType<typeof setTimeout> | undefined;
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
-  /** The last Image drawn as dots, kept while picture, size and Photo stay the same. */
-  private dotsCache: { readonly key: readonly unknown[]; readonly mask: DotMask } | null = null;
   /** The Media the Design is made for, saved with it in the Draft. */
   private designMedia: Media;
 
@@ -190,7 +194,7 @@ export class WorkbenchState {
     this.design = signal<Design>(draft.design);
     this.designMedia = MEDIA.find((media) => media.id === draft.mediaId) ?? this.media.value;
     this.followMedia(this.media.value);
-    this.layout = computed(() => this.fitModel.layout(this.design.value, this.media.value, this.image.value));
+    this.layout = computed(() => this.fitModel.layout(this.design.value, this.media.value));
   }
 
   /** Changes the edited Text's content or formatting and saves the Draft. Typing in one Text is one Undo step. */
@@ -218,6 +222,19 @@ export class WorkbenchState {
   startTyping(): void {
     if (this.selectedElement.value?.kind === 'text') {
       this.typingRequest.value += 1;
+    }
+  }
+
+  /**
+   * A tap (or the second click of a double-click) on the selected Element: typing starts in a Text, and an empty
+   * Image slot asks for a picture.
+   */
+  tapSelected(): void {
+    const element = this.selectedElement.value;
+    if (element?.kind === 'image' && element.picture === undefined) {
+      this.pictureRequest.value = { id: element.id };
+    } else {
+      this.startTyping();
     }
   }
 
@@ -310,6 +327,44 @@ export class WorkbenchState {
     }
     this.edit({ elements: this.design.value.elements.filter((candidate) => candidate !== element) });
     this.select(null);
+  }
+
+  /** Adds an Image of a decoded picture on top, where new Elements go (centred on paper), and selects it. */
+  addImage(source: RgbaImage): void {
+    this.addElement({ ...newImage(this.freeId(), source, this.placement()), picture: new Picture(source) });
+  }
+
+  /**
+   * Puts a decoded picture in the Image with this id, filling an empty slot or replacing its picture; its box and
+   * Photo stay. Filling in, so a Locked Image takes it too.
+   */
+  setPicture(id: string, source: RgbaImage): void {
+    const image = this.imageById(id);
+    if (image !== null) {
+      this.replaceElement({ ...image, picture: new Picture(source) });
+    }
+  }
+
+  /** Remove picture: the Image with this id becomes an empty slot. */
+  removePicture(id: string): void {
+    const image = this.imageById(id);
+    if (image?.picture !== undefined) {
+      const { picture: _removed, ...slot } = image;
+      this.replaceElement(slot);
+    }
+  }
+
+  /** Photo (dithered) or Sharp, for the Image with this id; formatting, so a Locked Image takes it too. */
+  setImagePhoto(id: string, photo: boolean): void {
+    const image = this.imageById(id);
+    if (image !== null) {
+      this.replaceElement({ ...image, photo });
+    }
+  }
+
+  private imageById(id: string): ImageElement | null {
+    const element = this.design.value.elements.find((candidate) => candidate.id === id);
+    return element?.kind === 'image' ? element : null;
   }
 
   /** Solid, dashed or dotted, for the selected Line; formatting, so a Locked Line takes it too. */
@@ -407,12 +462,7 @@ export class WorkbenchState {
 
   /** Where new Elements go on the selected Media, around the ones already drawn. */
   private placement(): PlacementContext {
-    const { printableArea, image } = this.layout.value;
-    const boxes = [...this.drawnBoxes.value.values()];
-    if (image !== null) {
-      boxes.push({ x: image.x, y: image.y, w: image.width, h: image.height });
-    }
-    return { media: this.media.value, printableArea, boxes };
+    return { media: this.media.value, printableArea: this.layout.value.printableArea, boxes: [...this.drawnBoxes.value.values()] };
   }
 
   /** A warning chip was clicked: selects the first Element it names. */
@@ -436,7 +486,7 @@ export class WorkbenchState {
     this.edited();
   }
 
-  /** Any edit, to the Design or the Image: messages about the last one go. */
+  /** Any edit: messages about the last one go. */
   private edited(): void {
     this.imageUnreadable.value = false;
     this.printError.value = null;
@@ -469,47 +519,7 @@ export class WorkbenchState {
   }
 
 
-  /**
-   * Puts a decoded picture in as the Image. A new Image starts at the start of the Media, as tall as the
-   * band and cut sharp; a replaced one keeps its side, size and Photo.
-   */
-  addImage(source: RgbaImage): void {
-    const current = this.image.value;
-    this.image.value = current === null ? { source, side: 'left', heightMm: bandMm(this.media.value), photo: false } : { ...current, source };
-    this.edited();
-  }
-
-  editImage(changes: Partial<Omit<DesignImage, 'source'>>): void {
-    const current = this.image.value;
-    if (current !== null) {
-      this.image.value = { ...current, ...changes };
-      this.edited();
-    }
-  }
-
-  removeImage(): void {
-    this.image.value = null;
-    this.edited();
-  }
-
-  /**
-   * The Image as printer dots at its drawn size, for the preview, or `null` without one. Drawn again only
-   * when the picture, its size in dots or Photo change, so typing never redraws it.
-   */
-  imageDots(): DotMask | null {
-    const image = this.image.value;
-    const placed = this.layout.value.image;
-    if (image === null || placed === null) {
-      return null;
-    }
-    const key = [image.source, placed.widthDots, placed.heightDots, image.photo];
-    if (this.dotsCache === null || this.dotsCache.key.some((part, i) => part !== key[i])) {
-      this.dotsCache = { key, mask: toDots(image.source, placed.widthDots, placed.heightDots, image.photo) };
-    }
-    return this.dotsCache.mask;
-  }
-
-  /** A picked file was no image the browser could read: the Image stays as it was. */
+  /** A picked or dropped file was no image the browser could read: nothing changes. */
   rejectImage(): void {
     this.imageUnreadable.value = true;
   }
@@ -523,11 +533,6 @@ export class WorkbenchState {
     this.media.value = media;
     this.followMedia(media, true);
     this.printError.value = null;
-    // The Image shrinks to a narrower band, and stays that size when switching back.
-    const image = this.image.value;
-    if (image !== null && image.heightMm > bandMm(media)) {
-      this.image.value = { ...image, heightMm: bandMm(media) };
-    }
   }
 
   selectTapeType(tapeType: TapeType): void {
@@ -629,7 +634,7 @@ export class WorkbenchState {
     const tapeType = this.tapeType.value;
     let snapshot: PrintSnapshot;
     try {
-      const raster = rasterize(render(this.design.value, media, { measure: this.measure, image: this.image.value }).image);
+      const raster = rasterize(render(this.design.value, media, { measure: this.measure }).image);
       snapshot = {
         media,
         tapeType,

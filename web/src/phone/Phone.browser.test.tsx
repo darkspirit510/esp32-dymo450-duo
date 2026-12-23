@@ -134,24 +134,32 @@ describe('Sheets', () => {
     await expect.element(screen.getByRole('region', { name: 'Format' })).not.toBeInTheDocument();
   });
 
-  it('opens the Image sheet from the bottom bar: add, then position, height, Photo, Replace and Delete as labelled rows', async () => {
+  it('opens the Image sheet from the bottom bar: add, then Replace picture…, Remove picture and Sharp / Photo as labelled rows', async () => {
     const screen = await renderApp();
 
     await screen.getByRole('button', { name: 'Image', exact: true }).click();
     const sheet = screen.getByRole('region', { name: 'Image' });
-    await sheet.getByLabelText('Image…').upload(await pictureFile());
+    await sheet.getByLabelText('Choose picture…').upload(await pictureFile());
 
     await expect.element(screen.getByRole('img', { name: 'Image' })).toBeVisible();
-    for (const caption of ['Image position', 'Image height', 'Photo', 'Replace']) {
-      await expect.element(sheet.getByText(caption, { exact: true }).first()).toBeVisible();
+    for (const name of ['Remove picture', 'Sharp', 'Photo']) {
+      await expect.element(sheet.getByRole('button', { name })).toBeVisible();
     }
+    await expect.element(sheet.getByLabelText('Replace picture…')).toBeInTheDocument();
+    expect(sheet.element().textContent).not.toMatch(/Image position|Image height/);
     const targets = [...sheet.element().querySelectorAll('button, label.btn')].filter((element) => !element.matches('.sheet-close'));
-    expect(targets.length).toBeGreaterThanOrEqual(5);
+    expect(targets.length).toBeGreaterThanOrEqual(4);
     for (const target of targets) {
       expect(rect(target).height).toBeGreaterThanOrEqual(44);
     }
-    await sheet.getByRole('button', { name: 'Delete image' }).click();
+    await sheet.getByRole('button', { name: 'Photo' }).click();
+    await expect.element(sheet.getByRole('button', { name: 'Photo' })).toHaveAttribute('aria-pressed', 'true');
+
+    await sheet.getByRole('button', { name: 'Remove picture' }).click();
+
     await expect.element(screen.getByRole('img', { name: 'Image' })).not.toBeInTheDocument();
+    await expect.element(screen.getByText('Click or drop a picture')).toBeVisible();
+    await expect.element(sheet.getByLabelText('Choose picture…')).toBeInTheDocument();
   });
 
   it('lays Format out as labelled rows with 44 px targets, formatting the whole block', async () => {

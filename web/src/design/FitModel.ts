@@ -1,16 +1,16 @@
-import { imageDotSize } from '../image/imageDotSize.ts';
+import { containedDotSize } from '../image/containedDotSize.ts';
 import { alongImageablePoints, dpiOf, mediaDots } from '../media/dots.ts';
 import type { Media } from '../media/Media.ts';
 import type { Box } from './Box.ts';
 import type { Design } from './Design.ts';
-import type { DesignImage } from './DesignImage.ts';
+import type { ImageElement } from './ImageElement.ts';
+import type { ImageLayout } from './ImageLayout.ts';
 import type { LaidOutLine } from './LaidOutLine.ts';
 import { LineFit } from './LineFit.ts';
 import type { LineLayout } from './LineLayout.ts';
 import type { Layout } from './Layout.ts';
 import { WARNING_KINDS, type LayoutWarning, type WarningKind } from './LayoutWarning.ts';
-import type { PlacedImage } from './PlacedImage.ts';
-import { blockTopIn, CLIP_TOLERANCE_MM, TextFit } from './TextFit.ts';
+import { CLIP_TOLERANCE_MM, TextFit } from './TextFit.ts';
 import type { TextMeasure } from './TextMeasure.ts';
 
 const MM_PER_INCH = 25.4;
@@ -18,8 +18,6 @@ const MM_PER_PT = MM_PER_INCH / 72;
 
 /** The text frame is the printable band, inset this much at both ends along the Media. */
 export const TEXT_FRAME_INSET_MM = 2.6;
-/** Between an Image and the text beside it. */
-export const IMAGE_GAP_MM = 2;
 /**
  * Blank tape at each end, so each end's blank (padding + inset) is the printer's own leader, 75 lines at
  * 180 dpi = 10.6 mm. "Test Test Test" on 12 mm tape then comes out 68.6 mm long; DYMO Label v8 makes it 68.7 mm.
@@ -32,9 +30,8 @@ export const TAPE_MAX_MM = 3251.2;
  * The label-level layout of a Design on a Media: the Printable area, the inset guide, the tape length, the
  * extent, warnings and what blocks Print. It gives each Element room and asks its per-Element fit (`TextFit`,
  * `LineFit`) for the result, never looking inside it. A frame-following Text (`box: null`) gets the text frame,
- * which on Auto length tape hugs its widest line; a Text with a box gets that box. Until Images become
- * Elements, the session's one docked Image takes its end of the text frame. Pure: the only outside input is the
- * injected text measurement.
+ * which on Auto length tape hugs its widest line; a Text with a box gets that box, and so does an Image, whose
+ * picture is drawn contained and centred in it. Pure: the only outside input is the injected text measurement.
  */
 export class FitModel {
   private readonly textFit: TextFit;
@@ -46,7 +43,7 @@ export class FitModel {
     this.textFit = new TextFit(measurer);
   }
 
-  layout(design: Design, media: Media, image: DesignImage | null = null): Layout {
+  layout(design: Design, media: Media): Layout {
     const isTape = media.kind === 'tape';
     const textElements = design.elements.filter((element) => element.kind === 'text');
     const following = textElements.filter((text) => text.box === null);
@@ -56,23 +53,15 @@ export class FitModel {
     const band = [x0 * MM_PER_PT, x1 * MM_PER_PT] as const;
 
     const autoLength = isTape && design.tapeLength.mode === 'auto';
-    // The docked Image's gap is kept only beside frame-following text.
-    const empty = following.every((text) => text.text.trim() === '');
-
     const dots = mediaDots(media);
     const mmPerDot = MM_PER_INCH / dots.dpi;
-    // Never taller than the band; the tiny allowance keeps a whole band from rounding just below it.
-    const imageDots =
-      image === null ? null : imageDotSize(image.source, Math.min(image.heightMm / mmPerDot + 1e-9, dots.band), image.photo);
-    const imageWidth = (imageDots?.width ?? 0) * mmPerDot;
-    const imageHeight = (imageDots?.height ?? 0) * mmPerDot;
-    // What the Image takes from the text frame: its width, and the gap when there is text beside it.
-    const reserve = image === null ? 0 : imageWidth + (empty ? 0 : IMAGE_GAP_MM);
 
     const endSpace = TAPE_END_PADDING_MM + TEXT_FRAME_INSET_MM;
     // Paper: the frame keeps the larger unprintable end at both ends, so Centre centres on the label.
     const paperEnd = Math.max(alongStart, media.ppd.pageSize[1] - alongEnd) * MM_PER_PT + TEXT_FRAME_INSET_MM;
     let length: number;
+    // The length the frame-following Texts' own frame is worked out from: on Auto length, their text alone.
+    let textLength: number;
     // How wide Fit may make the frame-following Texts.
     let fitWidth: number;
     let hitMaximum = false;
@@ -80,47 +69,38 @@ export class FitModel {
       fitWidth = Infinity;
       // How wide each frame-following Text is with the width unlimited; the band stands in for its frame.
       const widest = Math.max(0, ...following.map((text) => this.textFit.fit(text, { frame: band, band, fitWidth }, media).blockWidth));
-      const wanted = widest + reserve + 2 * endSpace;
-      length = clamp(wanted, TAPE_MIN_MM, TAPE_MAX_MM);
+      const wanted = widest + 2 * endSpace;
+      textLength = clamp(wanted, TAPE_MIN_MM, TAPE_MAX_MM);
+      // Every Element with a box of its own is on the tape too, up to its right edge and the end space after it.
+      const reach = Math.max(0, ...design.elements.map((element) => (element.box === null ? 0 : element.box.x + element.box.w + endSpace)));
+      length = clamp(Math.max(wanted, reach), TAPE_MIN_MM, TAPE_MAX_MM);
       if (wanted > TAPE_MAX_MM) {
         hitMaximum = true;
-        fitWidth = TAPE_MAX_MM - 2 * endSpace - reserve;
+        fitWidth = TAPE_MAX_MM - 2 * endSpace;
       }
     } else if (isTape) {
       const asked = design.tapeLength.fixedCm * 10;
       length = Number.isFinite(asked) ? clamp(asked, TAPE_MIN_MM, TAPE_MAX_MM) : TAPE_MIN_MM;
-      fitWidth = length - 2 * endSpace - reserve;
+      textLength = length;
+      fitWidth = length - 2 * endSpace;
     } else {
       length = media.ppd.pageSize[1] * MM_PER_PT;
-      fitWidth = length - 2 * paperEnd - reserve;
+      textLength = length;
+      fitWidth = length - 2 * paperEnd;
     }
-    const contentFrame = isTape ? ([endSpace, length - endSpace] as const) : ([paperEnd, length - paperEnd] as const);
-    const frame = this.textFrame(image?.side ?? 'left', contentFrame, reserve);
+    const end = isTape ? endSpace : paperEnd;
+    const contentFrame = [end, textLength - end] as const;
 
     const texts = textElements.map((text) => {
       const box = text.box;
       if (box === null) {
-        return this.textFit.fit(text, { frame, band, fitWidth }, media);
+        return this.textFit.fit(text, { frame: contentFrame, band, fitWidth }, media);
       }
       return this.textFit.fit(text, { frame: [box.x, box.x + box.w], band: [box.y, box.y + box.h], fitWidth: box.w }, media);
     });
 
-    // Across, the Image follows the first frame-following Text's vertical alignment.
-    const imageAlign = following[0]?.verticalAlign ?? 'middle';
-    const placedImage: PlacedImage | null =
-      imageDots === null
-        ? null
-        : {
-            x: this.imageX(image?.side ?? 'left', empty, contentFrame, imageWidth),
-            y: blockTopIn(imageAlign, band, imageHeight),
-            width: imageWidth,
-            height: imageHeight,
-            widthDots: imageDots.width,
-            heightDots: imageDots.height,
-            clipped: imageWidth > contentFrame[1] - contentFrame[0] + CLIP_TOLERANCE_MM,
-          };
-
     const lines = design.elements.filter((element) => element.kind === 'line').map((line) => this.lineFit.fit(line, media));
+    const images = design.elements.filter((element) => element.kind === 'image').map((image) => this.imageFit(image, mmPerDot));
 
     const printableAlong = isTape ? ([0, length] as const) : ([alongStart * MM_PER_PT, alongEnd * MM_PER_PT] as const);
     const printableArea = span(printableAlong, band);
@@ -129,6 +109,7 @@ export class FitModel {
     const boxes = [
       ...texts.map((text) => ({ id: text.id, box: span(text.frame, text.band), inks: !text.empty })),
       ...lines.map((line): { id: string; box: Box; inks: boolean } => ({ id: line.id, box: line, inks: true })),
+      ...images.map((image) => ({ id: image.id, box: image, inks: image.picture !== null })),
     ].sort((a, b) => order.get(a.id)! - order.get(b.id)!);
 
     const named: Record<WarningKind, string[]> = {
@@ -141,47 +122,45 @@ export class FitModel {
 
     return {
       printableArea,
-      guide: span(contentFrame, band),
+      guide: span([end, length - end], band),
       // Nothing to print: no Element would put a single dot on the label.
-      empty: image === null && !boxes.some(({ box, inks }) => inks && overlaps(box, printableArea)),
+      empty: !boxes.some(({ box, inks }) => inks && overlaps(box, printableArea)),
       texts,
       lines,
+      images,
       band,
       contentFrame,
-      image: placedImage,
-      extent: this.extent(texts.flatMap((text) => text.lines), lines, placedImage, contentFrame),
+      extent: this.extent(texts.flatMap((text) => text.lines), [...lines, ...images], contentFrame),
       length,
       lengthDots: dots.pageLength ?? Math.round((length / MM_PER_INCH) * dpiOf(media)),
       warnings,
     };
   }
 
-  /** What the Image (and the gap) leave of the frame for the text. */
-  private textFrame(side: 'left' | 'right', contentFrame: readonly [number, number], reserve: number): readonly [number, number] {
-    const [start, end] = contentFrame;
-    return side === 'left' ? [Math.min(start + reserve, end), end] : [start, Math.max(end - reserve, start)];
-  }
-
-  /** Docked at its end beside text; centred along the frame on its own. */
-  private imageX(side: 'left' | 'right', alone: boolean, contentFrame: readonly [number, number], width: number): number {
-    const [start, end] = contentFrame;
-    if (alone) {
-      return start + (end - start - width) / 2;
+  /** An Image's picture contained and centred in its box, in whole dots; an empty slot draws none. */
+  private imageFit(image: ImageElement, mmPerDot: number): ImageLayout {
+    const { x, y, w, h } = image.box;
+    const picture = image.picture;
+    if (picture === undefined) {
+      return { id: image.id, x, y, w, h, picture: null };
     }
-    return side === 'left' ? start : end - width;
+    const size = containedDotSize(picture.source, { width: w / mmPerDot, height: h / mmPerDot }, image.photo);
+    const width = size.width * mmPerDot;
+    const height = size.height * mmPerDot;
+    return {
+      id: image.id,
+      x,
+      y,
+      w,
+      h,
+      picture: { x: x + (w - width) / 2, y: y + (h - height) / 2, width, height, widthDots: size.width, heightDots: size.height },
+    };
   }
 
-  private extent(
-    textLines: readonly LaidOutLine[],
-    lines: readonly LineLayout[],
-    image: PlacedImage | null,
-    contentFrame: readonly [number, number],
-  ): readonly [number, number] {
+  /** From the first to the last text line, Line or Image box along the Media, or the frame start when there is none. */
+  private extent(textLines: readonly LaidOutLine[], boxes: readonly Box[], contentFrame: readonly [number, number]): readonly [number, number] {
     const spans = textLines.filter((line) => line.width > 0).map((line) => [line.x, line.x + line.width] as const);
-    spans.push(...lines.map((line) => [line.x, line.x + line.w] as const));
-    if (image !== null) {
-      spans.push([image.x, image.x + image.width]);
-    }
+    spans.push(...boxes.map((box) => [box.x, box.x + box.w] as const));
     if (spans.length === 0) {
       return [contentFrame[0], contentFrame[0]];
     }

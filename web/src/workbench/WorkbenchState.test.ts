@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DeviceApi } from '../api/DeviceApi.ts';
 import type { DesignElement } from '../design/DesignElement.ts';
+import type { ImageElement } from '../design/ImageElement.ts';
 import type { TextMeasure } from '../design/TextMeasure.ts';
 import { NEW_TEXT_FORMAT, textTemplateText } from '../design/newDesign.ts';
 import { MEDIA, mediaById } from '../media/catalogue.ts';
@@ -39,15 +40,52 @@ function workbench(settings = new BrowserSettings(memoryStorage())): { state: Wo
 const PICTURE = { width: 10, height: 4, data: new Uint8ClampedArray(10 * 4 * 4) };
 const OTHER = { width: 3, height: 3, data: new Uint8ClampedArray(3 * 3 * 4) };
 
-// Printable bands: 12 mm tape 9.031 mm, the 28 × 89 mm address label 25.315 mm.
-describe('WorkbenchState Image', () => {
-  it('adds an Image at the start, as tall as the band, cut sharp', () => {
+/** The selected Element, as an Image. */
+function selectedImage(state: WorkbenchState): ImageElement {
+  const element = state.selectedElement.value;
+  if (element?.kind !== 'image') {
+    throw new Error('no Image selected');
+  }
+  return element;
+}
+
+// Printable areas: 12 mm tape 9.031 mm across, the 28 × 89 mm address label 81.534 × 25.315 mm from (5.842, 1.524).
+describe('WorkbenchState Images', () => {
+  const TAPE = mediaById('tape-12');
+  const PAPER = mediaById('paper-28x89');
+
+  it('adds an Image on paper centred on top, 20 mm tall at its picture\'s aspect ratio, sharp, unlocked and selected', () => {
     const { state } = workbench();
-    state.selectMedia(mediaById('tape-12'));
+    state.selectMedia(PAPER);
 
     state.addImage(PICTURE);
 
-    expect(state.image.value).toEqual({ source: PICTURE, side: 'left', heightMm: expect.closeTo(9.031, 3), photo: false });
+    const image = selectedImage(state);
+    expect(state.design.value.elements.at(-1)).toBe(image);
+    expect(image).toMatchObject({ kind: 'image', locked: false, photo: false });
+    expect(image.picture?.source).toBe(PICTURE);
+    expect(image.box).toEqual({ x: expect.closeTo(21.609), y: expect.closeTo(4.1815), w: expect.closeTo(50), h: expect.closeTo(20) });
+  });
+
+  it('appends an Image on tape, as tall as the band', () => {
+    const { state } = workbench();
+    state.selectMedia(TAPE);
+    state.addLine();
+    const line = state.selectedElement.value!.box!;
+
+    state.addImage(PICTURE);
+
+    expect(selectedImage(state).box).toEqual({ x: line.x + line.w + 2, y: expect.closeTo(1.552), w: expect.closeTo(22.578), h: expect.closeTo(9.031) });
+  });
+
+  it('adds several Images, each with its own picture', () => {
+    const { state } = workbench();
+
+    state.addImage(PICTURE);
+    state.addImage(OTHER);
+
+    const images = state.design.value.elements.filter((element) => element.kind === 'image');
+    expect(images.map((image) => image.picture?.source)).toEqual([PICTURE, OTHER]);
   });
 
   it('prints an Image without text', () => {
@@ -58,45 +96,122 @@ describe('WorkbenchState Image', () => {
     expect(state.layout.value.empty).toBe(false);
   });
 
-  it('keeps side, size and Photo when the Image is replaced', () => {
+  it('prints nothing for an empty slot, and fills it with a picture, keeping its box and Photo', () => {
     const { state } = workbench();
-    state.selectMedia(mediaById('paper-28x89'));
     state.addImage(PICTURE);
-    state.editImage({ side: 'right', heightMm: 12, photo: true });
+    state.setImagePhoto(state.selected.value!, true);
+    state.removePicture(state.selected.value!);
+    const slot = selectedImage(state);
+
+    expect(slot.picture).toBeUndefined();
+    expect(state.layout.value.empty).toBe(true);
+
+    state.setPicture(slot.id, OTHER);
+
+    expect(selectedImage(state)).toMatchObject({ box: slot.box, photo: true });
+    expect(selectedImage(state).picture?.source).toBe(OTHER);
+    expect(state.layout.value.empty).toBe(false);
+  });
+
+  it('fills, empties and formats a Locked Image, which is still kept in place', () => {
+    const { state } = workbench();
+    state.addImage(PICTURE);
+    state.toggleLock();
+
+    state.setPicture(selectedImage(state).id, OTHER);
+    state.setImagePhoto(state.selected.value!, true);
+
+    expect(selectedImage(state)).toMatchObject({ locked: true, photo: true });
+    expect(selectedImage(state).picture?.source).toBe(OTHER);
+  });
+
+  it('shares the picture with a duplicate', () => {
+    const { state } = workbench();
+    state.addImage(PICTURE);
+    const original = selectedImage(state);
+
+    state.duplicate();
+
+    expect(selectedImage(state).id).not.toBe(original.id);
+    expect(selectedImage(state).picture).toBe(original.picture);
+  });
+
+  it('takes an added Image back with Undo, and brings its picture back with Redo', () => {
+    const { state } = workbench();
+    state.addImage(PICTURE);
+
+    state.undo();
+
+    expect(state.design.value.elements.some((element) => element.kind === 'image')).toBe(false);
+
+    state.redo();
+
+    expect(state.design.value.elements.find((element) => element.kind === 'image')).toMatchObject({ picture: { source: PICTURE } });
+  });
+
+  it('never saves a picture in the Draft: after a reload each Image is an empty slot with its box and Photo', () => {
+    const { state, settings } = workbench();
+    state.selectMedia(PAPER);
+    state.addImage(PICTURE);
+    state.setImagePhoto(state.selected.value!, true);
+    const { id, box } = selectedImage(state);
+
+    const reloaded = new WorkbenchState({} as DeviceApi, settings, fakeMeasure);
+    reloaded.selectMedia(PAPER);
+
+    expect(reloaded.design.value.elements.find((element) => element.id === id)).toEqual({ id, kind: 'image', box, locked: false, photo: true });
+    expect(JSON.stringify(settings.draft(PAPER))).not.toContain('picture');
+  });
+
+  it('opens the file picker on a tap on the selected empty slot, and starts typing on a tap on the selected Text', () => {
+    const { state } = workbench();
+    state.addImage(PICTURE);
+    state.tapSelected();
+
+    expect(state.pictureRequest.value).toBeNull();
+
+    state.removePicture(state.selected.value!);
+    state.tapSelected();
+
+    expect(state.pictureRequest.value).toEqual({ id: state.selected.value });
+    expect(state.typingRequest.value).toBe(0);
+
+    state.select(state.text.value.id);
+    state.tapSelected();
+
+    expect(state.typingRequest.value).toBe(1);
+  });
+
+  it("gives the phone's Image sheet the selected Image, else the only one, else none", () => {
+    const { state } = workbench();
+
+    expect(state.sheetImage.value).toBeNull();
+
+    state.addImage(PICTURE);
+    const first = state.selected.value;
+    state.select(null);
+
+    expect(state.sheetImage.value?.id).toBe(first);
 
     state.addImage(OTHER);
+    state.select(null);
 
-    expect(state.image.value).toEqual({ source: OTHER, side: 'right', heightMm: 12, photo: true });
+    expect(state.sheetImage.value).toBeNull();
+
+    state.select(first);
+
+    expect(state.sheetImage.value?.id).toBe(first);
   });
 
-  it('deletes the Image', () => {
+  it('says when a file is no image it can read, adding and changing nothing', () => {
     const { state } = workbench();
     state.addImage(PICTURE);
-
-    state.removeImage();
-
-    expect(state.image.value).toBeNull();
-  });
-
-  it('never saves the Image in the Draft, while still saving the text', () => {
-    const { state, settings } = workbench();
-    state.editText({ text: 'Box 3' });
-
-    state.addImage(PICTURE);
-    state.editImage({ photo: true });
-
-    expect(settings.draft(state.media.value).design.elements).toEqual([expect.objectContaining({ text: 'Box 3' })]);
-    expect(JSON.stringify(settings.draft(state.media.value))).not.toContain('source');
-  });
-
-  it('says when a file is no image it can read, keeping the Image it has', () => {
-    const { state } = workbench();
-    state.addImage(PICTURE);
+    const before = state.design.value;
 
     state.rejectImage();
 
     expect(state.imageUnreadable.value).toBe(true);
-    expect(state.image.value?.source).toBe(PICTURE);
+    expect(state.design.value).toBe(before);
   });
 
   it('forgets the unreadable message with the next Image or edit', () => {
@@ -110,52 +225,6 @@ describe('WorkbenchState Image', () => {
     state.editText({ text: 'x' });
 
     expect(state.imageUnreadable.value).toBe(false);
-  });
-
-  it('shrinks the Image to a narrower band on a Media switch and does not grow it back', () => {
-    const { state } = workbench();
-    state.selectMedia(mediaById('paper-28x89'));
-    state.addImage(PICTURE);
-    state.editImage({ heightMm: 20 });
-
-    state.selectMedia(mediaById('tape-12'));
-
-    expect(state.image.value?.heightMm).toBeCloseTo(9.031, 3);
-
-    state.selectMedia(mediaById('paper-28x89'));
-
-    expect(state.image.value?.heightMm).toBeCloseTo(9.031, 3);
-  });
-
-  it('draws the Image as dots at its drawn size, and only again when that changes', () => {
-    const { state } = workbench();
-    state.selectMedia(mediaById('tape-12'));
-    state.addImage(PICTURE);
-
-    const dots = state.imageDots();
-    state.editText({ text: 'Typing does not redraw it' });
-
-    expect(dots).toMatchObject({ width: 160, height: 64 });
-    expect(state.imageDots()).toBe(dots);
-
-    state.editImage({ photo: true });
-
-    expect(state.imageDots()).not.toBe(dots);
-  });
-
-  it('has no dots without an Image', () => {
-    expect(workbench().state.imageDots()).toBeNull();
-  });
-
-  it('keeps the size on a Media switch when it fits', () => {
-    const { state } = workbench();
-    state.selectMedia(mediaById('paper-28x89'));
-    state.addImage(PICTURE);
-    state.editImage({ heightMm: 6 });
-
-    state.selectMedia(mediaById('tape-12'));
-
-    expect(state.image.value?.heightMm).toBe(6);
   });
 });
 
@@ -498,18 +567,17 @@ describe('WorkbenchState Line controls', () => {
 });
 
 describe('WorkbenchState new Elements on tape', () => {
-  it('appends a new Text after the docked Image too', () => {
+  it('appends a new Text after an Image', () => {
     const { state } = workbench();
     state.selectMedia(mediaById('tape-12'));
-    state.editText({ text: 'Fach' });
     state.addImage(PICTURE);
-    state.editImage({ side: 'right' });
-    const image = state.layout.value.image!;
+    const image = selectedImage(state).box;
 
     state.addText();
 
-    expect(state.selectedElement.value?.box?.x).toBeCloseTo(image.x + image.width + 2);
+    expect(state.selectedElement.value?.box?.x).toBeCloseTo(image.x + image.w + 2);
   });
+
 });
 
 describe('WorkbenchState Undo and Redo', () => {

@@ -5,6 +5,7 @@ import { useI18n } from '../i18n/I18nContext.ts';
 import { handlesFor, isCorner, moveBox, resizeBox, type Handle } from './dragBox.ts';
 import { Icon } from './Icon.tsx';
 import { pxRect } from './pxRect.ts';
+import { readPicture } from './readPicture.ts';
 import { snapMove, snapResize, snapTargets, snapToleranceMm, type Snapped, type SnapTargets } from './snap.ts';
 import type { WorkbenchState } from './WorkbenchState.ts';
 
@@ -34,8 +35,9 @@ interface SelectionLayerProps {
 /**
  * Over the label, in list order (last on top): an invisible hit area per Element, the selection frame and the
  * pink snapping guides. Pressing an Element selects it, dragging moves it, a handle resizes it; a tap on the
- * selected Text starts typing. A Locked Element shows a dashed grey frame with a padlock badge and no handles,
- * and a drag on it moves nothing but shows the toast. Alt bypasses snapping. Never printed.
+ * selected Text starts typing, one on a selected empty Image slot opens the file picker. A Locked Element shows a dashed grey frame with a padlock badge and no handles,
+ * and a drag on it moves nothing but shows the toast. Alt bypasses snapping. A picture dropped on an Image goes
+ * into it. Never printed.
  */
 export function SelectionLayer({ state, s, acrossMm, manipulate, typing, edited }: SelectionLayerProps) {
   const t = useI18n();
@@ -106,7 +108,7 @@ export function SelectionLayer({ state, s, acrossMm, manipulate, typing, edited 
       stop();
       setGuides(null);
       if (!dragging && wasSelected && handle === null && ended.type === 'pointerup') {
-        state.startTyping();
+        state.tapSelected();
       }
     };
     window.addEventListener('pointermove', move);
@@ -133,6 +135,16 @@ export function SelectionLayer({ state, s, acrossMm, manipulate, typing, edited 
               touchAction: manipulate ? undefined : 'pan-x pan-y',
             }}
             onPointerDown={(event) => press(event, element, null)}
+            {...(element.kind === 'image' && {
+              // A picture dropped on an Image fills its slot or replaces its picture, and selects it.
+              onDragOver: (event: DragEvent) => event.preventDefault(),
+              onDrop: (event: DragEvent) => {
+                event.preventDefault();
+                event.stopPropagation();
+                state.select(element.id);
+                void readPicture(event.dataTransfer?.files[0], state, (source) => state.setPicture(element.id, source));
+              },
+            })}
           />
         );
       })}
