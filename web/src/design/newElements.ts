@@ -1,5 +1,7 @@
 import type { Media } from '../media/Media.ts';
+import type { DotSize } from '../image/DotSize.ts';
 import type { Box } from './Box.ts';
+import type { ImageElement } from './ImageElement.ts';
 import { LINE_THICKNESS_MM, type LineElement } from './LineElement.ts';
 import { NEW_TEXT_FORMAT } from './newDesign.ts';
 import type { TextElement } from './TextElement.ts';
@@ -12,6 +14,8 @@ const TAPE_LEAD_IN_MM = 10.5;
 const DUPLICATE_OFFSET_MM = 2;
 const NEW_TEXT_MM = { w: 40, h: 10 };
 const NEW_LINE_LENGTH_MM = 30;
+/** A new Image on paper is at most this tall. */
+const NEW_IMAGE_MAX_MM = 20;
 
 /** Where a new Element can go: the Media, its Printable area and the drawn boxes of the Elements already there. */
 export interface PlacementContext {
@@ -39,6 +43,24 @@ export function newLine(id: string, context: PlacementContext): LineElement {
   const box =
     context.media.kind === 'tape' ? { ...size, x: appendX(context), y: area.y + (area.h - size.h) / 2 } : centred(size, area);
   return { id, kind: 'line', box, locked: false, orientation: 'horizontal', style: 'solid' };
+}
+
+/**
+ * A new Image, cut sharp, at the aspect ratio of its picture (`picture` in pixels): on paper at most 20 mm tall
+ * and centred in the Printable area, scaled down to fit it; on tape filling the band, appended. Its picture is
+ * put in by the caller.
+ */
+export function newImage(id: string, picture: DotSize, context: PlacementContext): ImageElement {
+  const aspect = picture.width / picture.height;
+  const area = context.printableArea;
+  let box: Box;
+  if (context.media.kind === 'tape') {
+    box = { x: appendX(context), y: area.y, w: area.h * aspect, h: area.h };
+  } else {
+    const h = Math.min(NEW_IMAGE_MAX_MM, area.h, area.w / aspect);
+    box = centred({ w: h * aspect, h }, area);
+  }
+  return { id, kind: 'image', box, locked: false, photo: false };
 }
 
 /** Where a duplicate of `box` goes: 2 mm right and down, clamped into the Printable area; on tape it is appended. */

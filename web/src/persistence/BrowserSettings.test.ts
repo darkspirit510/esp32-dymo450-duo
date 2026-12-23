@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Design } from '../design/Design.ts';
 import type { TextElement } from '../design/TextElement.ts';
 import { freshDesign } from '../design/newDesign.ts';
+import { Picture } from '../design/Picture.ts';
 import { mediaById } from '../media/catalogue.ts';
 import { BrowserSettings } from './BrowserSettings.ts';
 
@@ -128,6 +129,16 @@ describe('Draft', () => {
 
     const stored = JSON.parse(storage().getItem(DRAFT_KEY) ?? 'null') as Record<string, unknown>;
     expect(stored).toEqual({ version: 2, media: 'paper-28x89', tapeLength: SAVED.tapeLength, elements: SAVED.elements });
+  });
+
+  it('never stores a picture: an Image is kept as an empty slot with its box and Photo', () => {
+    const storage = memoryStorage();
+    const picture = new Picture({ width: 1, height: 1, data: new Uint8ClampedArray(4) });
+    const filled = { ...SAVED, elements: SAVED.elements.map((element) => (element.kind === 'image' ? { ...element, picture } : element)) };
+    new BrowserSettings(storage).saveDraft(filled, PAPER);
+
+    expect(storage().getItem(DRAFT_KEY)).not.toContain('picture');
+    expect(new BrowserSettings(storage).draft(PAPER).design).toEqual(SAVED);
   });
 
   it('keeps the frame-following box of the Text Template', () => {

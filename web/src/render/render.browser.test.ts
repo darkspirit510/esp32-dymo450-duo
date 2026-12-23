@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { GoldenFile } from '../../tests/GoldenFile.ts';
 import type { Design } from '../design/Design.ts';
-import type { DesignImage } from '../design/DesignImage.ts';
+import type { ImageElement } from '../design/ImageElement.ts';
+import { Picture } from '../design/Picture.ts';
 import type { DesignElement } from '../design/DesignElement.ts';
 import type { LineElement } from '../design/LineElement.ts';
 import { followMedia, NEW_TAPE_LENGTH, NEW_TEXT_FORMAT, type TextFormat } from '../design/newDesign.ts';
@@ -78,47 +79,43 @@ function source(rows: readonly string[]) {
 
 const DOTS_PER_MM_TAPE = 180 / 25.4;
 
-/** A docked Image at the start, as tall as the band allows, cut sharp. */
-function docked(picture: DesignImage['source']): DesignImage {
-  return { source: picture, side: 'left', heightMm: 100, photo: false };
+/** An Image of `pixels` in `box`, cut sharp; without pixels an empty slot. */
+function image(id: string, box: ImageElement['box'], pixels: readonly string[] | null): ImageElement {
+  const slot: ImageElement = { id, kind: 'image', box, locked: false, photo: false };
+  return pixels === null ? slot : { ...slot, picture: new Picture(source(pixels)) };
 }
 
-describe('render with an Image', () => {
-  it('draws the Image on whole dots where the layout places it', () => {
-    // Black then white pixel across 12 mm tape: each becomes a 64 × 64 dot block.
-    const label = render(design({}), mediaById('tape-12'), { image: docked(source(['#.'])) });
-    const raster = rasterize(label.image);
-    const start = Math.round(label.layout.image!.x * DOTS_PER_MM_TAPE);
+/** 12 mm tape's printable band across, in mm. */
+const TAPE_BAND = [4.4 * (25.4 / 72), 30 * (25.4 / 72)] as const;
 
+describe('render with Images', () => {
+  it('draws the picture on whole dots, contained and centred in its box', () => {
+    // A black then a white pixel across the band: each becomes a 64 × 64 dot block, centred in a 30 mm box.
+    const box = { x: 20, y: TAPE_BAND[0], w: 30, h: TAPE_BAND[1] - TAPE_BAND[0] };
+    const label = render(onTape(image('i', box, ['#.'])), mediaById('tape-12'));
+    const raster = rasterize(label.image);
+    const start = Math.round(label.layout.images[0]!.picture!.x * DOTS_PER_MM_TAPE);
+
+    expect(start).toBe(Math.round((20 + (30 - 128 / DOTS_PER_MM_TAPE) / 2) * DOTS_PER_MM_TAPE));
     expect(blackRows(raster)).toEqual(Array.from({ length: 64 }, (_, i) => start + i));
     expect(Array.from({ length: 64 }, (_, dot) => raster.isBlack(start, dot)).every(Boolean)).toBe(true);
   });
 
-  it('clips an Image wider than the frame at the frame', () => {
-    const label = render(
-      design(fixed(4)),
-      mediaById('tape-12'),
-      { image: docked(source(['#'.repeat(40)])) },
-    );
-    const rows = blackRows(rasterize(label.image));
+  it('knocks out what lies below with the white of its picture', () => {
+    const cut = line('cut', { x: 20, y: 5, w: 40, h: 1 });
+    const white = image('i', { x: 30, y: TAPE_BAND[0], w: 10, h: TAPE_BAND[1] - TAPE_BAND[0] }, ['.']);
+    const below = blackRows(rasterize(render(onTape(white, cut), mediaById('tape-12')).image));
+    const above = blackRows(rasterize(render(onTape(cut, white), mediaById('tape-12')).image));
 
-    expect(rows.length).toBeGreaterThan(100);
-    expect(Math.min(...rows)).toBeGreaterThanOrEqual(Math.floor(label.layout.contentFrame[0] * DOTS_PER_MM_TAPE));
-    expect(Math.max(...rows)).toBeLessThanOrEqual(Math.ceil(label.layout.contentFrame[1] * DOTS_PER_MM_TAPE));
+    expect(below).toHaveLength(Math.round(40 * DOTS_PER_MM_TAPE));
+    // The white picture is a 64 dot square centred in its 10 mm box.
+    expect(above).toHaveLength(below.length - 64);
   });
 
-  it('draws the text beside the Image, after the gap', () => {
-    const label = render(
-      design({ text: 'Test' }),
-      mediaById('tape-12'),
-      { image: docked(source(['#'])) },
-    );
-    const rows = blackRows(rasterize(label.image));
-    const imageEnd = Math.round((label.layout.image!.x + label.layout.image!.width) * DOTS_PER_MM_TAPE);
+  it('prints nothing for an empty slot', () => {
+    const slot = image('i', { x: 20, y: TAPE_BAND[0], w: 30, h: 8 }, null);
 
-    expect(rows.filter((row) => row < imageEnd)).toHaveLength(64);
-    expect(rows.filter((row) => row >= imageEnd + Math.floor(2 * DOTS_PER_MM_TAPE)).length).toBeGreaterThan(40);
-    expect(rows.filter((row) => row >= imageEnd && row < imageEnd + Math.floor(2 * DOTS_PER_MM_TAPE))).toEqual([]);
+    expect(blackRows(rasterize(render(onTape(slot), mediaById('tape-12')).image))).toEqual([]);
   });
 });
 

@@ -28,7 +28,16 @@ const DRAFT_VERSION = 2;
 const V1 = 1;
 
 export function serializeDraft(design: Design, media: Media): string {
-  return JSON.stringify({ version: DRAFT_VERSION, media: media.id, tapeLength: design.tapeLength, elements: design.elements });
+  return JSON.stringify({ version: DRAFT_VERSION, media: media.id, tapeLength: design.tapeLength, elements: design.elements.map(withoutPicture) });
+}
+
+/** An Image as the empty slot the Draft keeps; other Elements as they are. */
+function withoutPicture(element: DesignElement): DesignElement {
+  if (element.kind !== 'image' || element.picture === undefined) {
+    return element;
+  }
+  const { picture: _session, ...slot } = element;
+  return slot;
 }
 
 /** The stored Draft, or `current`'s fresh Design. A v1 Draft, and a single Text whose Media is gone, take `current`. */

@@ -1,7 +1,7 @@
 import type { Box } from './Box.ts';
 import type { LayoutWarning } from './LayoutWarning.ts';
 import type { LineLayout } from './LineLayout.ts';
-import type { PlacedImage } from './PlacedImage.ts';
+import type { ImageLayout } from './ImageLayout.ts';
 import type { TextLayout } from './TextLayout.ts';
 
 
@@ -10,12 +10,14 @@ import type { TextLayout } from './TextLayout.ts';
  * `x` runs along the Media from its leading edge, `y` across it from its edge.
  */
 export interface Layout {
-  /** No Text with more than whitespace and no Image: nothing to print. */
+  /** No Element would put a single dot on the label: nothing to print. */
   readonly empty: boolean;
   /** Every Text Element, fitted in its box, in list order. */
   readonly texts: readonly TextLayout[];
   /** Every Line as drawn, in list order. */
   readonly lines: readonly LineLayout[];
+  /** Every Image with its picture placed in its box, in list order. */
+  readonly images: readonly ImageLayout[];
   /**
    * What the Printer can print on, clipping every Element: across, the printable band; along, the paper's
    * imageable length or the whole tape length. Anything outside it is not printed.
@@ -25,12 +27,10 @@ export interface Layout {
   readonly guide: Box;
   /** The printable band across the Media, `[y0, y1]`. */
   readonly band: readonly [number, number];
-  /** The band inset at both ends along the Media: the frame-following Text and the docked Image are clipped to it. */
+  /** The band inset at both ends along the Media: the frame of a frame-following Text. */
   readonly contentFrame: readonly [number, number];
-  /** The docked Image as placed, or `null` without one. */
-  readonly image: PlacedImage | null;
   /**
-   * Along the Media, from the first to the last thing drawn (text lines and Image), before clipping;
+   * Along the Media, from the first to the last thing drawn (text lines, Lines and Image boxes), before clipping;
    * it reaches past the label where content overflows. `[x0, x0]` at the frame start when nothing is.
    */
   readonly extent: readonly [number, number];

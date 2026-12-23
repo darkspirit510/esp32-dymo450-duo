@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mediaById } from '../media/catalogue.ts';
-import { duplicateBox, newLine, newText } from './newElements.ts';
+import { duplicateBox, newImage, newLine, newText } from './newElements.ts';
 import { NEW_TEXT_FORMAT } from './newDesign.ts';
 
 const ADDRESS = mediaById('paper-28x89');
@@ -55,6 +55,35 @@ describe('newLine', () => {
     expect(line.box.y).toBeCloseTo(5.75);
     expect(line.box.w).toBe(30);
     expect(line.box.h).toBe(0.5);
+  });
+});
+
+describe('newImage', () => {
+  // A 3 : 1 picture.
+  const picture = { width: 30, height: 10 };
+
+  it('lands centred in the printable area on paper, 20 mm tall at its picture\'s aspect ratio, unlocked and sharp', () => {
+    const image = newImage('e2', picture, { media: ADDRESS, printableArea: paperArea, boxes: [] });
+
+    expect(image).toEqual({ id: 'e2', kind: 'image', locked: false, photo: false, box: expect.any(Object) });
+    expect(image.box.w).toBeCloseTo(60);
+    expect(image.box.h).toBeCloseTo(20);
+    expect(image.box.x).toBeCloseTo(16.609);
+    expect(image.box.y).toBeCloseTo(4.1815);
+  });
+
+  it('is scaled down, keeping its aspect ratio, to a small printable area', () => {
+    // 12 mm wide holds the 3 : 1 picture only 4 mm tall.
+    const narrow = { x: 1, y: 1, w: 12, h: 6 };
+    const image = newImage('e2', picture, { media: ADDRESS, printableArea: narrow, boxes: [] });
+
+    expect(image.box).toEqual({ x: 1, y: 2, w: 12, h: 4 });
+  });
+
+  it('on tape fills the band 2 mm after the right-most Element, at its aspect ratio', () => {
+    const image = newImage('e3', picture, { media: TAPE, printableArea: tapeArea, boxes: [{ x: 10.5, y: 2, w: 20, h: 5 }] });
+
+    expect(image.box).toEqual({ x: 32.5, y: 1.4845, w: expect.closeTo(27.093), h: 9.031 });
   });
 });
 

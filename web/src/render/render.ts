@@ -1,12 +1,12 @@
 import type { Design } from '../design/Design.ts';
-import type { DesignImage } from '../design/DesignImage.ts';
 import { FitModel } from '../design/FitModel.ts';
+import type { ImageElement } from '../design/ImageElement.ts';
+import type { ImageLayout } from '../design/ImageLayout.ts';
 import type { LineLayout } from '../design/LineLayout.ts';
 import type { TextElement } from '../design/TextElement.ts';
 import type { TextLayout } from '../design/TextLayout.ts';
 import type { TextMeasure } from '../design/TextMeasure.ts';
 import { paintDots } from '../image/paintDots.ts';
-import { toDots } from '../image/toDots.ts';
 import type { Media } from '../media/Media.ts';
 import { rasterGeometry } from '../raster/geometry.ts';
 import { CanvasTextMeasure } from './CanvasTextMeasure.ts';
@@ -23,13 +23,11 @@ let sharedMeasure: TextMeasure | undefined;
 /**
  * Draws a Design on a Media at the printer's resolution: 180 dpi over the whole tape length,
  * 300 dpi over the paper's imageable area, so the raster is the Printable area and nothing outside it prints.
- * Its Elements are laid out by the FitModel and painted in list order, last on top. The docked Image, until
- * Images become Elements, is drawn first, dot for dot at its place, clipped at the frame. The bundled fonts
- * must be loaded first.
+ * Its Elements are laid out by the FitModel and painted in list order, last on top. The bundled fonts must be
+ * loaded first.
  */
-export function render(design: Design, media: Media, options: { readonly measure?: TextMeasure; readonly image?: DesignImage | null } = {}): RenderedLabel {
-  const image = options.image ?? null;
-  const layout = new FitModel(options.measure ?? (sharedMeasure ??= new CanvasTextMeasure())).layout(design, media, image);
+export function render(design: Design, media: Media, options: { readonly measure?: TextMeasure } = {}): RenderedLabel {
+  const layout = new FitModel(options.measure ?? (sharedMeasure ??= new CanvasTextMeasure())).layout(design, media);
   const geometry = rasterGeometry(media, layout);
   const context = new OffscreenCanvas(geometry.rows, geometry.width).getContext('2d', { willReadFrequently: true });
   if (context === null) {
@@ -40,22 +38,9 @@ export function render(design: Design, media: Media, options: { readonly measure
   const x = (mm: number) => mm * pxPerMm - geometry.alongStart;
   const y = (mm: number) => mm * pxPerMm - geometry.acrossStart;
 
-  if (image !== null && layout.image !== null) {
-    const placed = layout.image;
-    const mask = toDots(image.source, placed.widthDots, placed.heightDots, image.photo);
-    const dots = new OffscreenCanvas(mask.width, mask.height);
-    dots.getContext('2d')?.putImageData(new ImageData(paintDots(mask, '#000000'), mask.width, mask.height), 0, 0);
-    context.save();
-    context.beginPath();
-    context.rect(x(layout.contentFrame[0]), 0, (layout.contentFrame[1] - layout.contentFrame[0]) * pxPerMm, geometry.width);
-    context.clip();
-    // On whole dots, so every pixel of the Image prints as the same block of dots.
-    context.drawImage(dots, Math.round(x(placed.x)), Math.round(y(placed.y)));
-    context.restore();
-  }
-
   const texts = new Map(layout.texts.map((laidOut) => [laidOut.id, laidOut]));
   const lines = new Map(layout.lines.map((laidOut) => [laidOut.id, laidOut]));
+  const images = new Map(layout.images.map((laidOut) => [laidOut.id, laidOut]));
   // In list order, last on top.
   for (const element of design.elements) {
     if (element.kind === 'text') {
@@ -67,6 +52,11 @@ export function render(design: Design, media: Media, options: { readonly measure
       const laidOut = lines.get(element.id);
       if (laidOut !== undefined) {
         drawLine(context, laidOut, x, y, pxPerMm);
+      }
+    } else if (element.kind === 'image') {
+      const laidOut = images.get(element.id);
+      if (laidOut !== undefined) {
+        drawImage(context, element, laidOut, x, y);
       }
     }
   }
@@ -137,4 +127,23 @@ function drawLine(context: OffscreenCanvasRenderingContext2D, line: LineLayout, 
       context.fillRect(edge, at, t, run);
     }
   }
+}
+
+/**
+ * An Image's picture dot for dot at its place, on whole dots so every pixel prints as the same block of dots. Its
+ * white dots are painted too, knocking out what lies below. An empty slot draws nothing.
+ */
+function drawImage(context: OffscreenCanvasRenderingContext2D, image: ImageElement, laidOut: ImageLayout, x: ToPx, y: ToPx): void {
+  const placed = laidOut.picture;
+  if (image.picture === undefined || placed === null) {
+    return;
+  }
+  const mask = image.picture.dots({ width: placed.widthDots, height: placed.heightDots }, image.photo);
+  const dots = new OffscreenCanvas(mask.width, mask.height);
+  dots.getContext('2d')?.putImageData(new ImageData(paintDots(mask, '#000000'), mask.width, mask.height), 0, 0);
+  const left = Math.round(x(placed.x));
+  const top = Math.round(y(placed.y));
+  context.fillStyle = '#fff';
+  context.fillRect(left, top, mask.width, mask.height);
+  context.drawImage(dots, left, top);
 }
