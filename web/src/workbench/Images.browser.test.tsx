@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DesignElement } from '../design/DesignElement.ts';
 import type { ImageElement } from '../design/ImageElement.ts';
+import { page } from 'vitest/browser';
 import { NEW_TAPE_LENGTH } from '../design/newDesign.ts';
 import { loadBundledFonts } from '../fonts/loadBundledFonts.ts';
 import { mediaById } from '../media/catalogue.ts';
@@ -153,6 +154,31 @@ describe('An empty slot', () => {
     tap(hit('logo'));
 
     await expect.poll(() => opened.mock.contexts.filter((input) => input instanceof HTMLInputElement && input.type === 'file').length).toBe(1);
+  });
+
+  it('opens the file picker only once per click, not again when the canvas is drawn anew', async () => {
+    await openWith(slot);
+    const opened = vi.spyOn(HTMLInputElement.prototype, 'click');
+    tap(hit('logo'));
+    tap(hit('logo'));
+    expect(opened).toHaveBeenCalledTimes(1);
+
+    // The phone layout and back draw a new canvas.
+    await page.viewport(390, 844);
+    await expect.poll(() => document.querySelector('.phone')).not.toBeNull();
+    await page.viewport(1280, 800);
+    await expect.poll(() => document.querySelector('.workbench')).not.toBeNull();
+
+    expect(opened).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves a text dropped on the label text to the browser', async () => {
+    const screen = await renderApp();
+    const textarea = screen.getByRole('textbox', { name: 'Label text' }).element();
+    const transfer = new DataTransfer();
+    transfer.setData('text/plain', 'Box 3');
+
+    expect(textarea.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }))).toBe(true);
   });
 
   it('is what Remove picture leaves of an Image', async () => {

@@ -61,13 +61,18 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
   // Open the file picker when a selected empty slot asks for a picture; what is picked goes into that slot.
   const picker = useRef<HTMLInputElement>(null);
   const pictureFor = useRef<string | null>(null);
-  const pictureRequest = state.pictureRequest.value;
   useEffect(() => {
-    if (pictureRequest !== null) {
-      pictureFor.current = pictureRequest.id;
-      picker.current?.click();
-    }
-  }, [pictureRequest]);
+    let current = state.pictureRequest.peek();
+    // Subscribed rather than read in an effect, so the picker opens within the tap that asked for it (browsers
+    // refuse a picker outside a user gesture), and a request from before this canvas was drawn is never replayed.
+    return state.pictureRequest.subscribe((request) => {
+      if (request !== null && request !== current) {
+        pictureFor.current = request.id;
+        picker.current?.click();
+      }
+      current = request;
+    });
+  }, [state]);
   useEffect(() => {
     const element = work.current;
     if (element === null) {
@@ -251,8 +256,8 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
       class="work"
       ref={work}
       // A file dropped beside an Image slot is ignored rather than opened by the browser in place of the app.
-      onDragOver={(event) => event.preventDefault()}
-      onDrop={(event) => event.preventDefault()}
+      onDragOver={(event) => preventFileDrop(event)}
+      onDrop={(event) => preventFileDrop(event)}
       onPointerDown={(event) => {
         // A tap beside the label ends typing; touch browsers keep the keyboard up otherwise.
         if (phone !== undefined && event.target instanceof Element && event.target.closest('.label') === null) {
@@ -301,4 +306,11 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
       )}
     </div>
   );
+}
+
+/** Keeps a dragged file from being opened by the browser in place of the app; dragged text goes on as usual. */
+function preventFileDrop(event: DragEvent): void {
+  if (event.dataTransfer?.types.includes('Files') === true) {
+    event.preventDefault();
+  }
 }

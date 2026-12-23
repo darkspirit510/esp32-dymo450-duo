@@ -1,4 +1,4 @@
-import type { JSX } from 'preact';
+import { Fragment, type JSX } from 'preact';
 import type { ImageElement } from '../design/ImageElement.ts';
 import { useI18n } from '../i18n/I18nContext.ts';
 import { ImageUnreadable } from './ImageUnreadable.tsx';
@@ -61,5 +61,11 @@ export function ImageControls({ state, image, labelled = false }: ImageControlsP
       </div>
     );
   }
-  return <>{rows}</>;
+  return (
+    <>
+      {rows.map((row, i) => (
+        <Fragment key={i}>{row}</Fragment>
+      ))}
+    </>
+  );
 }
