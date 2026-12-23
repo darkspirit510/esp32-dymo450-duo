@@ -111,10 +111,12 @@ function element(stored: unknown): DesignElement | null {
       return null;
     }
     const options = isRecord(stored['options']) ? stored['options'] : {};
+    // A QR code's box is always square: its shorter side, from its top-left corner.
+    const side = Math.min(box.w, box.h);
     return {
       ...base,
       kind,
-      box,
+      box: { ...box, w: side, h: side },
       symbology: symbology as BarcodeElement['symbology'],
       data: typeof stored['data'] === 'string' ? stored['data'] : '',
       options: { errorCorrection: oneOf(options['errorCorrection'], ERROR_CORRECTIONS, 'M') },

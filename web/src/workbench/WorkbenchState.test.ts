@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DeviceApi } from '../api/DeviceApi.ts';
+import type { Status } from '../api/Status.ts';
+import type { BarcodeElement } from '../design/BarcodeElement.ts';
 import type { TapeLength } from '../design/Design.ts';
 import type { DesignElement } from '../design/DesignElement.ts';
 import type { ImageElement } from '../design/ImageElement.ts';
@@ -49,6 +51,110 @@ function selectedImage(state: WorkbenchState): ImageElement {
   }
   return element;
 }
+
+/** The selected Element, as a Barcode. */
+function selectedQr(state: WorkbenchState): BarcodeElement {
+  const element = state.selectedElement.value;
+  if (element?.kind !== 'barcode') {
+    throw new Error('no QR code selected');
+  }
+  return element;
+}
+
+/** The printer ready, so only the Design can block Print. */
+function ready(state: WorkbenchState): void {
+  state.poll.value = { kind: 'ok', status: { connected: true, busy: false } as Status };
+}
+
+describe('WorkbenchState QR codes', () => {
+  const PAPER = mediaById('paper-28x89');
+
+  it('adds an empty QR code on paper: a 20 mm square centred on top, error correction M, unlocked and selected', () => {
+    const { state } = workbench();
+    state.selectMedia(PAPER);
+
+    state.addQr();
+
+    const code = selectedQr(state);
+    expect(state.design.value.elements.at(-1)).toBe(code);
+    expect(code).toMatchObject({ symbology: 'qr', data: '', options: { errorCorrection: 'M' }, locked: false });
+    expect(code.box).toEqual({ x: expect.closeTo(36.609), y: expect.closeTo(4.1815), w: 20, h: 20 });
+  });
+
+  it('adds no QR code on tape', () => {
+    const { state } = workbench();
+    state.selectMedia(mediaById('tape-12'));
+    const before = state.design.value;
+
+    state.addQr();
+
+    expect(state.design.value).toBe(before);
+    expect(state.canAddQr.value).toBe(false);
+  });
+
+  it('takes data typed into a QR code as one Undo step, a Locked one too', () => {
+    const { state } = workbench();
+    state.selectMedia(PAPER);
+    state.addQr();
+    state.toggleLock();
+    const id = selectedQr(state).id;
+
+    state.setQrData(id, 'h');
+    state.setQrData(id, 'ht');
+    state.setQrData(id, 'https://example.com');
+    expect(selectedQr(state).data).toBe('https://example.com');
+    state.undo();
+
+    expect(selectedQr(state).data).toBe('');
+  });
+
+  it('sets the error correction, a Locked QR code too', () => {
+    const { state } = workbench();
+    state.selectMedia(PAPER);
+    state.addQr();
+    state.toggleLock();
+
+    state.setQrErrorCorrection(selectedQr(state).id, 'H');
+
+    expect(selectedQr(state).options.errorCorrection).toBe('H');
+  });
+
+  it('blocks Print with "QR code too small for its data" under 3 dots per module', () => {
+    const { state } = workbench();
+    state.selectMedia(PAPER);
+    state.addQr();
+    const id = selectedQr(state).id;
+    ready(state);
+    state.setQrData(id, 'https://example.com');
+    expect(state.blocker.value).toBeNull();
+
+    state.placeElement(id, { x: 20, y: 4, w: 8, h: 8 });
+
+    expect(state.blocker.value).toBe('footer.qrTooSmall');
+  });
+
+  it('has nothing to print with only an empty QR code', () => {
+    const { state } = workbench();
+    state.selectMedia(PAPER);
+    state.addQr();
+    ready(state);
+
+    expect(state.blocker.value).toBe('footer.empty');
+  });
+
+  it('asks for the Data field on a tap on the selected QR code or Enter', () => {
+    const { state } = workbench();
+    state.selectMedia(PAPER);
+    state.addQr();
+    const before = state.qrDataRequest.value;
+
+    state.tapSelected();
+    state.startTyping();
+
+    expect(state.qrDataRequest.value).toBe(before + 2);
+    expect(state.typingRequest.value).toBe(0);
+  });
+});
 
 // Printable areas: 12 mm tape 9.031 mm across, the 28 × 89 mm address label 81.534 × 25.315 mm from (5.842, 1.524).
 describe('WorkbenchState Images', () => {

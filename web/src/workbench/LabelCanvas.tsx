@@ -2,6 +2,7 @@ import type { JSX } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { dpiOf } from '../media/dots.ts';
 import { useI18n } from '../i18n/I18nContext.ts';
+import { BarcodeShape } from './BarcodeShape.tsx';
 import { canvasScale, PHONE_CANVAS, WORKBENCH_CANVAS } from './canvasGeometry.ts';
 import { ImageShape } from './ImageShape.tsx';
 import { LineShape } from './LineShape.tsx';
@@ -148,6 +149,7 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
   const texts = new Map(layout.texts.map((laidOut) => [laidOut.id, laidOut]));
   const lines = new Map(layout.lines.map((laidOut) => [laidOut.id, laidOut]));
   const images = new Map(layout.images.map((laidOut) => [laidOut.id, laidOut]));
+  const barcodes = new Map(layout.barcodes.map((laidOut) => [laidOut.id, laidOut]));
   // A Design without a Text still offers the *Text* Template's Text to type into, on top.
   const drawn = design.elements.some((element) => element.id === edited.id) ? design.elements : [...design.elements, edited];
   /** Every Element in list order, the edited Text as `editable` (the textarea) or as a static copy. */
@@ -161,8 +163,9 @@ export function LabelCanvas({ state, showRulers, phone }: LabelCanvasProps) {
         const image = images.get(element.id);
         return image === undefined ? null : <ImageShape key={element.id} image={element} laidOut={image} s={s} colours={colours} ghost={!editable} />;
       }
-      if (element.kind !== 'text') {
-        return null;
+      if (element.kind === 'barcode') {
+        const barcode = barcodes.get(element.id);
+        return barcode === undefined ? null : <BarcodeShape key={element.id} laidOut={barcode} s={s} colours={colours} ghost={!editable} />;
       }
       if (editable && element.id === edited.id) {
         return (

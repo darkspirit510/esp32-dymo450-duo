@@ -1,3 +1,4 @@
+import type { BarcodeLayout } from './BarcodeLayout.ts';
 import type { Box } from './Box.ts';
 import type { LayoutWarning } from './LayoutWarning.ts';
 import type { LineLayout } from './LineLayout.ts';
@@ -18,6 +19,10 @@ export interface Layout {
   readonly lines: readonly LineLayout[];
   /** Every Image with its picture placed in its box, in list order. */
   readonly images: readonly ImageLayout[];
+  /** Every Barcode filling its square, in list order. */
+  readonly barcodes: readonly BarcodeLayout[];
+  /** The QR codes with data whose thinnest module would be under 3 dots, or that no version holds: they block Print. */
+  readonly tooSmallQr: readonly string[];
   /**
    * What the Printer can print on, clipping every Element: across, the printable band; along, the paper's
    * imageable length or the whole tape length. Anything outside it is not printed.

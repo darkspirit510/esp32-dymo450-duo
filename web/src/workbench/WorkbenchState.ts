@@ -9,7 +9,8 @@ import type { DesignElement } from '../design/DesignElement.ts';
 import { drawnBoxes } from '../design/drawnBoxes.ts';
 import { LINE_THICKNESS_MM, type LineElement } from '../design/LineElement.ts';
 import type { ImageElement } from '../design/ImageElement.ts';
-import { duplicateBox, newImage, newLine, newText, type PlacementContext } from '../design/newElements.ts';
+import type { BarcodeElement } from '../design/BarcodeElement.ts';
+import { duplicateBox, newImage, newLine, newQr, newText, type PlacementContext } from '../design/newElements.ts';
 import { Picture } from '../design/Picture.ts';
 import { moveBox } from './dragBox.ts';
 import { History } from './History.ts';
@@ -90,6 +91,10 @@ export class WorkbenchState {
   readonly toast = signal<MessageKey | null>(null);
   /** Counts the requests to start typing in the selected Text; the canvas then puts the caret in its box. */
   readonly typingRequest = signal(0);
+  /** Counts the requests to put the caret in the selected QR code's Data field: Enter, a tap or a double-click on it. */
+  readonly qrDataRequest = signal(0);
+  /** QR codes are for paper labels only. */
+  readonly canAddQr = computed(() => this.media.value.kind === 'paper');
   /** The latest request to choose a picture for an Image, a new value each time; the canvas then opens the file picker. */
   readonly pictureRequest = signal<{ readonly id: string } | null>(null);
 
@@ -134,7 +139,16 @@ export class WorkbenchState {
     return null;
   });
   /** Why Print is greyed out, or `null` when it may print. Fit warnings never block. */
-  readonly blocker = computed<MessageKey | null>(() => this.connection.value ?? (this.layout.value.empty ? 'footer.empty' : null));
+  readonly blocker = computed<MessageKey | null>(() => {
+    const layout = this.layout.value;
+    if (this.connection.value !== null) {
+      return this.connection.value;
+    }
+    if (layout.empty) {
+      return 'footer.empty';
+    }
+    return layout.tooSmallQr.length > 0 ? 'footer.qrTooSmall' : null;
+  });
   /** The running or most recent job of this boot, from any device. */
   readonly job = computed<Job | null>(() => {
     const poll = this.poll.value;
@@ -235,14 +249,17 @@ export class WorkbenchState {
 
   /** A tap on the selected Text, a double-click or Enter: typing starts in its box. Locked Texts take typing too. */
   startTyping(): void {
-    if (this.selectedElement.value?.kind === 'text') {
+    const kind = this.selectedElement.value?.kind;
+    if (kind === 'text') {
       this.typingRequest.value += 1;
+    } else if (kind === 'barcode') {
+      this.qrDataRequest.value += 1;
     }
   }
 
   /**
-   * A tap (or the second click of a double-click) on the selected Element: typing starts in a Text, and an empty
-   * Image slot asks for a picture.
+   * A tap (or the second click of a double-click) on the selected Element: typing starts in a Text, a QR code's
+   * Data field takes the caret, and an empty Image slot asks for a picture.
    */
   tapSelected(): void {
     const element = this.selectedElement.value;
@@ -278,6 +295,34 @@ export class WorkbenchState {
   /** Adds a Text with the New Design defaults on top, where new Elements go, and selects it. */
   addText(): void {
     this.addElement(newText(this.freeId(), this.placement()));
+  }
+
+  /** Adds an empty QR code on top, a 20 mm square centred on paper, and selects it. Tape offers none. */
+  addQr(): void {
+    if (this.canAddQr.value) {
+      this.addElement(newQr(this.freeId(), this.placement()));
+    }
+  }
+
+  /** The data of the QR code with this id; filling in, so a Locked one takes it too. Typing in one QR code is one Undo step. */
+  setQrData(id: string, data: string): void {
+    const code = this.barcodeById(id);
+    if (code !== null) {
+      this.replaceElement({ ...code, data }, `type:${id}`);
+    }
+  }
+
+  /** L, M, Q or H for the QR code with this id; formatting, so a Locked one takes it too. */
+  setQrErrorCorrection(id: string, errorCorrection: BarcodeElement['options']['errorCorrection']): void {
+    const code = this.barcodeById(id);
+    if (code !== null) {
+      this.replaceElement({ ...code, options: { ...code.options, errorCorrection } });
+    }
+  }
+
+  private barcodeById(id: string): BarcodeElement | null {
+    const element = this.design.value.elements.find((candidate) => candidate.id === id);
+    return element?.kind === 'barcode' ? element : null;
   }
 
   /** Adds a horizontal Line on top, where new Elements go, and selects it. */

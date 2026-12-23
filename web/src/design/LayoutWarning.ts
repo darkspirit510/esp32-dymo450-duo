@@ -1,5 +1,5 @@
 /** The warnings, in the order their chips show. None of them blocks printing. */
-export const WARNING_KINDS = ['text-clipped', 'small-text', 'outside', 'tape-maximum'] as const;
+export const WARNING_KINDS = ['text-clipped', 'small-text', 'outside', 'qr-may-not-scan', 'qr-covered', 'tape-maximum'] as const;
 
 export type WarningKind = (typeof WARNING_KINDS)[number];
 
