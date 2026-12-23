@@ -1,5 +1,6 @@
 import { useMemo } from 'preact/hooks';
 import { LabelCanvas } from '../workbench/LabelCanvas.tsx';
+import { MediaSwitchDialog } from '../workbench/MediaSwitchDialog.tsx';
 import { WaitingDialog } from '../workbench/WaitingDialog.tsx';
 import type { WorkbenchState } from '../workbench/WorkbenchState.ts';
 import './phone.css';
@@ -46,6 +47,7 @@ export function Phone({ state, showRulers, landscape, onOpenSettings }: PhonePro
           {foot}
         </>
       )}
+      <MediaSwitchDialog state={state} />
       {state.waitingForMedia.value && <WaitingDialog state={state} />}
     </div>
   );

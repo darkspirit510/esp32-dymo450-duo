@@ -705,3 +705,68 @@ describe('FitModel Printable area and inset guide', () => {
     expect(paper.guide).toEqual({ x: expect.closeTo(8.442, 3), y: expect.closeTo(1.524, 3), w: expect.closeTo(72.016, 3), h: expect.closeTo(25.315, 3) });
   });
 });
+
+// 12 mm tape: Fit fills the 9.031 mm band at 9.031 / 1.15 = 7.853 mm; 'Keller' (3 em) is then 23.559 mm wide.
+describe('FitModel auto width on tape', () => {
+  const [BAND_TOP, bandEnd] = fitModel.layout(design(), media('tape-12')).band;
+  const BAND = bandEnd - BAND_TOP;
+  const autoText = (changes: Partial<TextElement> = {}): TextElement => ({
+    ...text('auto', { x: 20, y: BAND_TOP, w: 40, h: BAND }, { text: 'Keller' }),
+    autoWidth: true,
+    ...changes,
+  });
+  const auto = { tapeLength: { mode: 'auto', fixedCm: 4 } } as const;
+
+  it('hugs the widest line on Auto length, Fit filling the box height', () => {
+    const layout = fitModel.layout({ elements: [autoText()], ...auto }, media('tape-12'));
+    const [laidOut] = layout.texts;
+
+    expect(laidOut!.sizeMm).toBeCloseTo(7.853, 3);
+    expect(laidOut!.frame).toEqual([20, expect.closeTo(43.559, 3)]);
+    expect(layout.length).toBeCloseTo(43.559 + 10.5, 3);
+  });
+
+  it('keeps the box width on Fixed length', () => {
+    const layout = fitModel.layout({ elements: [autoText()], ...fixed(10) }, media('tape-12'));
+
+    expect(layout.texts[0]!.frame).toEqual([20, 60]);
+  });
+
+  it('keeps the box width while the text is empty', () => {
+    const layout = fitModel.layout({ elements: [autoText({ text: '' })], ...auto }, media('tape-12'));
+
+    expect(layout.texts[0]!.frame).toEqual([20, 60]);
+  });
+
+  it('does nothing on paper', () => {
+    const layout = fitModel.layout({ elements: [autoText({ box: { x: 20, y: 5, w: 40, h: 9 } })], ...auto }, media('paper-28x89'));
+
+    expect(layout.texts[0]!.frame).toEqual([20, 60]);
+  });
+
+  it('stops at the 325.12 cm maximum: Fit makes the text smaller and the chip names it', () => {
+    // 100 × 'x' is 50 em; 3251.2 − 10.5 − 3000 = 240.7 mm leaves 4.814 mm per em.
+    const layout = fitModel.layout({ elements: [autoText({ box: { x: 3000, y: BAND_TOP, w: 40, h: BAND }, text: 'x'.repeat(100) })], ...auto }, media('tape-12'));
+
+    expect(layout.length).toBe(3251.2);
+    expect(layout.texts[0]!.frame).toEqual([3000, expect.closeTo(3240.7, 3)]);
+    expect(layout.texts[0]!.sizeMm).toBeCloseTo(4.814, 3);
+    expect(layout.warnings).toEqual([{ kind: 'tape-maximum', elements: ['auto'] }]);
+  });
+});
+
+describe('FitModel Auto length from the Elements', () => {
+  it('gives an empty Design 4 cm', () => {
+    expect(fitModel.layout({ elements: [], tapeLength: { mode: 'auto', fixedCm: 4 } }, media('tape-12')).length).toBe(40);
+  });
+
+  it('ends 2.6 mm + 7.9 mm after the right-most Element, wherever it is in the list', () => {
+    const layout = fitModel.layout(
+      { elements: [line('far', { x: 100, y: 5, w: 30, h: 0.5 }), line('near', { x: 20, y: 5, w: 10, h: 0.5 })], tapeLength: { mode: 'auto', fixedCm: 4 } },
+      media('tape-12'),
+    );
+
+    expect(layout.length).toBeCloseTo(140.5, 9);
+    expect(layout.warnings).toEqual([]);
+  });
+});

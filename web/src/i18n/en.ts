@@ -167,6 +167,12 @@ export const en = {
   'toolbar.fitNone': 'None',
   'toolbar.fitFit': 'Fit',
   'toolbar.fitShrink': 'Shrink to fit',
+  'toolbar.autoWidth': 'Auto width',
+  'toolbar.autoWidthHint': 'The box grows and shrinks with the text',
+
+  'mediaSwitch.title': 'Switch to {media}?',
+  'mediaSwitch.text': 'The label will be cleared, because its layout only fits {current}.',
+  'mediaSwitch.confirm': 'Switch and clear',
 
   'image.label': 'Image',
   'image.choose': 'Choose picture…',

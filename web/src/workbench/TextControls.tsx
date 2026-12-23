@@ -31,7 +31,8 @@ interface TextControlsProps {
 }
 
 /**
- * The Text's controls: font · size with A−/A+ · B/I/U · horizontal alignment · vertical alignment · text fit.
+ * The Text's controls: font · size with A−/A+ · B/I/U · horizontal alignment · vertical alignment · text fit ·
+ * Auto width (tape only).
  * Everything formats the whole text block of the edited Text. Inline in the toolbar row's context group, or
  * labelled rows in the phone's Format sheet.
  */
@@ -144,6 +145,22 @@ export function TextControls({ state, labelled = false }: TextControlsProps) {
         ))}
       </span>,
     ],
+    ...(state.media.value.kind === 'tape'
+      ? [
+          [
+            'toolbar.autoWidth',
+            <button
+              type="button"
+              class="btn"
+              title={t.t('toolbar.autoWidthHint')}
+              aria-pressed={edited.autoWidth}
+              onClick={() => state.setAutoWidth(!edited.autoWidth)}
+            >
+              {t.t('toolbar.autoWidth')}
+            </button>,
+          ] as const,
+        ]
+      : []),
   ];
 
   if (labelled) {

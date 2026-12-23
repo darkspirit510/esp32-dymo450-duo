@@ -3,6 +3,8 @@ import { alongImageablePoints, dpiOf, mediaDots } from '../media/dots.ts';
 import type { Media } from '../media/Media.ts';
 import type { Box } from './Box.ts';
 import type { Design } from './Design.ts';
+import type { DesignElement } from './DesignElement.ts';
+import { drawnBoxes } from './drawnBoxes.ts';
 import type { ImageElement } from './ImageElement.ts';
 import type { ImageLayout } from './ImageLayout.ts';
 import type { LaidOutLine } from './LaidOutLine.ts';
@@ -10,11 +12,17 @@ import { LineFit } from './LineFit.ts';
 import type { LineLayout } from './LineLayout.ts';
 import type { Layout } from './Layout.ts';
 import { WARNING_KINDS, type LayoutWarning, type WarningKind } from './LayoutWarning.ts';
+import type { TextElement } from './TextElement.ts';
 import { CLIP_TOLERANCE_MM, TextFit } from './TextFit.ts';
+import type { TextLayout } from './TextLayout.ts';
 import type { TextMeasure } from './TextMeasure.ts';
 
 const MM_PER_INCH = 25.4;
 const MM_PER_PT = MM_PER_INCH / 72;
+/** Boxes are at least 1 mm on each side, so an auto-width Text never hugs narrower. */
+const MIN_AUTO_WIDTH_MM = 1;
+/** Widths closer than this are the same, in mm. */
+const SAME_MM = 1e-6;
 
 /** The text frame is the printable band, inset this much at both ends along the Media. */
 export const TEXT_FRAME_INSET_MM = 2.6;
@@ -64,18 +72,17 @@ export class FitModel {
     let textLength: number;
     // How wide Fit may make the frame-following Texts.
     let fitWidth: number;
-    let hitMaximum = false;
+    // The Texts that would make the tape longer than its maximum: the frame-following ones, or an auto-width one.
+    const atMaximum: string[] = [];
     if (autoLength) {
       fitWidth = Infinity;
       // How wide each frame-following Text is with the width unlimited; the band stands in for its frame.
       const widest = Math.max(0, ...following.map((text) => this.textFit.fit(text, { frame: band, band, fitWidth }, media).blockWidth));
       const wanted = widest + 2 * endSpace;
       textLength = clamp(wanted, TAPE_MIN_MM, TAPE_MAX_MM);
-      // Every Element with a box of its own is on the tape too, up to its right edge and the end space after it.
-      const reach = Math.max(0, ...design.elements.map((element) => (element.box === null ? 0 : element.box.x + element.box.w + endSpace)));
-      length = clamp(Math.max(wanted, reach), TAPE_MIN_MM, TAPE_MAX_MM);
+      length = textLength;
       if (wanted > TAPE_MAX_MM) {
-        hitMaximum = true;
+        atMaximum.push(...following.filter((text) => text.text.trim() !== '').map((text) => text.id));
         fitWidth = TAPE_MAX_MM - 2 * endSpace;
       }
     } else if (isTape) {
@@ -96,11 +103,26 @@ export class FitModel {
       if (box === null) {
         return this.textFit.fit(text, { frame: contentFrame, band, fitWidth }, media);
       }
+      if (autoLength && text.autoWidth) {
+        const hugged = this.autoWidthFit(text, box, TAPE_MAX_MM - endSpace - box.x, media);
+        if (hugged.capped) {
+          atMaximum.push(text.id);
+        }
+        return hugged.layout;
+      }
       return this.textFit.fit(text, { frame: [box.x, box.x + box.w], band: [box.y, box.y + box.h], fitWidth: box.w }, media);
     });
 
     const lines = design.elements.filter((element) => element.kind === 'line').map((line) => this.lineFit.fit(line, media));
     const images = design.elements.filter((element) => element.kind === 'image').map((image) => this.imageFit(image, mmPerDot));
+    if (autoLength) {
+      // Auto length: the right edge of the right-most Element as drawn, plus the 2.6 mm margin and the end padding.
+      const rightEdges = [
+        ...texts.filter((_, i) => textElements[i]!.box !== null).map((text) => text.frame[1]),
+        ...design.elements.filter((element) => element.kind !== 'text').map((element) => element.box.x + element.box.w),
+      ];
+      length = clamp(Math.max(length, ...rightEdges.map((edge) => edge + endSpace)), TAPE_MIN_MM, TAPE_MAX_MM);
+    }
 
     const printableAlong = isTape ? ([0, length] as const) : ([alongStart * MM_PER_PT, alongEnd * MM_PER_PT] as const);
     const printableArea = span(printableAlong, band);
@@ -116,7 +138,7 @@ export class FitModel {
       'text-clipped': texts.filter((text) => text.clipped.vertical || text.clipped.horizontal).map((text) => text.id),
       'small-text': texts.filter((text) => text.small).map((text) => text.id),
       'outside': boxes.filter(({ box }) => !within(box, printableArea)).map(({ id }) => id),
-      'tape-maximum': hitMaximum ? following.filter((text) => text.text.trim() !== '').map((text) => text.id) : [],
+      'tape-maximum': textElements.filter((text) => atMaximum.includes(text.id)).map((text) => text.id),
     };
     const warnings: LayoutWarning[] = WARNING_KINDS.filter((kind) => named[kind].length > 0).map((kind) => ({ kind, elements: named[kind] }));
 
@@ -135,6 +157,57 @@ export class FitModel {
       lengthDots: dots.pageLength ?? Math.round((length / MM_PER_INCH) * dpiOf(media)),
       warnings,
     };
+  }
+
+  /**
+   * The auto-width push, for `next` made by an edit of `previous`: on Auto length tape every auto-width Text's box
+   * takes the width it is drawn at, and for each one that grew or shrank, every other Element whose left edge was at
+   * or past its old right edge moves along by as much, Locked ones included. Elements overlapping its old span stay.
+   * Elsewhere `next` is returned as it is.
+   */
+  reflow(previous: Design, next: Design, media: Media): Design {
+    if (media.kind !== 'tape' || next.tapeLength.mode !== 'auto') {
+      return next;
+    }
+    const before = drawnBoxes(this.layout(previous, media));
+    const after = drawnBoxes(this.layout(next, media));
+    const pushes = next.elements.flatMap((element) => {
+      const old = before.get(element.id);
+      const now = after.get(element.id);
+      if (element.kind !== 'text' || !element.autoWidth || old === undefined || now === undefined || Math.abs(now.w - old.w) < SAME_MM) {
+        return [];
+      }
+      return [{ id: element.id, edge: old.x + old.w, by: now.w - old.w }];
+    });
+    const elements = next.elements.map((element): DesignElement => {
+      if (element.box === null) {
+        return element;
+      }
+      const left = before.get(element.id)?.x ?? element.box.x;
+      const shift = pushes.filter((push) => push.id !== element.id && left >= push.edge - CLIP_TOLERANCE_MM).reduce((sum, push) => sum + push.by, 0);
+      const w = element.kind === 'text' && element.autoWidth ? (after.get(element.id)?.w ?? element.box.w) : element.box.w;
+      if (shift === 0 && w === element.box.w) {
+        return element;
+      }
+      return { ...element, box: { ...element.box, x: element.box.x + shift, w } } as DesignElement;
+    });
+    return { ...next, elements };
+  }
+
+  /**
+   * An auto-width Text on Auto length tape: its box hugs the widest line, the width unlimited so Fit fills the box
+   * height, but never past `room` (up to the tape's maximum), where it is `capped`. Empty, it keeps its box width.
+   */
+  private autoWidthFit(text: TextElement, box: Box, room: number, media: Media): { layout: TextLayout; capped: boolean } {
+    const band = [box.y, box.y + box.h] as const;
+    const unlimited = this.textFit.fit(text, { frame: [box.x, box.x + box.w], band, fitWidth: Infinity }, media);
+    if (unlimited.empty) {
+      return { layout: unlimited, capped: false };
+    }
+    const capped = unlimited.blockWidth > room + CLIP_TOLERANCE_MM;
+    const fitWidth = capped ? room : Infinity;
+    const width = Math.max(MIN_AUTO_WIDTH_MM, capped ? room : unlimited.blockWidth);
+    return { layout: this.textFit.fit(text, { frame: [box.x, box.x + width], band, fitWidth }, media), capped };
   }
 
   /** An Image's picture contained and centred in its box, in whole dots; an empty slot draws none. */

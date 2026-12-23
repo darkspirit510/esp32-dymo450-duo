@@ -348,3 +348,56 @@ describe('Typing in the box', () => {
     await expect.element(textbox).toHaveValue('Ok');
   });
 });
+
+describe('Tape', () => {
+  const TAPE = mediaById('tape-12');
+
+  it('offers the Auto width toggle for a tape Text, and turning it off keeps the width', async () => {
+    harness.settings.saveDraft({ elements: [textTemplateText('t', { ...NEW_TEXT_FORMAT, text: 'Keller' }, TAPE), cut], tapeLength: NEW_TAPE_LENGTH }, TAPE);
+    const screen = await renderApp();
+    await screen.getByRole('button', { name: /^12 mm tape/ }).click();
+    tap(hit('t'));
+    const toggle = screen.getByRole('button', { name: 'Auto width' });
+    await expect.element(toggle).toHaveAttribute('aria-pressed', 'true');
+
+    await toggle.click();
+
+    await expect.element(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(harness.settings.draft(TAPE).design.elements[0]).toMatchObject({ autoWidth: false, box: { x: 10.5 } });
+  });
+
+  it('has no Auto width toggle on paper', async () => {
+    const screen = await openWith(fits, cut);
+    tap(hit('fits'));
+
+    await expect.element(screen.getByRole('button', { name: 'Bold' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Auto width' }).query()).toBeNull();
+  });
+});
+
+describe('Switch-Media confirm', () => {
+  it('asks before clearing a label that only fits its Media, and Cancel keeps it', async () => {
+    const screen = await openWith(fits, cut);
+
+    await screen.getByRole('button', { name: /^12 mm tape/ }).click();
+
+    const confirm = screen.getByRole('alertdialog', { name: 'Switch to 12 mm tape?' });
+    await expect.element(confirm.getByText('The label will be cleared, because its layout only fits Address · 28 × 89 mm.')).toBeVisible();
+    await confirm.getByRole('button', { name: 'Cancel' }).click();
+    await expect.element(screen.getByRole('alertdialog')).not.toBeInTheDocument();
+    await expect.element(screen.getByRole('button', { name: /Address · 28 × 89 mm/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(harness.settings.draft(ADDRESS).design.elements).toHaveLength(2);
+  });
+
+  it('switches and clears the label once confirmed', async () => {
+    const screen = await openWith(fits, cut);
+    await screen.getByRole('button', { name: /^12 mm tape/ }).click();
+
+    await screen.getByRole('button', { name: 'Switch and clear' }).click();
+
+    await expect.element(screen.getByRole('button', { name: /^12 mm tape/ })).toHaveAttribute('aria-pressed', 'true');
+    const tape = harness.settings.draft(mediaById('tape-12'));
+    expect(tape.mediaId).toBe('tape-12');
+    expect(tape.design.elements).toHaveLength(1);
+  });
+});
