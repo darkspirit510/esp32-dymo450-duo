@@ -1,6 +1,6 @@
 # Manual hardware smoke checklist
 
-Run this on the real ESP32-S3 and the LabelWriter 450 Duo before every `v*` tag, and tick it off in the release PR ([spec §19, Hardware](v1-spec.md#hardware)). There is no hardware-in-the-loop CI, so this list is the only end-to-end check.
+Every merge to main that ships code is released at once, so run this on the real ESP32-S3 and the LabelWriter 450 Duo before merging a change that touches the device (printing, USB, Wi-Fi, OTA), and tick it off in its PR ([spec §19, Hardware](v1-spec.md#hardware)). There is no hardware-in-the-loop CI, so this list is the only end-to-end check.
 
 Use dummy text only (`Test Test Test`, `Example 123`). Never print a real name or address for a golden or a screenshot.
 
@@ -11,7 +11,7 @@ Use dummy text only (`Test Test Test`, `Example 123`). Never print a real name o
 - Loaded: a 12 mm D1 cassette in the tape printer, 28 × 89 mm address labels in the label printer.
 - Keep `scripts/monitor` open: the `job` and `api` log lines show each job's state.
 
-Copy this block into the release PR and tick it:
+Copy this block into the PR and tick it:
 
 ```markdown
 - [ ] Tape print

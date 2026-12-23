@@ -194,7 +194,7 @@ The picker shows a to-scale drawing with name and size, e.g. "Address · 28 × 8
 2. Add an entry: slug ID, `en`/`de` names, PPD values verbatim, and a comment with the product number(s) and PPD line.
 3. Add a row to the README's media table.
 4. Add a test case that pins the derived dots and page length.
-5. Release (local deploy, or tag a version for OTA).
+5. Release (local deploy, or merge to main for OTA).
 
 ## 5. Design, Elements and Templates
 
@@ -1183,10 +1183,10 @@ Plain bash, `set -euo pipefail`, nothing extra to install on macOS or Linux (Win
 Source: #17, #18.
 
 - **CI has no build logic of its own**: every job calls the scripts. Checkout with `fetch-depth: 0` (a shallow clone would count 1). This replaces `esp-idf-ci-action`.
-- **`ci` workflow** on every push and PR: `scripts/build-web` (Node runner), `scripts/build-firmware` (in `espressif/idf:v6.1.1`, with `web/dist/` and the asset table as a job artifact), every `scripts/test <suite>`, the flash-budget check.
-- **`release` workflow** on `v*` tags: the same jobs, then `gh release create --verify-tag --generate-notes` (`contents: write`). Published directly; no drafts, prereleases or channels.
+- **`ci` workflow** on every PR (docs-only PRs skip it): `scripts/build-web` (Node runner), `scripts/build-firmware` (in `espressif/idf:v6.1.1`, with `web/dist/` and the asset table as a job artifact), every `scripts/test <suite>`, the flash-budget check.
+- **`release` workflow** on every push to main that changes more than docs (`**.md`, `LICENSE`, `docs/images/**`): the same jobs, then `gh release create v<count> --target <sha> --generate-notes` (`contents: write`), which makes the tag. One release at a time, in push order. Published directly; no drafts, prereleases or channels.
 - **Tag rule:** a release is tag `v<count>`, with `<count>` from `scripts/version` at the tagged commit (tag `v142` → version `142-gabc1234`). The workflow fails if they differ or the build is `-dirty`.
-- Releasing is deliberate: after the manual hardware smoke checklist, ticked off in the release PR.
+- Releasing is automatic: every merge that ships code is a release. The manual hardware smoke checklist is run in the PR of a change that touches the device, before it is merged.
 
 | Asset | Use |
 |---|---|
@@ -1224,7 +1224,7 @@ Source: *Test strategy for web app and firmware* (#14), *How to test-drive ESP-I
 ### Hardware
 
 - No automated hardware-in-the-loop and no self-hosted runner.
-- A **manual smoke checklist** in `docs/` ([hardware-smoke-checklist.md](hardware-smoke-checklist.md)), run on the real ESP32 and 450 Duo before every `v*` tag and ticked off in the release PR: tape print, label print, copies, no-cassette wait then insert, paper-out, unplug, OTA, and "download last job; bytes match the approved golden" once goldens exist.
+- A **manual smoke checklist** in `docs/` ([hardware-smoke-checklist.md](hardware-smoke-checklist.md)), run on the real ESP32 and 450 Duo before merging a change that touches the device, and ticked off in its PR: tape print, label print, copies, no-cassette wait then insert, paper-out, unplug, OTA, and "download last job; bytes match the approved golden" once goldens exist.
 
 ### CI
 

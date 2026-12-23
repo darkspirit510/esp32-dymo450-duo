@@ -1,11 +1,23 @@
 name: release
 
-# A release is tag v<count>, pushed after the manual hardware smoke checklist was ticked off in the release PR.
+# Every push to main that changes more than docs is released as tag v<count> of the pushed commit.
 # The ci jobs run first; then scripts/release-assets checks the tag against the Version (no -dirty build) and the
-# release is published directly with firmware.bin, full-flash.bin and SHA256SUMS. No build logic here either.
+# release is published directly with firmware.bin, full-flash.bin and SHA256SUMS. gh release create makes the tag.
+# A docs-only push skips the release (later patterns win). docs/development.md is docs here too, unlike in ci:
+# a guide edit never ships firmware. No build logic here either.
 on:
   push:
-    tags: ['v*']
+    branches: ['main']
+    paths:
+      - '**'
+      - '!**.md'
+      - '!LICENSE'
+      - '!docs/images/**'
+
+# One release at a time, in push order; a later merge waits rather than cancelling one under way.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -27,11 +39,19 @@ jobs:
           path: firmware/build
       - name: scripts/release-assets
         id: assets
-        run: echo "dir=$(scripts/release-assets "$GITHUB_REF_NAME")" >> "$GITHUB_OUTPUT"
+        run: |
+          tag="v$(scripts/version | cut -d- -f1)"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "dir=$(scripts/release-assets "${tag}")" >> "$GITHUB_OUTPUT"
       - name: gh release create
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.assets.outputs.tag }}
           DIR: ${{ steps.assets.outputs.dir }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "release $TAG already exists (a re-run); nothing to do"
+            exit 0
+          fi
+          gh release create "$TAG" --target "$GITHUB_SHA" --generate-notes \
             "$DIR/firmware.bin" "$DIR/full-flash.bin" "$DIR/SHA256SUMS"
