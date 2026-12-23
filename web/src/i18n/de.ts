@@ -163,6 +163,12 @@ export const de: Messages = {
   'toolbar.fitNone': 'Keine',
   'toolbar.fitFit': 'Einpassen',
   'toolbar.fitShrink': 'Verkleinern',
+  'toolbar.autoWidth': 'Automatische Breite',
+  'toolbar.autoWidthHint': 'Der Rahmen wächst und schrumpft mit dem Text',
+
+  'mediaSwitch.title': 'Zu {media} wechseln?',
+  'mediaSwitch.text': 'Das Etikett wird geleert, weil sein Aufbau nur auf {current} passt.',
+  'mediaSwitch.confirm': 'Wechseln und leeren',
 
   'image.label': 'Bild',
   'image.choose': 'Bild auswählen…',

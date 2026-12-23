@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DeviceApi } from '../api/DeviceApi.ts';
 import type { Status } from '../api/Status.ts';
 import type { BarcodeElement } from '../design/BarcodeElement.ts';
+import type { TapeLength } from '../design/Design.ts';
 import type { DesignElement } from '../design/DesignElement.ts';
 import type { ImageElement } from '../design/ImageElement.ts';
 import type { TextMeasure } from '../design/TextMeasure.ts';
@@ -684,6 +685,237 @@ describe('WorkbenchState new Elements on tape', () => {
     expect(state.selectedElement.value?.box?.x).toBeCloseTo(image.x + image.w + 2);
   });
 
+  it('appends a new Text 2 mm after the right-most Element as drawn, not the first or last in the list', () => {
+    const { state } = workbench();
+    state.selectMedia(mediaById('tape-12'));
+    state.addLine();
+    state.placeElement(state.selected.value!, { x: 80, y: 5, w: 30, h: 0.5 });
+    state.addLine();
+    state.placeElement(state.selected.value!, { x: 40, y: 5, w: 30, h: 0.5 });
+
+    state.addText();
+
+    expect(state.selectedElement.value?.box?.x).toBeCloseTo(112);
+  });
+});
+
+describe('WorkbenchState switching Media with more than one Element', () => {
+  const TAPE = mediaById('tape-12');
+  const PAPER = mediaById('paper-28x89');
+  const cut = { id: 'cut', kind: 'line', box: { x: 40, y: 5, w: 10, h: 0.5 }, locked: false, orientation: 'horizontal', style: 'solid' } as const;
+
+  /** A Workbench on 12 mm tape with these Elements from the Draft. */
+  function onTape(...elements: DesignElement[]): WorkbenchState {
+    const settings = new BrowserSettings(memoryStorage());
+    settings.saveDraft({ elements, tapeLength: { mode: 'fixed', fixedCm: 7 } }, TAPE);
+    const { state } = workbench(settings);
+    state.selectMedia(TAPE);
+    return state;
+  }
+
+  it('asks first when the Design has content, naming both Media, and changes nothing yet', () => {
+    const state = onTape(textTemplateText('t', { ...NEW_TEXT_FORMAT, text: 'Keller' }, TAPE), cut);
+    const before = state.design.value;
+
+    state.selectMedia(PAPER);
+
+    expect(state.mediaSwitch.value).toEqual({ media: PAPER, current: TAPE });
+    expect(state.media.value).toBe(TAPE);
+    expect(state.design.value).toBe(before);
+  });
+
+  it('switches and resets to a fresh Design for the new Media once confirmed', () => {
+    const state = onTape(textTemplateText('t', { ...NEW_TEXT_FORMAT, text: 'Keller' }, TAPE), cut);
+    state.selectMedia(PAPER);
+
+    state.confirmMediaSwitch();
+
+    expect(state.mediaSwitch.value).toBeNull();
+    expect(state.media.value).toBe(PAPER);
+    expect(state.design.value.elements).toEqual([textTemplateText('e1', NEW_TEXT_FORMAT, PAPER)]);
+  });
+
+  it('cannot undo the clearing, which would bring a layout back onto a Media it does not fit', () => {
+    const state = onTape(textTemplateText('t', { ...NEW_TEXT_FORMAT, text: 'Keller' }, TAPE), cut);
+    state.addLine();
+    state.selectMedia(PAPER);
+
+    state.confirmMediaSwitch();
+
+    expect(state.canUndo.value).toBe(false);
+  });
+
+  it('keeps everything when cancelled', () => {
+    const state = onTape(textTemplateText('t', { ...NEW_TEXT_FORMAT, text: 'Keller' }, TAPE), cut);
+    const before = state.design.value;
+    state.selectMedia(PAPER);
+
+    state.cancelMediaSwitch();
+
+    expect(state.mediaSwitch.value).toBeNull();
+    expect(state.media.value).toBe(TAPE);
+    expect(state.design.value).toBe(before);
+  });
+
+  it('resets without asking when nothing is filled in and nothing was added', () => {
+    const empty = textTemplateText('a', NEW_TEXT_FORMAT, TAPE);
+    const state = onTape(empty, { ...empty, id: 'b' });
+
+    state.selectMedia(PAPER);
+
+    expect(state.mediaSwitch.value).toBeNull();
+    expect(state.media.value).toBe(PAPER);
+    expect(state.design.value.elements).toEqual([textTemplateText('e1', NEW_TEXT_FORMAT, PAPER)]);
+  });
+
+  it('gives an empty Design the new Media\'s Text Template', () => {
+    const state = onTape();
+
+    state.selectMedia(PAPER);
+
+    expect(state.design.value.elements).toEqual([textTemplateText('e1', NEW_TEXT_FORMAT, PAPER)]);
+  });
+
+  it('asks nothing when the Media picked is the one shown', () => {
+    const state = onTape(cut);
+
+    state.selectMedia(TAPE);
+
+    expect(state.mediaSwitch.value).toBeNull();
+  });
+});
+
+// 12 mm tape, band 1.552–10.583 mm: Fit draws at 9.031 / 1.15 = 7.853 mm, so 'Kel' (1.5 em) is 11.779 mm wide
+// and 'Keller' (3 em) 23.559 mm.
+describe('WorkbenchState auto width on tape', () => {
+  const TAPE = mediaById('tape-12');
+  const TOP = 1.552;
+  const BAND = 9.031;
+  const KEL = 11.779;
+  const KELLER = 23.559;
+  const autoText = (id: string, text: string, x: number) => ({
+    ...textTemplateText(id, { ...NEW_TEXT_FORMAT, text }, TAPE),
+    box: { x, y: TOP, w: 40, h: BAND },
+  });
+  const line = (id: string, x: number, locked = false) =>
+    ({ id, kind: 'line', box: { x, y: 5, w: 10, h: 0.5 }, locked, orientation: 'horizontal', style: 'solid' }) as const;
+
+  /** A Workbench on 12 mm tape with these Elements from the Draft. */
+  function onTape(elements: DesignElement[], tapeLength: TapeLength = { mode: 'auto', fixedCm: 4 }): WorkbenchState {
+    const settings = new BrowserSettings(memoryStorage());
+    settings.saveDraft({ elements, tapeLength }, TAPE);
+    const { state } = workbench(settings);
+    state.selectMedia(TAPE);
+    return state;
+  }
+
+  const boxOf = (state: WorkbenchState, id: string) => state.design.value.elements.find((element) => element.id === id)!.box!;
+
+  it('moves every Element at or past the old right edge as the Text grows, Locked ones included; overlapping ones stay', () => {
+    const state = onTape([autoText('t', 'Kel', 20), line('after', 20 + KEL), line('locked', 60, true), line('over', 25)]);
+    state.select('t');
+
+    state.editText({ text: 'Keller' });
+
+    expect(boxOf(state, 'after').x).toBeCloseTo(20 + KELLER, 2);
+    expect(boxOf(state, 'locked').x).toBeCloseTo(60 + KELLER - KEL, 2);
+    expect(boxOf(state, 'over').x).toBe(25);
+    expect(boxOf(state, 't')).toEqual({ x: 20, y: TOP, w: expect.closeTo(KELLER, 2), h: BAND });
+  });
+
+  it('pulls them back as the Text shrinks, and Undo takes the push back with the typing', () => {
+    const state = onTape([autoText('t', 'Keller', 20), line('after', 50)]);
+    state.select('t');
+
+    state.editText({ text: 'Kel' });
+
+    expect(boxOf(state, 'after').x).toBeCloseTo(50 - KELLER + KEL, 2);
+
+    state.undo();
+
+    expect(boxOf(state, 'after').x).toBe(50);
+  });
+
+  it('adds up the pushes of several auto-width Texts', () => {
+    const state = onTape([autoText('a', 'Kel', 20), { ...autoText('b', 'Kel', 20 + KEL + 2) }, line('after', 20 + 2 * KEL + 4)]);
+    state.select('a');
+    state.editText({ text: 'Keller' });
+    state.select('b');
+    state.editText({ text: 'Keller' });
+
+    expect(boxOf(state, 'b').x).toBeCloseTo(20 + KELLER + 2, 2);
+    expect(boxOf(state, 'after').x).toBeCloseTo(20 + 2 * KELLER + 4, 2);
+  });
+
+  it('pushes when the tape turns from Fixed to Auto length', () => {
+    const state = onTape([autoText('t', 'Kel', 20), line('after', 60)], { mode: 'fixed', fixedCm: 10 });
+
+    state.setTapeLength({ mode: 'auto', fixedCm: 10 });
+
+    expect(boxOf(state, 'after').x).toBeCloseTo(60 - 40 + KEL, 2);
+  });
+
+  it('pushes from the frame-following Text too', () => {
+    // 'Kel' keeps the 4 cm tape, frame ending at 29.5 mm; 'Kellerregal' (5.5 em, 43.191 mm) ends it at 53.691 mm.
+    const state = onTape([{ ...textTemplateText('t', { ...NEW_TEXT_FORMAT, text: 'Kel' }, TAPE) }, line('after', 31.5)]);
+
+    state.editText({ text: 'Kellerregal' });
+
+    expect(boxOf(state, 'after').x).toBeCloseTo(31.5 + 53.691 - 29.5, 2);
+  });
+
+  it('pushes nothing on Fixed length, where the box keeps its width', () => {
+    const state = onTape([autoText('t', 'Kel', 20), line('after', 60)], { mode: 'fixed', fixedCm: 10 });
+    state.select('t');
+
+    state.editText({ text: 'Keller' });
+
+    expect(boxOf(state, 'after').x).toBe(60);
+    expect(boxOf(state, 't').w).toBe(40);
+  });
+
+  it('turns auto width on with the toolbar toggle, hugging the text and pulling what follows', () => {
+    const state = onTape([{ ...autoText('t', 'Kel', 20), autoWidth: false }, line('after', 60)]);
+    state.select('t');
+
+    state.setAutoWidth(true);
+
+    expect(state.text.value.autoWidth).toBe(true);
+    expect(boxOf(state, 't').w).toBeCloseTo(KEL, 2);
+    expect(boxOf(state, 'after').x).toBeCloseTo(60 - 40 + KEL, 2);
+  });
+
+  it('turning it off keeps the width the Text has', () => {
+    const state = onTape([autoText('t', 'Kel', 20)]);
+    state.select('t');
+    state.editText({ text: 'Keller' });
+
+    state.setAutoWidth(false);
+
+    expect(state.text.value.autoWidth).toBe(false);
+    expect(boxOf(state, 't').w).toBeCloseTo(KELLER, 2);
+  });
+
+  it('turning it off gives the frame-following Text a real box', () => {
+    const state = onTape([textTemplateText('t', { ...NEW_TEXT_FORMAT, text: 'Kel' }, TAPE), line('after', 40)]);
+
+    state.setAutoWidth(false);
+
+    expect(state.text.value).toMatchObject({ autoWidth: false, box: { x: 10.5, y: expect.closeTo(TOP, 2), w: 19, h: expect.closeTo(BAND, 2) } });
+  });
+
+  it('turns auto width off when the box is resized by hand on tape', () => {
+    const state = onTape([autoText('t', 'Kel', 20)]);
+    state.select('t');
+    // As drawn: hugging 'Kel', not the 40 mm the Draft holds.
+    const box = state.boxOf(state.selectedElement.value!);
+
+    state.placeElement('t', { ...box, x: 22 });
+    expect(state.text.value.autoWidth).toBe(true);
+
+    state.placeElement('t', { ...box, w: 30 });
+    expect(state.text.value.autoWidth).toBe(false);
+  });
 });
 
 describe('WorkbenchState Undo and Redo', () => {

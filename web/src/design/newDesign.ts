@@ -48,11 +48,16 @@ export function textTemplateText(id: string, format: TextFormat, media: Media): 
  * any other Design is returned as it is.
  */
 export function followMedia(design: Design, media: Media): Design {
-  const [only, ...rest] = design.elements;
-  if (only?.kind !== 'text' || rest.length > 0) {
+  const [only] = design.elements;
+  if (!isSingleText(design) || only?.kind !== 'text') {
     return design;
   }
   return { ...design, elements: [textTemplateText(only.id, only, media)] };
+}
+
+/** The Design's only Element is a Text, Field or not: it keeps its text and formatting on another Media. */
+export function isSingleText(design: Design): boolean {
+  return design.elements.length === 1 && design.elements[0]!.kind === 'text';
 }
 
 function pickFormat(text: TextFormat): TextFormat {

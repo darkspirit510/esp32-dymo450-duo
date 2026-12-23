@@ -18,7 +18,8 @@ import type { Layout } from '../design/Layout.ts';
 import type { LayoutWarning } from '../design/LayoutWarning.ts';
 import { FitModel } from '../design/FitModel.ts';
 import { freeElementId } from '../design/freeElementId.ts';
-import { followMedia, NEW_TEXT_FORMAT, textTemplateText, type TextFormat } from '../design/newDesign.ts';
+import { hasContent } from '../design/hasContent.ts';
+import { followMedia, freshDesign, isSingleText, NEW_TEXT_FORMAT, textTemplateText, type TextFormat } from '../design/newDesign.ts';
 import type { TextElement } from '../design/TextElement.ts';
 import type { TextLayout } from '../design/TextLayout.ts';
 import type { TextMeasure } from '../design/TextMeasure.ts';
@@ -63,6 +64,9 @@ export class WorkbenchState {
   readonly imageUnreadable = signal(false);
   /** The API code of the last Print that was refused, until the next edit. */
   readonly printError = signal<string | null>(null);
+
+  /** A picked Media waiting for the Switch-Media confirm, with the Media the Design was made for; or `null`. */
+  readonly mediaSwitch = signal<{ readonly media: Media; readonly current: Media } | null>(null);
 
   /** The id of the selected Element, or `null`. One Element is selected at a time. */
   readonly selected = signal<string | null>(null);
@@ -211,16 +215,27 @@ export class WorkbenchState {
     this.layout = computed(() => this.fitModel.layout(this.design.value, this.media.value));
   }
 
+  /**
+   * The Auto width toggle, for the edited Text. Turned on, its box hugs the text while the tape is on Auto length;
+   * turned off, it keeps the width it is drawn at, and a frame-following Text gets that as a real box.
+   */
+  setAutoWidth(autoWidth: boolean): void {
+    const text = this.text.value;
+    const box = !autoWidth && text.box === null ? this.boxOf(text) : text.box;
+    this.putText({ ...text, box, autoWidth });
+  }
+
   /** Changes the edited Text's content or formatting and saves the Draft. Typing in one Text is one Undo step. */
   editText(changes: Partial<TextFormat>): void {
-    const text = { ...this.text.value, ...changes };
+    const typing = Object.keys(changes).every((key) => key === 'text');
+    this.putText({ ...this.text.value, ...changes }, typing ? `type:${this.text.value.id}` : null);
+  }
+
+  /** Puts the edited Text back changed; a Design without one gets it added. */
+  private putText(text: TextElement, run: string | null = null): void {
     const elements = this.design.value.elements;
     const index = elements.findIndex((element) => element.id === text.id);
-    const typing = Object.keys(changes).every((key) => key === 'text');
-    this.edit(
-      { elements: index < 0 ? [...elements, text] : elements.map((element, i) => (i === index ? text : element)) },
-      typing ? `type:${text.id}` : null,
-    );
+    this.edit({ elements: index < 0 ? [...elements, text] : elements.map((element, i) => (i === index ? text : element)) }, run);
   }
 
   /** Selects the Element with this id; an id the Design doesn't hold selects nothing. A new selection ends an Undo run. */
@@ -478,9 +493,10 @@ export class WorkbenchState {
     }, TOAST_MS);
   }
 
-  /** An Element's box in mm: its own, or the text frame it follows. */
+  /** An Element's box in mm: its own, or for a Text as drawn (the text frame it follows, or hugging its text). */
   boxOf(element: DesignElement): Box {
-    return element.box ?? this.drawnBoxes.value.get(element.id) ?? { x: 0, y: 0, w: 0, h: 0 };
+    const drawn = this.drawnBoxes.value.get(element.id);
+    return (element.kind === 'text' ? (drawn ?? element.box) : (element.box ?? drawn)) ?? { x: 0, y: 0, w: 0, h: 0 };
   }
 
   private addElement(element: DesignElement): void {
@@ -521,7 +537,8 @@ export class WorkbenchState {
 
   /** Changes the Design and saves the Draft, as an Undo step of its own or of the run `run` names. */
   private edit(changes: Partial<Design>, run: string | null = null): void {
-    const design = { ...this.design.value, ...changes };
+    // On Auto length tape, an auto-width Text that grew or shrank moves what follows it: part of the same step.
+    const design = this.fitModel.reflow(this.design.value, { ...this.design.value, ...changes }, this.media.value);
     if (JSON.stringify(design) === JSON.stringify(this.design.value)) {
       return;
     }
@@ -543,41 +560,75 @@ export class WorkbenchState {
   }
 
   /**
-   * A single-Text Design made for another Media becomes this one's *Text* Template, and is saved for it. When the
-   * user picked the Media, Undo takes that back (the Text's box included); on opening there is nothing to undo.
+   * A single-Text Design made for another Media becomes this one's *Text* Template, and is saved for it; when the
+   * user picked the Media, Undo takes that back (the Text's box included). Any other Design resets to a fresh one
+   * when the user picked the Media, with nothing to undo, since its layout fits only its own Media; on opening it
+   * stays as it is.
    */
   private followMedia(media: Media, undoable = false): void {
     if (media.id === this.designMedia.id) {
       return;
     }
-    const followed = followMedia(this.design.value, media);
-    if (followed !== this.design.value) {
-      if (undoable) {
-        this.history.record(this.design.value, null);
-      } else {
-        this.history.clear();
-      }
-      this.design.value = followed;
-      this.designMedia = media;
-      this.saveDraft();
+    const single = isSingleText(this.design.value);
+    if (!single && !undoable) {
+      return;
     }
+    if (single && undoable) {
+      this.history.record(this.design.value, null);
+    } else {
+      this.history.clear();
+    }
+    if (!single) {
+      this.selected.value = null;
+    }
+    this.design.value = single ? followMedia(this.design.value, media) : freshDesign(media);
+    this.designMedia = media;
+    this.saveDraft();
   }
-
 
   /** A picked or dropped file was no image the browser could read: nothing changes. */
   rejectImage(): void {
     this.imageUnreadable.value = true;
   }
 
-  /** A single Text keeps its text and formatting and becomes the new Media's *Text* Template; Fit re-fits to it. */
+  /**
+   * A single Text keeps its text and formatting and becomes the new Media's *Text* Template; Fit re-fits to it.
+   * Any other Design made for another Media resets to a fresh one, behind the Switch-Media confirm when it has
+   * content: the switch then waits in `mediaSwitch`.
+   */
   selectMedia(media: Media): void {
-    this.picked = true;
-    if (media.id !== this.media.value.id) {
-      this.dropBanner();
+    this.printError.value = null;
+    if (media.id === this.media.value.id) {
+      this.picked = true;
+      return;
     }
+    const resets = media.id !== this.designMedia.id && !isSingleText(this.design.value);
+    if (resets && hasContent(this.design.value)) {
+      this.mediaSwitch.value = { media, current: this.designMedia };
+      return;
+    }
+    this.switchMedia(media);
+  }
+
+  /** Switch and clear, in the Switch-Media confirm. */
+  confirmMediaSwitch(): void {
+    const pending = this.mediaSwitch.value;
+    if (pending !== null) {
+      this.mediaSwitch.value = null;
+      this.switchMedia(pending.media);
+    }
+  }
+
+  /** Cancel, in the Switch-Media confirm: the Media and the Design stay. */
+  cancelMediaSwitch(): void {
+    this.mediaSwitch.value = null;
+  }
+
+  private switchMedia(media: Media): void {
+    this.picked = true;
+    this.dropBanner();
     this.media.value = media;
     this.followMedia(media, true);
-    this.printError.value = null;
   }
 
   selectTapeType(tapeType: TapeType): void {

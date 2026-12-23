@@ -2,6 +2,7 @@ import { useEffect } from 'preact/hooks';
 import { Footer } from './Footer.tsx';
 import { LabelCanvas } from './LabelCanvas.tsx';
 import { MediaPicker } from './MediaPicker.tsx';
+import { MediaSwitchDialog } from './MediaSwitchDialog.tsx';
 import { StatusBar } from './StatusBar.tsx';
 import { Toolbar } from './Toolbar.tsx';
 import { TopBar } from './TopBar.tsx';
@@ -37,6 +38,7 @@ export function Workbench({ state, showRulers, onOpenSettings }: WorkbenchProps)
         <StatusBar state={state} />
       </main>
       <Footer state={state} />
+      <MediaSwitchDialog state={state} />
       {state.waitingForMedia.value && <WaitingDialog state={state} />}
     </div>
   );

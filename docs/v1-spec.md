@@ -243,7 +243,7 @@ Sources: *Text fit and tape auto-length rules* (#10) for text fit; *Element mode
 
 There is no general overlap warning, only "QR code is covered" when anything is painted on top of a QR code.
 
-**Auto width (tape).** A stored per-Text flag. It is on for a new Text on tape, including the *Text* Template's, and off on paper. Resizing the box width by hand turns it off; the **Auto width** toggle in the toolbar turns it back on. It acts only while the tape is on Auto length: the box hugs its widest line, and Fit fills the box height as today. When an auto-width Text grows or shrinks, every Element whose left edge is at or past the Text's old right edge moves with it, **Locked ones included** (the push is layout, not a user move). Elements that already overlap the Text's span stay put. On Fixed length a real box keeps its width.
+**Auto width (tape).** A stored per-Text flag. It is on for a new Text on tape, including the *Text* Template's, and off on paper. Resizing the box width by hand turns it off; the **Auto width** toggle in the toolbar turns it back on. It acts only while the tape is on Auto length: the box hugs its widest line, and Fit fills the box height as today; an empty Text keeps its box width [Default]. When an auto-width Text grows or shrinks, every Element whose left edge is at or past the Text's old right edge moves with it, **Locked ones included** (the push is layout, not a user move). Elements that already overlap the Text's span stay put. On Fixed length a real box keeps its width.
 
 **Tape length.**
 
