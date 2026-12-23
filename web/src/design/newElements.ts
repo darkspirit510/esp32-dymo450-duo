@@ -1,5 +1,6 @@
 import type { Media } from '../media/Media.ts';
 import type { DotSize } from '../image/DotSize.ts';
+import type { BarcodeElement } from './BarcodeElement.ts';
 import type { Box } from './Box.ts';
 import type { ImageElement } from './ImageElement.ts';
 import { LINE_THICKNESS_MM, type LineElement } from './LineElement.ts';
@@ -16,6 +17,8 @@ const NEW_TEXT_MM = { w: 40, h: 10 };
 const NEW_LINE_LENGTH_MM = 30;
 /** A new Image on paper is at most this tall. */
 const NEW_IMAGE_MAX_MM = 20;
+/** A new QR code's square side. */
+const NEW_QR_MM = 20;
 
 /** Where a new Element can go: the Media, its Printable area and the drawn boxes of the Elements already there. */
 export interface PlacementContext {
@@ -61,6 +64,24 @@ export function newImage(id: string, picture: DotSize, context: PlacementContext
     box = centred({ w: h * aspect, h }, area);
   }
   return { id, kind: 'image', box, locked: false, photo: false };
+}
+
+/**
+ * A new empty QR code at error correction M: a 20 mm square centred in the Printable area, capped to it and kept
+ * square. Paper only; tape offers no QR code.
+ */
+export function newQr(id: string, context: PlacementContext): BarcodeElement {
+  const area = context.printableArea;
+  const side = Math.min(NEW_QR_MM, area.w, area.h);
+  return {
+    id,
+    kind: 'barcode',
+    box: centred({ w: side, h: side }, area),
+    locked: false,
+    symbology: 'qr',
+    data: '',
+    options: { errorCorrection: 'M' },
+  };
 }
 
 /** Where a duplicate of `box` goes: 2 mm right and down, clamped into the Printable area; on tape it is appended. */

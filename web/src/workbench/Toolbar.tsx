@@ -5,6 +5,7 @@ import { ImageControls } from './ImageControls.tsx';
 import { ImageUnreadable } from './ImageUnreadable.tsx';
 import { LineControls } from './LineControls.tsx';
 import { PictureButton } from './PictureButton.tsx';
+import { QrControls } from './QrControls.tsx';
 import { TextControls } from './TextControls.tsx';
 import type { WorkbenchState } from './WorkbenchState.ts';
 
@@ -13,7 +14,7 @@ interface ToolbarProps {
 }
 
 /**
- * The toolbar row above the canvas, wrapping when narrow: Add (Text, Image, Line) · the context group for the
+ * The toolbar row above the canvas, wrapping when narrow: Add (Text, Image, Line, QR; QR on paper only) · the context group for the
  * selected Element · the arrange group, right-aligned. With nothing selected the context group says how to select
  * something. Add Image opens the file picker first; only a picture it can read adds the Image.
  */
@@ -27,6 +28,8 @@ export function Toolbar({ state }: ToolbarProps) {
     context = <ImageControls state={state} image={selected} />;
   } else if (selected?.kind === 'line') {
     context = <LineControls state={state} line={selected} />;
+  } else if (selected?.kind === 'barcode') {
+    context = <QrControls state={state} code={selected} />;
   } else {
     context = <span class="nothing-selected">{t.t('toolbar.nothingSelected')}</span>;
   }
@@ -44,6 +47,17 @@ export function Toolbar({ state }: ToolbarProps) {
         <button type="button" class="btn" title={t.t('add.lineHint')} aria-label={t.t('add.lineHint')} onClick={() => state.addLine()}>
           <Icon name="line" />
           {t.t('add.line')}
+        </button>
+        <button
+          type="button"
+          class="btn"
+          title={t.t(state.canAddQr.value ? 'add.qrHint' : 'add.qrTape')}
+          aria-label={t.t('add.qrHint')}
+          disabled={!state.canAddQr.value}
+          onClick={() => state.addQr()}
+        >
+          <Icon name="qr" />
+          {t.t('add.qr')}
         </button>
       </span>
       <ImageUnreadable state={state} />

@@ -7,7 +7,7 @@ interface BoxReadoutProps {
 
 /**
  * The readout at the left of the status bar: the selected Element's position and size in mm, plus the size in
- * pt (and the drawn size) for a Text or the thickness for a Line; with nothing selected, the label's size.
+ * pt (and the drawn size) for a Text, the dots per module for a QR code or the thickness for a Line; with nothing selected, the label's size.
  */
 export function BoxReadout({ state }: BoxReadoutProps) {
   const t = useI18n();
@@ -32,6 +32,9 @@ export function BoxReadout({ state }: BoxReadoutProps) {
       selected.fit === 'none'
         ? t.t('canvas.fontSize', { size: selected.sizePt })
         : t.t('canvas.fittedSize', { size: selected.sizePt, fitted: state.textLayout.value.drawnSizePt });
+  } else if (selected.kind === 'barcode') {
+    const code = state.layout.value.barcodes.find((laidOut) => laidOut.id === selected.id)?.code;
+    detail = code === null || code === undefined ? null : t.t('qr.dotsPerModule', { d: code.dotsPerModule });
   } else if (selected.kind === 'line') {
     detail = t.t('line.thickness', { mm: mm(selected.orientation === 'horizontal' ? box.h : box.w) });
   }

@@ -1,3 +1,5 @@
+import { codeDots } from '../barcode/codeDots.ts';
+import type { BarcodeLayout } from '../design/BarcodeLayout.ts';
 import type { Design } from '../design/Design.ts';
 import { FitModel } from '../design/FitModel.ts';
 import type { ImageElement } from '../design/ImageElement.ts';
@@ -41,6 +43,7 @@ export function render(design: Design, media: Media, options: { readonly measure
   const texts = new Map(layout.texts.map((laidOut) => [laidOut.id, laidOut]));
   const lines = new Map(layout.lines.map((laidOut) => [laidOut.id, laidOut]));
   const images = new Map(layout.images.map((laidOut) => [laidOut.id, laidOut]));
+  const barcodes = new Map(layout.barcodes.map((laidOut) => [laidOut.id, laidOut]));
   // In list order, last on top.
   for (const element of design.elements) {
     if (element.kind === 'text') {
@@ -57,6 +60,11 @@ export function render(design: Design, media: Media, options: { readonly measure
       const laidOut = images.get(element.id);
       if (laidOut !== undefined) {
         drawImage(context, element, laidOut, x, y);
+      }
+    } else {
+      const laidOut = barcodes.get(element.id);
+      if (laidOut !== undefined) {
+        drawBarcode(context, laidOut, x, y);
       }
     }
   }
@@ -143,6 +151,24 @@ function drawImage(context: OffscreenCanvasRenderingContext2D, image: ImageEleme
   dots.getContext('2d')?.putImageData(new ImageData(paintDots(mask, '#000000'), mask.width, mask.height), 0, 0);
   const left = Math.round(x(placed.x));
   const top = Math.round(y(placed.y));
+  context.fillStyle = '#fff';
+  context.fillRect(left, top, mask.width, mask.height);
+  context.drawImage(dots, left, top);
+}
+
+/**
+ * A QR code over its whole square on whole dots, the same dots the canvas shows: the square white, quiet zone
+ * included, knocking out what lies below, then its dark modules. Without a code (no data) it draws nothing.
+ */
+function drawBarcode(context: OffscreenCanvasRenderingContext2D, laidOut: BarcodeLayout, x: ToPx, y: ToPx): void {
+  if (laidOut.code === null) {
+    return;
+  }
+  const mask = codeDots(laidOut.code);
+  const dots = new OffscreenCanvas(mask.width, mask.height);
+  dots.getContext('2d')?.putImageData(new ImageData(paintDots(mask, '#000000'), mask.width, mask.height), 0, 0);
+  const left = Math.round(x(laidOut.x));
+  const top = Math.round(y(laidOut.y));
   context.fillStyle = '#fff';
   context.fillRect(left, top, mask.width, mask.height);
   context.drawImage(dots, left, top);

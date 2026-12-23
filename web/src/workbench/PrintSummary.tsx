@@ -26,5 +26,12 @@ export function PrintSummary({ state }: PrintSummaryProps) {
   } else {
     summary = { text: t.t('footer.summary', { count: copies }), tone: 'summary' };
   }
+  if (summary.tone === 'blocked' && blocker === 'footer.qrTooSmall') {
+    return (
+      <span class="blocked">
+        {summary.text} <span class="blocked-detail">{t.t('footer.qrTooSmall.detail')}</span>
+      </span>
+    );
+  }
   return <span class={summary.tone}>{summary.text}</span>;
 }
