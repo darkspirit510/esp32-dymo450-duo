@@ -95,6 +95,9 @@ const SPOOL_HALF: readonly TemplateField[] = [
   }),
 ];
 
+/** A person's name, on address lines and the Business card. */
+const NAME_WORDS = { hint: { en: 'Name', de: 'Name' }, example: { en: 'Jane Doe', de: 'Erika Mustermann' } };
+
 /** Where the three address lines go: one column at `x`, `w` × `h` each, at the three `ys` (Name, Street, Town). */
 interface AddressColumn {
   readonly x: number;
@@ -109,10 +112,7 @@ function addressLines(column: AddressColumn): TemplateField[] {
   const { x, w, h, sizePt } = column;
   const [nameY, streetY, townY] = column.ys;
   return [
-    singleLine('name', { x, y: nameY, w, h }, { sizePt, bold: true }, {
-      hint: { en: 'Name', de: 'Name' },
-      example: { en: 'Jane Doe', de: 'Erika Mustermann' },
-    }),
+    singleLine('name', { x, y: nameY, w, h }, { sizePt, bold: true }, NAME_WORDS),
     singleLine('street', { x, y: streetY, w, h }, { sizePt }, {
       hint: { en: 'Street and number', de: 'Straße und Hausnummer' },
       example: { en: '1 Sample Street', de: 'Musterstraße 1' },
@@ -241,10 +241,7 @@ export const TEMPLATES: readonly Template[] = [
     media: 'paper-51x89',
     fields: [
       logo({ x: 12.1, y: 4.1, w: 20, h: 20 }, LOGO_HINT),
-      singleLine('name', { x: 35, y: 6, w: 49.8, h: 7 }, { sizePt: 14, bold: true }, {
-        hint: { en: 'Name', de: 'Name' },
-        example: { en: 'Jane Doe', de: 'Erika Mustermann' },
-      }),
+      singleLine('name', { x: 35, y: 6, w: 49.8, h: 7 }, { sizePt: 14, bold: true }, NAME_WORDS),
       singleLine('role', { x: 35, y: 13, w: 49.8, h: 5 }, { sizePt: 10 }, {
         hint: { en: 'Role', de: 'Funktion' },
         example: { en: 'Project lead', de: 'Projektleitung' },

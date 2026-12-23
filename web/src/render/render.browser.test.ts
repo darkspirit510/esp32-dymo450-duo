@@ -411,7 +411,7 @@ const ELEMENT_GOLDENS: readonly (readonly [name: string, media: string, design: 
       role: 'Projektleitung',
       phone: '+49 30 1234567',
       // Long enough to shrink below its 10 pt.
-      email: 'erika.mustermann@example-company.com',
+      email: 'erika.mustermann.projektleitung@example.com',
       link: 'https://www.example.com/team/erika-mustermann',
     }),
   ],

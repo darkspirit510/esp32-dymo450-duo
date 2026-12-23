@@ -78,6 +78,7 @@ describe('Template badge and flyout', () => {
     await expect.element(screen.getByRole('button', { name: 'Templates for Shipping' })).toHaveTextContent('3 templates ›');
     await expect.element(screen.getByRole('button', { name: 'Templates for Address' })).toHaveTextContent('3 templates ›');
     await expect.element(screen.getByRole('button', { name: 'Templates for Lever arch' })).toHaveTextContent('2 templates ›');
+    await expect.element(screen.getByRole('button', { name: 'Templates for Appointment card' })).toHaveTextContent('2 templates ›');
     await expect.element(screen.getByRole('button', { name: /Templates for .*tape/ })).not.toBeInTheDocument();
   });
 

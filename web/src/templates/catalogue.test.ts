@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { BarcodeElement } from '../design/BarcodeElement.ts';
 import { BarcodeFit } from '../design/BarcodeFit.ts';
 import type { DesignElement } from '../design/DesignElement.ts';
 import { NEW_TAPE_LENGTH, freshDesign } from '../design/newDesign.ts';
@@ -394,11 +393,14 @@ describe('Business card', () => {
     expect(templateField({ template: CARD, key })).toMatchObject({ singleLine: true, minSizePt: 5.5 });
   });
 
-  it('keeps at least 4 dots per module for a typical link', () => {
+  it('keeps 5 dots per module, at least the 4 a phone needs, for a typical 46-character link', () => {
     const link = byKey(design.elements, 'link');
-    const typical = { ...link, data: 'https://www.example.com/team/jane-doe?ref=card' } as BarcodeElement;
+    if (link.kind !== 'barcode') {
+      throw new Error('the link Field is not a QR code');
+    }
+    const typical = { ...link, data: 'https://www.example.com/team/jane-doe?ref=card' };
 
-    expect(new BarcodeFit().fit(typical, 25.4 / dpiOf(mediaById('paper-51x89'))).code?.dotsPerModule).toBeGreaterThanOrEqual(4);
+    expect(new BarcodeFit().fit(typical, 25.4 / dpiOf(mediaById('paper-51x89'))).code?.dotsPerModule).toBe(5);
   });
 
   it('words every Hint and Example as the spec does', () => {
