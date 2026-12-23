@@ -46,3 +46,28 @@ describe.each(LANGUAGES.map((language) => language.code))('Templates filled with
     expect(layout.texts.filter((text) => !text.empty).every((text) => text.drawnSizePt >= SMALLEST_PT)).toBe(true);
   });
 });
+
+/** "About 1 mm": a little under, so 0.98 mm counts, a margin of 0.5 mm does not. */
+const EDGE_MM = 0.95;
+// The spool Template is left out: its cut Line runs across the printable height, as #104 decided.
+const ADDRESS_TEMPLATES = TEMPLATES.filter((template) => /^paper-(28x89|36x89|25x54)-/.test(template.id));
+
+describe('Address Templates', () => {
+  it('are the five of the spec', () => {
+    expect(ADDRESS_TEMPLATES).toHaveLength(5);
+  });
+
+  it.each(ADDRESS_TEMPLATES.map((template) => [template.id, template] as const))('%s keeps every box about 1 mm inside the printable edge', (_, template) => {
+    const media = mediaById(template.media!);
+    const design = templateDesign(template, media, NEW_TAPE_LENGTH);
+    const area = fitModel.layout(design, media, 'en').printableArea;
+
+    for (const element of design.elements) {
+      const box = element.box!;
+      expect(box.x - area.x, element.id).toBeGreaterThanOrEqual(EDGE_MM);
+      expect(box.y - area.y, element.id).toBeGreaterThanOrEqual(EDGE_MM);
+      expect(area.x + area.w - (box.x + box.w), element.id).toBeGreaterThanOrEqual(EDGE_MM);
+      expect(area.y + area.h - (box.y + box.h), element.id).toBeGreaterThanOrEqual(EDGE_MM);
+    }
+  });
+});
