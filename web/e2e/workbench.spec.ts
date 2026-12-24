@@ -49,8 +49,8 @@ test('lays the Workbench out for the viewport', async ({ page }, testInfo) => {
     expect(picker.x).toBe(0);
     expect(picker.x + picker.width).toBeLessThanOrEqual(toolbar.x + 1);
   }
-  // The toolbar stays one row on these screens, and the page itself never scrolls sideways.
-  expect(toolbar.height).toBeLessThan(70);
+  // The toolbar is two rows on these screens, Add and arrange above the context group, and the page itself never scrolls sideways.
+  expect(toolbar.height).toBeLessThan(120);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
   await expect(page.getByRole('button', { name: 'Print', exact: true })).toBeInViewport();
 });
@@ -81,4 +81,21 @@ test('lays the phone out for the viewport', async ({ page }, testInfo) => {
   }
   expect(print.y + print.height).toBeLessThanOrEqual(viewport.height);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+});
+
+test('keeps the toolbar height whatever is selected', async ({ page }, testInfo) => {
+  test.skip(onPhone(testInfo), 'phones have no toolbar');
+  await page.goto('/');
+  await pickMedia(page, testInfo, /^Address/);
+  const toolbar = page.getByRole('toolbar');
+  const height = async () => (await toolbar.boundingBox())?.height;
+  const empty = await height();
+
+  // The selected Element's controls take the toolbar's second row, so the canvas below never jumps.
+  await page.getByRole('button', { name: 'Add text' }).click();
+  expect(await height()).toBe(empty);
+  await page.getByRole('button', { name: 'Add a line' }).click();
+  expect(await height()).toBe(empty);
+  await page.getByRole('button', { name: 'Add a QR code' }).click();
+  expect(await height()).toBe(empty);
 });

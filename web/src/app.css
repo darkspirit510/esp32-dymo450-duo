@@ -277,8 +277,16 @@ input[readonly] {
   border-bottom: 1px solid var(--line);
 }
 
+/* The context group always has the second row to itself, one control high, so (de)selecting never moves the canvas. */
 .toolbar .context {
-  display: contents;
+  order: 1;
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  /* A segmented group: a 36 px button inside a 1 px border. */
+  min-height: 38px;
 }
 
 .nothing-selected {
