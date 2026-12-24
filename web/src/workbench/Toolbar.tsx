@@ -15,9 +15,9 @@ interface ToolbarProps {
 }
 
 /**
- * The toolbar row above the canvas, wrapping when narrow: Add (Text, Image, Line, QR; QR on paper only) · the context group for the
- * selected Element · the arrange group, right-aligned. With nothing selected the context group says how to select
- * something. Add Image opens the file picker first; only a picture it can read adds the Image.
+ * The toolbar above the canvas: Add (Text, Image, Line, QR; QR on paper only) · the arrange group, right-aligned, and
+ * below them the context group for the selected Element on a row of its own, so (de)selecting keeps the toolbar's
+ * height. With nothing selected the context group says how to select something. Add Image opens the file picker first; only a picture it can read adds the Image.
  */
 export function Toolbar({ state }: ToolbarProps) {
   const t = useI18n();
